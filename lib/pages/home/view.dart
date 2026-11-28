@@ -1,11 +1,11 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:project_azkar/data/models/user_location.dart';
 import 'package:project_azkar/pages/home/widgets/permission_dialog.dart';
 
-import 'cubits/prayer_times_cubit.dart';
 import '../settings/cubits/settings_cubit.dart';
 import 'body.dart';
+import 'cubits/prayer_times_cubit.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -15,10 +15,29 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage>
-    with AutomaticKeepAliveClientMixin {
+    with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
   // Setting this to true tells Flutter not to destroy the widget
   @override
   bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      context.read<PrayerTimesCubit>().onAppResumed();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,11 +49,14 @@ class _HomePageState extends State<HomePage>
           listenWhen: (previous, current) =>
               previous.locationStatus != current.locationStatus,
           listener: (context, state) {
+            if (state.location?.source == LocationSource.manual) return;
+
             if (state.locationStatus == LocationStatus.serviceDisabled) {
               PermissionDialog.show(
                 context,
                 title: 'خدمة الموقع معطلة',
                 content: 'يرجى تفعيل خدمة الموقع.',
+                isServiceDisabled: true,
               );
             } else if (state.locationStatus ==
                 LocationStatus.permissionDenied) {
@@ -56,25 +78,21 @@ class _HomePageState extends State<HomePage>
         ),
         BlocListener<PrayerTimesCubit, PrayerTimesState>(
           listenWhen: (previous, current) {
-            // Wait until location resolution has settled (avoiding initial & loading)
+            // Wait until location resolution has settled and a real location exists
             final isCurrentResolved =
                 current.locationStatus != LocationStatus.initial &&
-                current.locationStatus != LocationStatus.loading;
+                current.locationStatus != LocationStatus.loading &&
+                current.location != null;
             final wasPending =
                 previous.locationStatus == LocationStatus.initial ||
                 previous.locationStatus == LocationStatus.loading;
+            final locationChanged = previous.location != current.location;
 
-            final coordinatesChanged =
-                previous.latitude != current.latitude ||
-                previous.longitude != current.longitude;
-
-            return isCurrentResolved && (wasPending || coordinatesChanged);
+            return isCurrentResolved && (wasPending || locationChanged);
           },
           listener: (context, state) {
             context.read<SettingsCubit>().scheduleNotifications(
-              lat: state.latitude,
-              lng: state.longitude,
-              country: state.country,
+              location: state.location,
               force: state.isManualRefresh,
             );
           },

@@ -17,11 +17,7 @@ final List<ChangelogItem> currentRelease = [
     text: 'حفظ التقدم اليومي للأذكار.',
   ),
   ChangelogItem(
-    type: ChangeType.newFeature,
-    text: 'أدعية مخصصة تواسي مختلف الحالات المزاجية مع إرفاق مصادرها الموثوقة.',
-  ),
-  ChangelogItem(
-    type: ChangeType.newFeature,
+    type: ChangeType.tweak,
     text:
         'دليل تفصيلي لأداء العبادات الخاصة مثل صلاة الجنازة، الاستخارة، والكسوف.',
   ),
@@ -31,7 +27,7 @@ final List<ChangelogItem> currentRelease = [
   ),
   ChangelogItem(
     type: ChangeType.fix,
-    text: 'اصلاح مشكلة تغير حجم الخطوط مع نظام الهاتف.',
+    text: 'تحسين نظام الاشعارات و الموقع لهاتف.',
   ),
 ];
 
@@ -204,8 +200,7 @@ class _ChangelogSheetContent extends StatelessWidget {
                       'اخر تحديثات',
                       style: TextStyle(
                         color: AppColors.hint,
-                        fontSize: 13,
-                        letterSpacing: 1.2,
+                        fontSize: 14,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -218,8 +213,7 @@ class _ChangelogSheetContent extends StatelessWidget {
                       'قيد التطوير',
                       style: TextStyle(
                         color: AppColors.hint,
-                        fontSize: 13,
-                        letterSpacing: 1.2,
+                        fontSize: 14,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -245,9 +239,9 @@ class _ChangelogSheetContent extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-          color: Colors.white.withAlpha(240),
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
+          color: Colors.white,
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
@@ -278,7 +272,7 @@ class _ChangelogSheetContent extends StatelessWidget {
               label,
               style: TextStyle(
                 color: color,
-                fontSize: 10,
+                fontSize: 13,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -286,11 +280,7 @@ class _ChangelogSheetContent extends StatelessWidget {
           Expanded(
             child: Text(
               item.text,
-              style: TextStyle(
-                color: Color(0xFFE5E7EB),
-                fontSize: 14.5,
-                height: 1.5,
-              ),
+              style: TextStyle(color: Color(0xFFE5E7EB), fontSize: 15),
             ),
           ),
         ],

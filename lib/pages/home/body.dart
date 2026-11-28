@@ -2,13 +2,14 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'cubits/prayer_times_cubit.dart';
+import '../../data/models/user_location.dart';
 import '../../data/repos/mood_repo.dart';
+import '../moods/moods_list.dart';
+import 'cubits/prayer_times_cubit.dart';
+import 'widgets/home_azkar_grid.dart';
 import 'widgets/mood_container.dart';
 import 'widgets/offline_banner.dart';
 import 'widgets/summary_card.dart';
-import '../moods/moods_list.dart';
-import 'widgets/home_azkar_grid.dart';
 
 class Body extends StatelessWidget {
   const Body({super.key});
@@ -80,14 +81,19 @@ class Body extends StatelessWidget {
         SliverToBoxAdapter(
           child: BlocBuilder<PrayerTimesCubit, PrayerTimesState>(
             buildWhen: (previous, current) =>
-                previous.locationStatus != current.locationStatus,
+                previous.locationStatus != current.locationStatus ||
+                previous.location != current.location,
             builder: (context, state) {
-              final isOfflineOrFallback =
+              final hasFallbackCache =
+                  state.location != null &&
+                  state.location!.source != LocationSource.manual;
+              final isOfflineOrError =
                   state.locationStatus == LocationStatus.serviceDisabled ||
                   state.locationStatus == LocationStatus.permissionDenied ||
                   state.locationStatus ==
-                      LocationStatus.permissionPermanentlyDenied;
-              if (isOfflineOrFallback) {
+                      LocationStatus.permissionPermanentlyDenied ||
+                  state.locationStatus == LocationStatus.error;
+              if (hasFallbackCache && isOfflineOrError) {
                 return const OfflineBanner();
               }
               return const SizedBox.shrink();

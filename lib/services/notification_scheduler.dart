@@ -1,21 +1,39 @@
 import 'dart:async';
 
+import 'package:adhan/adhan.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../data/models/schedule_fingerprint.dart';
+import '../data/models/user_location.dart';
 import '../extensions/date_time_extensions.dart';
 import 'adhan_service.dart';
 import 'cache_service.dart';
 import 'notification_service.dart';
 
 class NotificationScheduler {
+  static const int prayerIdStart = 1000;
+  static const int prayerIdEnd = 1045;
+  static const int azkarIdStart = 2000;
+  static const int azkarIdEnd = 2014;
+  static const int hourlyAzkarId = 3000;
+  static const int scheduleDays = 7;
+
   final AdhanService _adhanService;
   final NotificationService _notificationService;
+  final DateTime Function() _nowProvider;
+  final double Function(double, double, double, double) _distanceBetween;
 
   // Queue that forces all cancel/schedule operations to run one after another.
   // Prevents a user toggle and a GPS refresh from colliding and wiping each other's alarms.
   Future<void> _operationQueue = Future.value();
 
-  NotificationScheduler(this._adhanService, this._notificationService);
+  NotificationScheduler(
+    this._adhanService,
+    this._notificationService, {
+    DateTime Function()? nowProvider,
+    double Function(double, double, double, double)? distanceBetween,
+  }) : _nowProvider = nowProvider ?? DateTime.now,
+       _distanceBetween = distanceBetween ?? Geolocator.distanceBetween;
 
   /// Runs [action] only after any previous scheduling/cancelling finishes.
   Future<T> _enqueue<T>(Future<T> Function() action) {
@@ -34,79 +52,83 @@ class NotificationScheduler {
     return completer.future;
   }
 
-  // Private internal helpers (never call public enqueued methods from inside _enqueue, or it will deadlock)
-  Future<void> _cancelAllPrayersInternal() async {
-    await _notificationService.cancelRange(1000, 1045);
-    await CacheService.clearScheduleMeta();
+  Future<void> _cancelAllScheduledRanges() async {
+    await _notificationService.cancelRange(prayerIdStart, prayerIdEnd);
+    await _notificationService.cancelRange(azkarIdStart, azkarIdEnd);
   }
 
-  Future<void> _cancelMorningNightAzkarInternal() async {
-    await _notificationService.cancelRange(2000, 2014);
-  }
-
-  Future<void> cancelAllPrayers() => _enqueue(_cancelAllPrayersInternal);
-
-  Future<void> cancelMorningNightAzkar() =>
-      _enqueue(_cancelMorningNightAzkarInternal);
+  /// Cancels all prayer and morning/night azkar notifications and clears metadata.
+  Future<void> cancelAll() => _enqueue(() async {
+    await _cancelAllScheduledRanges();
+    await CacheService.clearScheduleFingerprint();
+  });
 
   Future<void> cancelHourlyAzkar() =>
-      _enqueue(() => _notificationService.cancel(3000));
+      _enqueue(() => _notificationService.cancel(hourlyAzkarId));
 
-  Future<void> scheduleAllNotifications({
-    required double lat,
-    required double lng,
-    required String country,
+  /// Synchronizes the 7-day notification schedule (<=56 notifications) with
+  /// the current [location], [selectedMethod], timezone, and toggles.
+  /// Called when (App location settle, toggle changes, calculation method change, pull-to-refresh.)
+  Future<void> sync({
+    required UserLocation?
+    location, // to check if new coords require rescheduling
+    required CalculationMethod? selectedMethod,
     required bool enablePrayers,
     required bool enableAzkar,
     bool force = false,
   }) {
     return _enqueue(() async {
-      // Early exit: don't run the 7-day calculation loop if both toggles are OFF
-      if (!enablePrayers && !enableAzkar) return;
+      // Never schedule without a real resolved/manual location or when both toggles are OFF.
+      if (location == null || (!enablePrayers && !enableAzkar)) {
+        await _cancelAllScheduledRanges();
+        await CacheService.clearScheduleFingerprint();
+        return;
+      }
 
-      final now = DateTime.now();
-      final lastScheduledString = CacheService.getLastScheduledDate();
-      final scheduledCoords = CacheService.getScheduledCoordinates();
+      final timezone = await _notificationService.refreshLocalTimezone();
+      final effectiveMethod =
+          selectedMethod ??
+          AdhanService.getAutoMethodForCountry(location.country);
+      final now = _nowProvider();
 
-      // 1. Check if we can skip scheduling
-      if (!force && lastScheduledString != null && scheduledCoords != null) {
-        final lastDate = DateTime.tryParse(lastScheduledString);
-        final double distance = Geolocator.distanceBetween(
-          scheduledCoords.lat,
-          scheduledCoords.lng,
-          lat,
-          lng,
+      final existing = CacheService.getScheduleFingerprint();
+      if (!force && existing != null) {
+        final distance = _distanceBetween(
+          existing.latitude,
+          existing.longitude,
+          location.latitude,
+          location.longitude,
         );
-
-        final daysLeft = lastDate?.difference(now).inDays;
-
-        // Keep schedule if within 20km and >= 3 days left
-        if (distance < 20000 &&
-            daysLeft != null &&
-            daysLeft >= 3 &&
-            daysLeft <= 7) {
-          return; // Schedule is still valid, do nothing
+        if (existing.isStillValid(
+          now: now,
+          lat: location.latitude,
+          lng: location.longitude,
+          effectiveMethodName: effectiveMethod.name,
+          timezone: timezone,
+          prayersEnabled: enablePrayers,
+          azkarEnabled: enableAzkar,
+          distanceMeters: distance,
+        )) {
+          return;
         }
       }
 
-      // 2. Clear existing notifications (using internal methods to avoid queue deadlock)
-      if (enablePrayers) await _cancelAllPrayersInternal();
-      if (enableAzkar) await _cancelMorningNightAzkarInternal();
+      await _cancelAllScheduledRanges();
 
-      int prayerIdCounter = 1000;
-      int azkarIdCounter = 2000;
+      int prayerIdCounter = prayerIdStart;
+      int azkarIdCounter = azkarIdStart;
 
-      // 3. Loop once for the next 7 days
-      for (int i = 0; i < 7; i++) {
-        final date = now.add(Duration(days: i));
+      // Use calendar-day construction so DST transitions never duplicate or skip a day.
+      for (int i = 0; i < scheduleDays; i++) {
+        final date = DateTime(now.year, now.month, now.day + i);
         final prayers = _adhanService.getPrayersForDate(
-          lat,
-          lng,
-          country,
+          location.latitude,
+          location.longitude,
+          location.country,
           date,
+          selectedMethod: selectedMethod,
         );
 
-        // Schedule Prayers
         if (enablePrayers) {
           final dailyPrayers = [
             ('صلاة الفجر', prayers.fajr),
@@ -117,8 +139,10 @@ class NotificationScheduler {
             ('صلاة العشاء', prayers.isha),
           ];
           for (final (name, time) in dailyPrayers) {
+            final id = prayerIdCounter++;
+            if (!time.isAfter(now)) continue;
             await _notificationService.scheduleZoned(
-              id: prayerIdCounter++,
+              id: id,
               title: name,
               body: 'حان الآن موعد $name | ${time.format12Hour()}',
               time: time,
@@ -126,29 +150,43 @@ class NotificationScheduler {
           }
         }
 
-        // Schedule Azkar
         if (enableAzkar) {
-          await _notificationService.scheduleZoned(
-            id: azkarIdCounter++,
-            title: 'أذكار الصباح',
-            body: 'حان وقت أذكار الصباح',
-            time: prayers.fajr.add(const Duration(minutes: 10)),
-          );
+          final morningTime = prayers.fajr.add(const Duration(minutes: 10));
+          final morningId = azkarIdCounter++;
+          if (morningTime.isAfter(now)) {
+            await _notificationService.scheduleZoned(
+              id: morningId,
+              title: 'أذكار الصباح',
+              body: 'حان وقت أذكار الصباح',
+              time: morningTime,
+            );
+          }
 
-          await _notificationService.scheduleZoned(
-            id: azkarIdCounter++,
-            title: 'أذكار المساء',
-            body: 'حان وقت أذكار المساء',
-            time: prayers.asr.add(const Duration(minutes: 10)),
-          );
+          final eveningTime = prayers.asr.add(const Duration(minutes: 10));
+          final eveningId = azkarIdCounter++;
+          if (eveningTime.isAfter(now)) {
+            await _notificationService.scheduleZoned(
+              id: eveningId,
+              title: 'أذكار المساء',
+              body: 'حان وقت أذكار المساء',
+              time: eveningTime,
+            );
+          }
         }
       }
 
-      // 4. Update schedule cache metadata
-      await CacheService.cacheLastScheduledDate(
-        now.add(const Duration(days: 6)).toIso8601String(),
+      final lastDay = DateTime(now.year, now.month, now.day + scheduleDays - 1);
+      await CacheService.cacheScheduleFingerprint(
+        ScheduleFingerprint(
+          lastScheduledDate: ScheduleFingerprint.formatCalendarDate(lastDay),
+          latitude: location.latitude,
+          longitude: location.longitude,
+          effectiveMethodName: effectiveMethod.name,
+          timezone: timezone,
+          prayersEnabled: enablePrayers,
+          azkarEnabled: enableAzkar,
+        ),
       );
-      await CacheService.cacheScheduledCoordinates(lat, lng);
     });
   }
 }

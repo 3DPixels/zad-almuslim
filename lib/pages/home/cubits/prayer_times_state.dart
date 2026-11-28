@@ -1,5 +1,6 @@
 part of 'prayer_times_cubit.dart';
 
+/// Represents the lifecycle stage of location acquisition for UI feedback and listeners.
 enum LocationStatus {
   initial,
   loading,
@@ -11,30 +12,35 @@ enum LocationStatus {
 }
 
 class PrayerTimesState extends Equatable {
+  /// Current status of the GPS/location fetch (drives spinner, dialogs, and OfflineBanner).
   final LocationStatus locationStatus;
-  final String locationSource;
-  final String locationMessage;
-  final String city;
-  final String country;
-  final double latitude;
-  final double longitude;
+
+  /// Active resolved/cached/manual location; `null` only on first launch before any location exists.
+  final UserLocation? location;
+
+  /// True while a pull-to-refresh is in progress; passed as `force` to resync notifications.
   final bool isManualRefresh;
 
-  // Prayer Data
+  // --- Prayer Data ---
+
+  /// Today's 6 prayer entries (Fajr through Isha) formatted for the home card.
   final List<PrayerTimeModel> prayers;
+
+  /// Name of the active/upcoming prayer displayed or targeted by the timer. (not used currently)
   final String currentPrayerName;
+
+  /// Index inside [prayers] (0..5) used to auto-scroll the active prayer to center; `-1` if unset.
   final int currentPrayerIndex;
+
+  /// Target [DateTime] for [TimeRemainingContainer] (either upcoming Adhan or current Adhan in post-Adhan mode).
   final DateTime? timerTarget;
-  final bool isPostAdhan; // True if within 25 mins after adhan
+
+  /// True for 25 minutes after a prayer Adhan (except Sunrise), switching timer from countdown to count-up.
+  final bool isPostAdhan;
 
   const PrayerTimesState({
     this.locationStatus = LocationStatus.initial,
-    this.locationSource = '',
-    this.locationMessage = '',
-    this.city = 'الرياض',
-    this.country = 'السعودية',
-    this.latitude = 24.7136,
-    this.longitude = 46.6753,
+    this.location,
     this.isManualRefresh = false,
     this.prayers = const [],
     this.currentPrayerName = '',
@@ -43,35 +49,29 @@ class PrayerTimesState extends Equatable {
     this.isPostAdhan = false,
   });
 
+  /// Convenience flag indicating whether a usable location has been loaded or resolved.
+  bool get hasLocation => location != null;
+
   PrayerTimesState copyWith({
     LocationStatus? locationStatus,
-    String? locationSource,
-    String? locationMessage,
-    String? city,
-    String? country,
-    double? latitude,
-    double? longitude,
+    UserLocation? location,
+    bool clearLocation = false,
     bool? isManualRefresh,
-    String? hijriDate,
     List<PrayerTimeModel>? prayers,
     String? currentPrayerName,
     int? currentPrayerIndex,
     DateTime? timerTarget,
+    bool clearTimerTarget = false,
     bool? isPostAdhan,
   }) {
     return PrayerTimesState(
       locationStatus: locationStatus ?? this.locationStatus,
-      locationSource: locationSource ?? this.locationSource,
-      locationMessage: locationMessage ?? this.locationMessage,
-      city: city ?? this.city,
-      country: country ?? this.country,
-      latitude: latitude ?? this.latitude,
-      longitude: longitude ?? this.longitude,
+      location: clearLocation ? null : (location ?? this.location),
       isManualRefresh: isManualRefresh ?? this.isManualRefresh,
       prayers: prayers ?? this.prayers,
       currentPrayerName: currentPrayerName ?? this.currentPrayerName,
       currentPrayerIndex: currentPrayerIndex ?? this.currentPrayerIndex,
-      timerTarget: timerTarget ?? this.timerTarget,
+      timerTarget: clearTimerTarget ? null : (timerTarget ?? this.timerTarget),
       isPostAdhan: isPostAdhan ?? this.isPostAdhan,
     );
   }
@@ -79,12 +79,7 @@ class PrayerTimesState extends Equatable {
   @override
   List<Object?> get props => [
     locationStatus,
-    locationSource,
-    locationMessage,
-    city,
-    country,
-    latitude,
-    longitude,
+    location,
     isManualRefresh,
     prayers,
     currentPrayerName,

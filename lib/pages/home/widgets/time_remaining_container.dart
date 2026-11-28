@@ -21,6 +21,7 @@ class TimeRemainingContainer extends StatefulWidget {
 class _TimeRemainingContainerState extends State<TimeRemainingContainer> {
   Timer? _timer;
   Duration _duration = Duration.zero;
+  bool _completionNotified = false;
 
   @override
   void initState() {
@@ -34,9 +35,20 @@ class _TimeRemainingContainerState extends State<TimeRemainingContainer> {
     super.didUpdateWidget(oldWidget);
     if (widget.targetTime != oldWidget.targetTime ||
         widget.isPostAdhan != oldWidget.isPostAdhan) {
+      _completionNotified = false;
       _updateDuration();
       if (widget.targetTime != null && _timer == null) _startTimer();
     }
+  }
+
+  void _notifyCompletionSafely() {
+    if (_completionNotified) return;
+    _completionNotified = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        widget.onTimerComplete?.call();
+      }
+    });
   }
 
   void _updateDuration() {
@@ -53,7 +65,7 @@ class _TimeRemainingContainerState extends State<TimeRemainingContainer> {
         if (_duration.inMinutes >= 25) {
           _timer?.cancel();
           _timer = null;
-          widget.onTimerComplete?.call();
+          _notifyCompletionSafely();
         }
       } else {
         _duration = Duration.zero;
@@ -65,14 +77,16 @@ class _TimeRemainingContainerState extends State<TimeRemainingContainer> {
         _duration = Duration.zero;
         _timer?.cancel();
         _timer = null;
-        widget.onTimerComplete?.call();
+        _notifyCompletionSafely();
       }
     }
   }
 
   void _startTimer() {
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      setState(() => _updateDuration());
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) {
+        setState(() => _updateDuration());
+      }
     });
   }
 
@@ -110,7 +124,7 @@ class _TimeRemainingContainerState extends State<TimeRemainingContainer> {
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: .center,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
             widget.isPostAdhan ? 'منذ الأذان' : 'باقي على الأذان',

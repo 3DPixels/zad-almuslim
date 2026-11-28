@@ -1,38 +1,70 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:project_azkar/pages/settings/changelog_sheet.dart';
-
 import 'package:project_azkar/pages/settings/developer_profile_page.dart';
 import 'package:project_azkar/utils/app_colors.dart';
-import '../home/cubits/prayer_times_cubit.dart';
-import 'cubits/settings_cubit.dart';
+import 'package:project_azkar/widgets/app_dialog.dart';
+
 import '../../services/adhan_service.dart';
 import '../../utils/url_helper.dart';
+import '../home/cubits/prayer_times_cubit.dart';
+import 'cubits/settings_cubit.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
-  // Future<void> _launchStoreRating() async {
-  //   const url =
-  //       'https://play.google.com/store/apps/details?id=com.yourcompany.projectazkar';
-  //   if (await canLaunchUrl(Uri.parse(url))) {
-  //     await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-  //   }
-  // }
+  Future<void> _showLocationRequiredDialog(BuildContext context) {
+    return AppDialog.show(
+      context,
+      icon: Icons.location_off_rounded,
+      iconColor: Colors.orange,
+      title: 'الموقع مطلوب',
+      content:
+          'يرجى تحديد موقعك أولاً لحساب مواقيت الصلاة بدقة وتفعيل الإشعارات.',
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('إلغاء', style: TextStyle(color: AppColors.hint)),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.black,
+          ),
+          onPressed: () {
+            Navigator.pop(context);
+            context.read<PrayerTimesCubit>().refreshLocation();
+          },
+          child: const Text('تحديد الموقع'),
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<SettingsCubit, SettingsState>(
       builder: (context, settingsState) {
-        final pState = context.watch<PrayerTimesCubit>().state;
-        final autoMethod = AdhanService.getAutoMethodForCountry(pState.country);
+        final location = context.select(
+          (PrayerTimesCubit c) => c.state.location,
+        );
         final isAuto = settingsState.selectedCalculationMethod == null;
 
-        final subtitleText = isAuto
-            ? 'تلقائي (${AdhanService.getMethodName(autoMethod)})'
-            : AdhanService.getMethodName(
-                settingsState.selectedCalculationMethod!,
-              );
+        final String subtitleText;
+        if (isAuto) {
+          if (location != null) {
+            final autoMethod = AdhanService.getAutoMethodForCountry(
+              location.country,
+            );
+            subtitleText = 'تلقائي (${AdhanService.getMethodName(autoMethod)})';
+          } else {
+            subtitleText = 'تلقائي';
+          }
+        } else {
+          subtitleText = AdhanService.getMethodName(
+            settingsState.selectedCalculationMethod!,
+          );
+        }
 
         return ListView(
           padding: const EdgeInsets.all(20),
@@ -57,13 +89,14 @@ class SettingsPage extends StatelessWidget {
                       style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                     value: settingsState.prayerNotifications,
-                    onChanged: (val) {
-                      context.read<SettingsCubit>().togglePrayerNotifications(
-                        val,
-                        lat: pState.latitude,
-                        lng: pState.longitude,
-                        country: pState.country,
-                      );
+                    onChanged: (val) async {
+                      if (val && location == null) {
+                        await _showLocationRequiredDialog(context);
+                        return;
+                      }
+                      await context
+                          .read<SettingsCubit>()
+                          .togglePrayerNotifications(val, location: location);
                     },
                   ),
                   const Divider(color: AppColors.darkBorder, height: 1),
@@ -80,13 +113,14 @@ class SettingsPage extends StatelessWidget {
                       style: TextStyle(fontSize: 12, color: AppColors.hint),
                     ),
                     value: settingsState.morningNightAzkarNotifications,
-                    onChanged: (val) {
-                      context.read<SettingsCubit>().toggleMorningNightAzkar(
-                        val,
-                        lat: pState.latitude,
-                        lng: pState.longitude,
-                        country: pState.country,
-                      );
+                    onChanged: (val) async {
+                      if (val && location == null) {
+                        await _showLocationRequiredDialog(context);
+                        return;
+                      }
+                      await context
+                          .read<SettingsCubit>()
+                          .toggleMorningNightAzkar(val, location: location);
                     },
                   ),
                   const Divider(color: AppColors.darkBorder, height: 1),
@@ -187,31 +221,36 @@ class SettingsPage extends StatelessWidget {
                       color: AppColors.hint,
                     ),
                     onTap: () {
-                      showAdaptiveDialog(
-                        context: context,
-                        builder: (context) => AlertDialog.adaptive(
-                          actionsAlignment: .center,
-                          content: Text(
+                      AppDialog.show(
+                        context,
+                        icon: Icons.email_outlined,
+                        title: 'اقتراحات وشكاوى',
+                        content:
                             'قبل ارسال اقتراح أو شكوى، بالرجاء النظر اولا على قائمة التغييرات القادمة (الاعدادات -> اضافات قادمة)',
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(context),
-                              child: const Text('إلغاء'),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(context),
+                            child: const Text(
+                              'إلغاء',
+                              style: TextStyle(color: AppColors.hint),
                             ),
-                            FilledButton.icon(
-                              onPressed: () => UrlHelper.launchEmail(
+                          ),
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: Colors.black,
+                            ),
+                            onPressed: () {
+                              Navigator.pop(context);
+                              UrlHelper.launchEmail(
                                 emailAddress: 'zad_almuslim2@proton.me',
                                 subject: 'اقتراحات وشكاوى لتطبيق دليل المسلم',
-                              ),
-                              label: const Text('ارسال ايميل'),
-                              icon: const Icon(
-                                Icons.email_outlined,
-                                // color: AppColors.hint,
-                              ),
-                            ),
-                          ],
-                        ),
+                              );
+                            },
+                            label: const Text('ارسال ايميل'),
+                            icon: const Icon(Icons.email_outlined),
+                          ),
+                        ],
                       );
                     },
                   ),

@@ -1,9 +1,16 @@
 part of 'settings_cubit.dart';
 
 class SettingsState extends Equatable {
+  /// Whether the 5 daily prayer + Shurooq notifications toggle is ON.
   final bool prayerNotifications;
+
+  /// Legacy/reserved toggle for hourly daily Azkar reminders (currently unused in UI).
   final bool dailyAzkarNotifications;
+
+  /// Whether morning (Fajr + 10m) and evening (Asr + 10m) Azkar notifications are ON.
   final bool morningNightAzkarNotifications;
+
+  /// User-selected prayer calculation method override; `null` means Auto by country.
   final CalculationMethod? selectedCalculationMethod;
 
   const SettingsState({
@@ -18,7 +25,8 @@ class SettingsState extends Equatable {
     bool? dailyAzkarNotifications,
     bool? morningNightAzkarNotifications,
     CalculationMethod? selectedCalculationMethod,
-    bool clearCalculationMethod = false, // Helper flag to switch back to Auto
+    /// When `true`, explicitly resets [selectedCalculationMethod] back to `null` (Auto).
+    bool clearCalculationMethod = false,
   }) {
     return SettingsState(
       prayerNotifications: prayerNotifications ?? this.prayerNotifications,

@@ -26,8 +26,8 @@ class OfflineBanner extends StatelessWidget {
           Expanded(
             flex: 9,
             child: Text(
-              "تعذر تحديث الموقع، يتم عرض الموقع محفوظة.\n اسحب الشاشة لأسفل للمحاولة مجدداً.",
-              textAlign: .center,
+              "تعذر تحديث الموقع، يتم عرض الموقع المحفوظ.\n اسحب الشاشة لأسفل للمحاولة مجدداً.",
+              textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: Colors.orange,
                 height: 1.8,

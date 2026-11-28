@@ -5,7 +5,6 @@ import 'package:project_azkar/services/azkar_cache_service.dart';
 import 'package:project_azkar/utils/app_icons.dart';
 import 'package:project_azkar/utils/enums.dart';
 
-import '../../../services/cache_service.dart';
 import '../../../utils/app_colors.dart';
 import '../models/card_pallete_model.dart';
 import 'gradient_card.dart';

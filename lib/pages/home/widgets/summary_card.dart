@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:project_azkar/data/models/user_location.dart';
 import 'package:project_azkar/pages/home/cubits/prayer_times_cubit.dart';
 import 'package:project_azkar/pages/home/widgets/prayer_time.dart';
 import 'package:project_azkar/pages/home/widgets/time_remaining_container.dart';
@@ -53,9 +55,6 @@ class _SummaryCardState extends State<SummaryCard> {
     final double textScale = MediaQuery.textScalerOf(context).scale(1.0);
 
     // 3. Calculate how cramped the screen is by dividing width by textScale:
-    // - Default phone (400px width / 1.0 scale) = 400
-    // - Slightly zoomed/larger font = ~310 - 340
-    // - Heavily zoomed + large font = < 300
     final double effectiveSpace = screenWidth / textScale;
 
     // Stage 1/2: If space is getting tight (< 345), scale down location/date font slightly (0.85x)
@@ -69,14 +68,6 @@ class _SummaryCardState extends State<SummaryCard> {
         if (state.currentPrayerIndex != -1) {
           _scrollToCurrentPrayer(state.currentPrayerIndex);
         }
-
-        final timerWidget = TimeRemainingContainer(
-          targetTime: state.timerTarget,
-          isPostAdhan: state.isPostAdhan,
-          onTimerComplete: () {
-            context.read<PrayerTimesCubit>().calculatePrayers();
-          },
-        );
 
         final locationStyle = Theme.of(context).textTheme.titleLarge?.copyWith(
           color: Theme.of(context).colorScheme.primary,
@@ -95,7 +86,7 @@ class _SummaryCardState extends State<SummaryCard> {
             borderRadius: BorderRadius.circular(16),
             elevation: 3,
             child: Container(
-              padding: EdgeInsets.all(16),
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
@@ -107,101 +98,241 @@ class _SummaryCardState extends State<SummaryCard> {
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
               ),
-              child: Column(
-                spacing: 16,
-                children: [
-                  // HEADER: Switches between Column and Row
-                  if (useColumnLayout)
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 12,
-                      children: [
-                        timerWidget,
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 12,
-                          children: [
-                            Expanded(
-                              child: _buildLocationRow(
-                                context: context,
-                                state: state,
-                                style: hijriStyle!.copyWith(
-                                  color: AppColors.primary,
-                                ),
-                                textScale: textScale,
-                              ),
-                            ),
-                            Expanded(
-                              child: Text(
-                                DateTime.now().toHijriString(),
-                                textAlign: TextAlign.end,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: hijriStyle,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+              child: state.location == null
+                  ? _EmptyLocationContent(
+                      state: state,
+                      locationStyle: locationStyle,
+                      hijriStyle: hijriStyle,
+                      textScale: textScale,
                     )
-                  else
-                    IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: 5,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              spacing: 6,
-                              children: [
-                                _buildLocationRow(
-                                  context: context,
-                                  state: state,
-                                  style: locationStyle,
-                                  textScale: textScale,
-                                ),
-                                Text(
-                                  DateTime.now().toHijriString(),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: hijriStyle,
-                                ),
-                              ],
-                            ),
-                          ),
-                          timerWidget,
-                        ],
-                      ),
+                  : _ResolvedSummaryContent(
+                      state: state,
+                      useColumnLayout: useColumnLayout,
+                      locationStyle: locationStyle,
+                      hijriStyle: hijriStyle,
+                      textScale: textScale,
+                      scrollController: _scrollController,
+                      keyForIndex: _keyForIndex,
                     ),
-
-                  // PRAYERS LIST
-                  if (state.prayers.isNotEmpty)
-                    SingleChildScrollView(
-                      controller: _scrollController,
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        spacing: 28,
-                        children: List.generate(state.prayers.length, (index) {
-                          final prayer = state.prayers[index];
-                          return KeyedSubtree(
-                            key: _keyForIndex(index),
-                            child: PrayerTime(
-                              passed: prayer.isPassed,
-                              currentPrayer: prayer.isCurrent,
-                              prayer: prayer.name,
-                              prayerTime: prayer.timeString,
-                            ),
-                          );
-                        }),
-                      ),
-                    ),
-                ],
-              ),
             ),
           ),
         );
       },
+    );
+  }
+}
+
+class _ResolvedSummaryContent extends StatelessWidget {
+  final PrayerTimesState state;
+  final bool useColumnLayout;
+  final TextStyle? locationStyle;
+  final TextStyle? hijriStyle;
+  final double textScale;
+  final ScrollController scrollController;
+  final GlobalKey Function(int index) keyForIndex;
+
+  const _ResolvedSummaryContent({
+    required this.state,
+    required this.useColumnLayout,
+    required this.locationStyle,
+    required this.hijriStyle,
+    required this.textScale,
+    required this.scrollController,
+    required this.keyForIndex,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final timerWidget = TimeRemainingContainer(
+      targetTime: state.timerTarget,
+      isPostAdhan: state.isPostAdhan,
+      onTimerComplete: () {
+        context.read<PrayerTimesCubit>().calculatePrayers();
+      },
+    );
+
+    return Column(
+      spacing: 16,
+      children: [
+        // HEADER: Switches between Column and Row
+        if (useColumnLayout)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              timerWidget,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 12,
+                children: [
+                  Expanded(
+                    child: _buildLocationRow(
+                      context: context,
+                      state: state,
+                      style: hijriStyle!.copyWith(color: AppColors.primary),
+                      textScale: textScale,
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      DateTime.now().toHijriString(),
+                      textAlign: TextAlign.end,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: hijriStyle,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          )
+        else
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 5,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 6,
+                    children: [
+                      _buildLocationRow(
+                        context: context,
+                        state: state,
+                        style: locationStyle,
+                        textScale: textScale,
+                      ),
+                      Text(
+                        DateTime.now().toHijriString(),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: hijriStyle,
+                      ),
+                    ],
+                  ),
+                ),
+                timerWidget,
+              ],
+            ),
+          ),
+
+        // PRAYERS LIST
+        if (state.prayers.isNotEmpty)
+          SingleChildScrollView(
+            controller: scrollController,
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              spacing: 28,
+              children: List.generate(state.prayers.length, (index) {
+                final prayer = state.prayers[index];
+                return KeyedSubtree(
+                  key: keyForIndex(index),
+                  child: PrayerTime(
+                    passed: prayer.isPassed,
+                    currentPrayer: prayer.isCurrent,
+                    prayer: prayer.name,
+                    prayerTime: prayer.timeString,
+                  ),
+                );
+              }),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _EmptyLocationContent extends StatelessWidget {
+  final PrayerTimesState state;
+  final TextStyle? locationStyle;
+  final TextStyle? hijriStyle;
+  final double textScale;
+
+  const _EmptyLocationContent({
+    required this.state,
+    required this.locationStyle,
+    required this.hijriStyle,
+    required this.textScale,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isFetching =
+        state.locationStatus == LocationStatus.initial ||
+        state.locationStatus == LocationStatus.loading;
+    final double iconSize = 18.0 * textScale;
+
+    final String actionLabel;
+    final VoidCallback onAction;
+    if (state.locationStatus == LocationStatus.serviceDisabled) {
+      actionLabel = 'تفعيل خدمة الموقع';
+      onAction = () => Geolocator.openLocationSettings();
+    } else if (state.locationStatus ==
+        LocationStatus.permissionPermanentlyDenied) {
+      actionLabel = 'فتح الإعدادات';
+      onAction = () => Geolocator.openAppSettings();
+    } else {
+      actionLabel = 'إعادة المحاولة';
+      onAction = () => context.read<PrayerTimesCubit>().refreshLocation();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 10,
+      children: [
+        Row(
+          spacing: 8,
+          children: [
+            Flexible(
+              child: Text(
+                isFetching ? 'جاري تحديد الموقع...' : 'لم يتم تحديد الموقع',
+                style: locationStyle?.copyWith(
+                  color: isFetching ? AppColors.primary : Colors.orange,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (isFetching)
+              SizedBox(
+                height: iconSize * 0.8,
+                width: iconSize * 0.8,
+                child: const CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.green,
+                ),
+              )
+            else
+              Icon(
+                Icons.location_off_outlined,
+                size: iconSize,
+                color: Colors.orange,
+              ),
+          ],
+        ),
+        Text(DateTime.now().toHijriString(), style: hijriStyle),
+        Text(
+          isFetching
+              ? 'سيتم عرض مواقيت الصلاة فور تحديد موقعك'
+              : 'يرجى تفعيل خدمة الموقع لحساب مواقيت الصلاة بدقة',
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: Colors.white70),
+        ),
+        if (!isFetching)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.black,
+              ),
+              onPressed: onAction,
+              icon: const Icon(Icons.my_location_rounded, size: 18),
+              label: Text(actionLabel),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -212,43 +343,70 @@ Widget _buildLocationRow({
   required TextStyle? style,
   required double textScale,
 }) {
+  final location = state.location!;
   // Base size is 18, scaled up with our global textScale
   final double pinIconSize = 18.0 * textScale;
+
+  final bool isErrorStatus =
+      state.locationStatus == LocationStatus.serviceDisabled ||
+      state.locationStatus == LocationStatus.permissionDenied ||
+      state.locationStatus == LocationStatus.permissionPermanentlyDenied ||
+      state.locationStatus == LocationStatus.error;
+
+  Widget statusIndicator;
+  if (state.locationStatus == LocationStatus.loading) {
+    statusIndicator = Padding(
+      padding: const EdgeInsets.only(right: 5.0),
+      child: SizedBox(
+        height: pinIconSize * 0.8,
+        width: pinIconSize * 0.8,
+        child: const CircularProgressIndicator(
+          strokeWidth: 2,
+          color: Colors.green,
+        ),
+      ),
+    );
+  } else if (location.source == LocationSource.manual) {
+    statusIndicator = Icon(
+      Icons.edit_location_alt_outlined,
+      size: pinIconSize,
+      color: Theme.of(context).colorScheme.primary,
+    );
+  } else if (isErrorStatus) {
+    statusIndicator = Icon(
+      Icons.location_off_outlined,
+      size: pinIconSize,
+      color: Colors.orange,
+    );
+  } else {
+    statusIndicator = Icon(
+      Icons.location_on,
+      size: pinIconSize,
+      color: Theme.of(context).colorScheme.primary,
+    );
+  }
 
   return Wrap(
     spacing: 4,
     runSpacing: 8,
     children: [
-      Text('${state.city}، ', overflow: TextOverflow.ellipsis, style: style),
+      Text(
+        '${location.city}، ',
+        overflow: TextOverflow.ellipsis,
+        style: style,
+      ),
       Row(
         mainAxisSize: MainAxisSize.min,
         spacing: 4,
         children: [
           Flexible(
             child: Text(
-              state.country,
+              location.country,
               overflow: TextOverflow.ellipsis,
               style: style,
             ),
           ),
-          if (state.locationStatus == LocationStatus.loading)
-            Padding(
-              padding: const EdgeInsets.only(right: 5.0),
-              child: SizedBox(
-                height: pinIconSize * 0.8,
-                width: pinIconSize * 0.8,
-                child: const CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.green,
-                ),
-              ),
-            )
-          else
-            Icon(
-              Icons.location_on,
-              size: pinIconSize,
-              color: Theme.of(context).colorScheme.primary,
-            ),
+          statusIndicator,
         ],
       ),
     ],

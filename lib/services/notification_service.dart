@@ -1,17 +1,38 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
-import 'package:flutter_timezone/flutter_timezone.dart';
 
 class NotificationService {
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
 
+  String _currentTimezone = 'UTC';
+  String get currentTimezone => _currentTimezone;
+
+  bool _isRequestingPermissions = false;
+
+  /// Refreshes [tz.local] from the OS timezone so travel or OEM aliases never
+  /// crash startup or leave stale schedule offsets.
+  Future<String> refreshLocalTimezone() async {
+    try {
+      final tzInfo = await FlutterTimezone.getLocalTimezone();
+      final location = tz.getLocation(tzInfo.identifier);
+      tz.setLocalLocation(location);
+      _currentTimezone = location.name;
+    } catch (_) {
+      final utc = tz.getLocation('UTC');
+      tz.setLocalLocation(utc);
+      _currentTimezone = utc.name;
+    }
+    return _currentTimezone;
+  }
+
   // Initialize the notification service
   Future<void> init() async {
     tz.initializeTimeZones();
-    final tzInfo = await FlutterTimezone.getLocalTimezone();
-    tz.setLocalLocation(tz.getLocation(tzInfo.identifier));
+    await refreshLocalTimezone();
 
     const AndroidInitializationSettings androidSettings =
         AndroidInitializationSettings('@drawable/ic_notification');
@@ -47,30 +68,42 @@ class NotificationService {
   /// Prompts the user with the system notification dialog, then redirects to the
   /// system "Alarms & reminders" settings page if exact alarms are not yet allowed.
   Future<bool> requestPermissions() async {
-    final androidImplementation = _plugin
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >();
+    if (_isRequestingPermissions) return false;
+    _isRequestingPermissions = true;
 
-    if (androidImplementation != null) {
-      // 1. Request standard POST_NOTIFICATIONS permission first
-      final notifResult =
-          await androidImplementation.requestNotificationsPermission() ?? false;
-      if (!notifResult) return false;
+    try {
+      final androidImplementation = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
 
-      // 2. Check if SCHEDULE_EXACT_ALARM is already allowed
-      bool exactAlarmResult =
-          await androidImplementation.canScheduleExactNotifications() ?? false;
+      if (androidImplementation != null) {
+        // 1. Request standard POST_NOTIFICATIONS permission first
+        final notifResult =
+            await androidImplementation.requestNotificationsPermission() ??
+            false;
+        if (!notifResult) return false;
 
-      // 3. If not allowed, open the system Settings page for Alarms & Reminders
-      if (!exactAlarmResult) {
-        exactAlarmResult =
-            await androidImplementation.requestExactAlarmsPermission() ?? false;
+        // 2. Check if SCHEDULE_EXACT_ALARM is already allowed
+        bool exactAlarmResult =
+            await androidImplementation.canScheduleExactNotifications() ??
+            false;
+
+        // 3. If not allowed, open the system Settings page for Alarms & Reminders
+        if (!exactAlarmResult) {
+          exactAlarmResult =
+              await androidImplementation.requestExactAlarmsPermission() ??
+              false;
+        }
+
+        return notifResult && exactAlarmResult;
       }
-
-      return notifResult && exactAlarmResult;
+      return false;
+    } catch (_) {
+      return false;
+    } finally {
+      _isRequestingPermissions = false;
     }
-    return false;
   }
 
   Future<void> cancel(int id) async => await _plugin.cancel(id: id);
@@ -90,24 +123,40 @@ class NotificationService {
     if (time.isBefore(DateTime.now())) return;
 
     final tzTime = tz.TZDateTime.from(time, tz.local);
-
-    await _plugin.zonedSchedule(
-      id: id,
-      title: title,
-      body: body,
-      scheduledDate: tzTime,
-      notificationDetails: NotificationDetails(
-        android: AndroidNotificationDetails(
-          'prayer_channel',
-          'مواقيت الصلاة و اذكار يومية',
-          // groupKey: 'dalil_almuslim_group',
-          importance: Importance.max,
-          priority: Priority.max,
-          category: AndroidNotificationCategory.event,
-        ),
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'prayer_channel',
+        'مواقيت الصلاة و اذكار يومية',
+        importance: Importance.max,
+        priority: Priority.max,
+        category: AndroidNotificationCategory.event,
       ),
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
     );
+
+    try {
+      await _plugin.zonedSchedule(
+        id: id,
+        title: title,
+        body: body,
+        scheduledDate: tzTime,
+        notificationDetails: details,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      );
+    } on PlatformException catch (e) {
+      // Fallback to inexact alarm if exact alarm permission was revoked mid-session
+      if (e.code == 'exact_alarms_not_permitted') {
+        await _plugin.zonedSchedule(
+          id: id,
+          title: title,
+          body: body,
+          scheduledDate: tzTime,
+          notificationDetails: details,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        );
+      } else {
+        rethrow;
+      }
+    }
   }
 
   Future<void> scheduleRepeating({
@@ -120,7 +169,7 @@ class NotificationService {
       title: title,
       body: body,
       repeatInterval: RepeatInterval.hourly,
-      notificationDetails: NotificationDetails(
+      notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails(
           'hourly_azkar',
           'أذكار متكررة',
@@ -138,7 +187,7 @@ class NotificationService {
       id: 0,
       title: 'title',
       body: 'body',
-      notificationDetails: NotificationDetails(
+      notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails(
           'hourly_azkar',
           'أذكار متكررة',

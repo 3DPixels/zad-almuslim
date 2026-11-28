@@ -1,0 +1,159 @@
+import 'package:adhan/adhan.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:project_azkar/data/models/user_location.dart';
+import 'package:project_azkar/pages/settings/cubits/settings_cubit.dart';
+import 'package:project_azkar/services/adhan_service.dart';
+import 'package:project_azkar/services/cache_service.dart';
+import 'package:project_azkar/services/notification_scheduler.dart';
+import 'package:project_azkar/services/notification_service.dart';
+
+class _StubNotificationService extends NotificationService {
+  bool hasPermissions = true;
+  bool grantOnRequest = true;
+  int scheduledCount = 0;
+  int cancelRangeCalls = 0;
+
+  @override
+  Future<String> refreshLocalTimezone() async => 'Africa/Cairo';
+
+  @override
+  Future<bool> checkPermissions() async => hasPermissions;
+
+  @override
+  Future<bool> requestPermissions() async => grantOnRequest;
+
+  @override
+  Future<void> cancelRange(int startId, int endId) async {
+    cancelRangeCalls++;
+  }
+
+  @override
+  Future<void> scheduleZoned({
+    String? title,
+    String? body,
+    required int id,
+    required DateTime time,
+  }) async {
+    scheduledCount++;
+  }
+}
+
+void main() {
+  const cairo = UserLocation(
+    latitude: 30.0444,
+    longitude: 31.2357,
+    city: 'القاهرة',
+    country: 'مصر',
+    countryCode: 'EG',
+    source: LocationSource.gps,
+  );
+
+  late _StubNotificationService notif;
+  late NotificationScheduler scheduler;
+
+  setUp(() {
+    CacheService.initForTesting();
+    notif = _StubNotificationService();
+    scheduler = NotificationScheduler(
+      AdhanService(),
+      notif,
+      nowProvider: () => DateTime(2026, 6, 1, 0, 5),
+      distanceBetween: (_, _, _, _) => 0,
+    );
+  });
+
+  test('_init loads cached toggles and calculation method when permissions granted', () async {
+    await CacheService.cachePrayerToggle(true);
+    await CacheService.cacheMorningNightAzkarToggle(true);
+    await CacheService.cacheCalculationMethod(CalculationMethod.umm_al_qura);
+
+    final cubit = SettingsCubit(scheduler, notif);
+    await cubit.scheduleNotifications(location: cairo);
+
+    expect(cubit.state.prayerNotifications, isTrue);
+    expect(cubit.state.morningNightAzkarNotifications, isTrue);
+    expect(
+      cubit.state.selectedCalculationMethod,
+      CalculationMethod.umm_al_qura,
+    );
+    expect(notif.scheduledCount, 56);
+    await cubit.close();
+  });
+
+  test('_init disables cached toggles and cancels alarms if OS permissions were revoked', () async {
+    await CacheService.cachePrayerToggle(true);
+    await CacheService.cacheMorningNightAzkarToggle(true);
+    notif.hasPermissions = false;
+
+    final cubit = SettingsCubit(scheduler, notif);
+    await cubit.scheduleNotifications(location: cairo);
+
+    expect(cubit.state.prayerNotifications, isFalse);
+    expect(cubit.state.morningNightAzkarNotifications, isFalse);
+    expect(CacheService.getPrayerToggle(), isFalse);
+    expect(CacheService.getMorningNightAzkarToggle(), isFalse);
+    expect(notif.cancelRangeCalls, greaterThanOrEqualTo(2));
+    expect(notif.scheduledCount, 0);
+    await cubit.close();
+  });
+
+  test('toggling notifications ON with null location is blocked', () async {
+    final cubit = SettingsCubit(scheduler, notif);
+
+    final prayerResult = await cubit.togglePrayerNotifications(
+      true,
+      location: null,
+    );
+    final azkarResult = await cubit.toggleMorningNightAzkar(
+      true,
+      location: null,
+    );
+
+    expect(prayerResult, isFalse);
+    expect(azkarResult, isFalse);
+    expect(cubit.state.prayerNotifications, isFalse);
+    expect(cubit.state.morningNightAzkarNotifications, isFalse);
+    await cubit.close();
+  });
+
+  test('toggling Prayers OFF keeps Azkar scheduled and updates cache', () async {
+    final cubit = SettingsCubit(scheduler, notif);
+
+    await cubit.togglePrayerNotifications(true, location: cairo);
+    await cubit.toggleMorningNightAzkar(true, location: cairo);
+    notif.scheduledCount = 0;
+
+    await cubit.togglePrayerNotifications(false, location: cairo);
+
+    expect(cubit.state.prayerNotifications, isFalse);
+    expect(cubit.state.morningNightAzkarNotifications, isTrue);
+    expect(CacheService.getPrayerToggle(), isFalse);
+    expect(CacheService.getMorningNightAzkarToggle(), isTrue);
+    // Re-synced 7 days * 2 azkar = 14
+    expect(notif.scheduledCount, 14);
+    await cubit.close();
+  });
+
+  test('updateCalculationMethod persists choice and reschedules active alarms', () async {
+    final cubit = SettingsCubit(scheduler, notif);
+    await cubit.togglePrayerNotifications(true, location: cairo);
+    notif.scheduledCount = 0;
+
+    await cubit.updateCalculationMethod(
+      CalculationMethod.karachi,
+      location: cairo,
+    );
+    expect(cubit.state.selectedCalculationMethod, CalculationMethod.karachi);
+    expect(CacheService.getCalculationMethod(), CalculationMethod.karachi);
+    expect(notif.scheduledCount, 42);
+
+    // Reset back to Auto (null)
+    notif.scheduledCount = 0;
+    await cubit.updateCalculationMethod(null, location: cairo);
+    expect(cubit.state.selectedCalculationMethod, isNull);
+    expect(CacheService.getCalculationMethod(), isNull);
+    expect(notif.scheduledCount, 42);
+
+    await cubit.close();
+  });
+}

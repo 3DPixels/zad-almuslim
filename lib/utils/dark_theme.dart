@@ -51,6 +51,28 @@ ThemeData darkTheme() {
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
     ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: AppColors.darkGreenSurface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(
+          color: AppColors.darkGreenBorder.withValues(alpha: 0.35),
+        ),
+      ),
+      titleTextStyle: const TextStyle(
+        fontFamily: AppFonts.ibmPlex,
+        fontSize: 18,
+        fontWeight: FontWeight.bold,
+        color: Colors.white,
+      ),
+      contentTextStyle: const TextStyle(
+        fontFamily: AppFonts.ibmPlex,
+        fontSize: 14,
+        height: 1.6,
+        color: Colors.white70,
+      ),
+    ),
     bottomSheetTheme: const BottomSheetThemeData(
       dragHandleColor: Color.fromARGB(70, 255, 255, 255),
       dragHandleSize: Size(60, 5),

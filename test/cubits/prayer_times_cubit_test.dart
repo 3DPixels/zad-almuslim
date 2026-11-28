@@ -1,0 +1,313 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:geocoding/geocoding.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:project_azkar/data/models/user_location.dart';
+import 'package:project_azkar/pages/home/cubits/prayer_times_cubit.dart';
+import 'package:project_azkar/services/adhan_service.dart';
+import 'package:project_azkar/services/cache_service.dart';
+import 'package:project_azkar/services/location_service.dart';
+
+class _FakeLocationService extends LocationService {
+  bool serviceEnabled = true;
+  LocationPermission checkPermResult = LocationPermission.whileInUse;
+  LocationPermission requestPermResult = LocationPermission.whileInUse;
+  Position? positionResult;
+  Placemark? placemarkResult;
+
+  Completer<Position?>? pendingPositionCompleter;
+  int getCurrentPositionCalls = 0;
+
+  @override
+  Future<bool> isServiceEnabled() async => serviceEnabled;
+
+  @override
+  Future<LocationPermission> checkPermission() async => checkPermResult;
+
+  @override
+  Future<LocationPermission> requestPermission() async => requestPermResult;
+
+  @override
+  Future<Position?> getCurrentPosition() async {
+    getCurrentPositionCalls++;
+    if (pendingPositionCompleter != null) {
+      return pendingPositionCompleter!.future;
+    }
+    return positionResult;
+  }
+
+  @override
+  Future<Placemark?> getPlacemark(double lat, double lng) async =>
+      placemarkResult;
+}
+
+Position _pos(double lat, double lng) => Position(
+  longitude: lng,
+  latitude: lat,
+  timestamp: DateTime(2026, 6, 1, 10, 0),
+  accuracy: 10,
+  altitude: 0,
+  altitudeAccuracy: 0,
+  heading: 0,
+  headingAccuracy: 0,
+  speed: 0,
+  speedAccuracy: 0,
+);
+
+void main() {
+  setUpAll(() async {
+    await initializeDateFormatting('ar');
+  });
+
+  late _FakeLocationService fakeLoc;
+  late DateTime fakeNow;
+
+  setUp(() {
+    CacheService.initForTesting();
+    fakeLoc = _FakeLocationService();
+    fakeNow = DateTime(2026, 6, 1, 10, 0);
+  });
+
+  PrayerTimesCubit createCubit({bool autoInit = false}) => PrayerTimesCubit(
+    fakeLoc,
+    AdhanService(),
+    nowProvider: () => fakeNow,
+    autoInit: autoInit,
+  );
+
+  test('cold start without cache + GPS success caches location with countryCode', () async {
+    fakeLoc.positionResult = _pos(30.0444, 31.2357);
+    fakeLoc.placemarkResult = const Placemark(
+      locality: 'محافظة القاهرة',
+      country: 'مصر',
+      isoCountryCode: 'eg',
+    );
+
+    final cubit = createCubit();
+    await cubit.initialize();
+
+    expect(cubit.state.locationStatus, LocationStatus.success);
+    expect(cubit.state.location, isNotNull);
+    expect(cubit.state.location!.city, 'القاهرة');
+    expect(cubit.state.location!.country, 'مصر');
+    expect(cubit.state.location!.countryCode, 'EG');
+    expect(cubit.state.location!.source, LocationSource.gps);
+    expect(cubit.state.prayers.length, 6);
+
+    final cached = CacheService.getUserLocation();
+    expect(cached, isNotNull);
+    expect(cached!.countryCode, 'EG');
+    expect(cached.source, LocationSource.cachedGps);
+    await cubit.close();
+  });
+
+  test('cold start without cache + GPS disabled keeps location null (no Riyadh fallback)', () async {
+    fakeLoc.serviceEnabled = false;
+    final cubit = createCubit();
+    await cubit.initialize();
+
+    expect(cubit.state.location, isNull);
+    expect(cubit.state.locationStatus, LocationStatus.serviceDisabled);
+    expect(cubit.state.prayers, isEmpty);
+    await cubit.close();
+  });
+
+  test('cold start without cache + permission denied / permanent / null keeps location null', () async {
+    fakeLoc.checkPermResult = LocationPermission.denied;
+    fakeLoc.requestPermResult = LocationPermission.denied;
+    final cubit = createCubit();
+    await cubit.initialize();
+    expect(cubit.state.location, isNull);
+    expect(cubit.state.locationStatus, LocationStatus.permissionDenied);
+    await cubit.close();
+
+    fakeLoc.checkPermResult = LocationPermission.deniedForever;
+    final cubit2 = createCubit();
+    await cubit2.initialize();
+    expect(cubit2.state.location, isNull);
+    expect(
+      cubit2.state.locationStatus,
+      LocationStatus.permissionPermanentlyDenied,
+    );
+    await cubit2.close();
+
+    fakeLoc.checkPermResult = LocationPermission.whileInUse;
+    fakeLoc.positionResult = null;
+    final cubit3 = createCubit();
+    await cubit3.initialize();
+    expect(cubit3.state.location, isNull);
+    expect(cubit3.state.locationStatus, LocationStatus.error);
+    await cubit3.close();
+  });
+
+  test('backwards-compatible legacy v1.0.1 cache loads immediately before GPS completes', () async {
+    CacheService.initForTesting({
+      'user_lat': 30.0444,
+      'user_lng': 31.2357,
+      'user_city': 'القاهرة',
+      'user_country': 'مصر',
+    });
+    fakeLoc.serviceEnabled = false; // GPS fails afterwards
+
+    final cubit = createCubit();
+    await cubit.initialize();
+
+    expect(cubit.state.location, isNotNull);
+    expect(cubit.state.location!.city, 'القاهرة');
+    expect(cubit.state.location!.source, LocationSource.cachedGps);
+    expect(cubit.state.locationStatus, LocationStatus.serviceDisabled);
+    expect(cubit.state.prayers.length, 6);
+    await cubit.close();
+  });
+
+  test('offline geocoding within 30km preserves cached names; >30km does not overwrite cache', () async {
+    await CacheService.cacheUserLocation(
+      const UserLocation(
+        latitude: 30.0444,
+        longitude: 31.2357,
+        city: 'القاهرة',
+        country: 'مصر',
+        countryCode: 'EG',
+        source: LocationSource.gps,
+      ),
+    );
+    fakeLoc.placemarkResult = null;
+
+    // 1. Within 30km (~1km away)
+    fakeLoc.positionResult = _pos(30.0500, 31.2400);
+    final cubit = createCubit();
+    await cubit.initialize();
+    expect(cubit.state.location!.city, 'القاهرة');
+    expect(cubit.state.location!.countryCode, 'EG');
+    expect(CacheService.getUserLocation()!.latitude, 30.0500);
+
+    // 2. >30km away (Alexandria) while offline: uses live coords, keeps Cairo in cache
+    fakeLoc.positionResult = _pos(31.2001, 29.9187);
+    await cubit.refreshLocation();
+    expect(cubit.state.location!.city, 'موقعك الحالي');
+    expect(cubit.state.location!.country, 'غير معروف');
+    expect(CacheService.getUserLocation()!.city, 'القاهرة');
+    await cubit.close();
+  });
+
+  test('refreshLocation does not emit LocationStatus.initial and resets isManualRefresh', () async {
+    fakeLoc.positionResult = _pos(30.0444, 31.2357);
+    fakeLoc.placemarkResult = const Placemark(
+      locality: 'القاهرة',
+      country: 'مصر',
+      isoCountryCode: 'EG',
+    );
+    final cubit = createCubit();
+    await cubit.initialize();
+
+    final emittedStatuses = <LocationStatus>[];
+    final sub = cubit.stream.listen((s) => emittedStatuses.add(s.locationStatus));
+
+    await cubit.refreshLocation();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(emittedStatuses, isNot(contains(LocationStatus.initial)));
+    expect(emittedStatuses.first, LocationStatus.loading);
+    expect(cubit.state.locationStatus, LocationStatus.success);
+    expect(cubit.state.isManualRefresh, isFalse);
+
+    await sub.cancel();
+    await cubit.close();
+  });
+
+  test('onAppResumed supersedes stalled mid-fetch GPS and ignores late stale completion', () async {
+    final stalledCompleter = Completer<Position?>();
+    fakeLoc.pendingPositionCompleter = stalledCompleter;
+
+    final cubit = createCubit();
+    final initFuture = cubit.initialize();
+    await Future<void>.delayed(Duration.zero);
+    expect(cubit.state.locationStatus, LocationStatus.loading);
+
+    // User backgrounds app and returns 10 seconds later
+    fakeNow = fakeNow.add(const Duration(seconds: 10));
+    fakeLoc.pendingPositionCompleter = null;
+    fakeLoc.positionResult = _pos(21.4225, 39.8262);
+    fakeLoc.placemarkResult = const Placemark(
+      locality: 'مكة',
+      country: 'السعودية',
+      isoCountryCode: 'SA',
+    );
+
+    await cubit.onAppResumed();
+    expect(cubit.state.locationStatus, LocationStatus.success);
+    expect(cubit.state.location!.city, 'مكة');
+
+    // Late completion of old stalled GPS (Cairo) must be ignored
+    stalledCompleter.complete(_pos(30.0444, 31.2357));
+    await initFuture;
+    expect(cubit.state.location!.city, 'مكة');
+    await cubit.close();
+  });
+
+  test('onAppResumed recovers automatically after user enables location service', () async {
+    fakeLoc.serviceEnabled = false;
+    final cubit = createCubit();
+    await cubit.initialize();
+    expect(cubit.state.locationStatus, LocationStatus.serviceDisabled);
+
+    // User turns location ON in system settings and returns to app
+    fakeLoc.serviceEnabled = true;
+    fakeLoc.positionResult = _pos(30.0444, 31.2357);
+    fakeLoc.placemarkResult = const Placemark(
+      locality: 'القاهرة',
+      country: 'مصر',
+      isoCountryCode: 'EG',
+    );
+
+    await cubit.onAppResumed();
+    expect(cubit.state.locationStatus, LocationStatus.success);
+    expect(cubit.state.location!.city, 'القاهرة');
+    await cubit.close();
+  });
+
+  test('post-Adhan 25-minute window and after-Isha day reset work accurately', () async {
+    const cairo = UserLocation(
+      latitude: 30.0444,
+      longitude: 31.2357,
+      city: 'القاهرة',
+      country: 'مصر',
+      countryCode: 'EG',
+      source: LocationSource.gps,
+    );
+    await CacheService.cacheUserLocation(cairo);
+
+    final adhan = AdhanService();
+    final dayPrayers = adhan.getPrayersForDate(
+      cairo.latitude,
+      cairo.longitude,
+      cairo.country,
+      DateTime(2026, 6, 1),
+    );
+
+    // 1. 10 minutes after Dhuhr -> isPostAdhan = true, Dhuhr is current
+    fakeNow = dayPrayers.dhuhr.add(const Duration(minutes: 10));
+    fakeLoc.serviceEnabled = false;
+    final cubit = createCubit();
+    await cubit.initialize();
+
+    expect(cubit.state.isPostAdhan, isTrue);
+    expect(cubit.state.currentPrayerIndex, 2); // Dhuhr
+    expect(cubit.state.timerTarget, dayPrayers.dhuhr);
+    expect(cubit.state.prayers[0].isPassed, isTrue);
+    expect(cubit.state.prayers[2].isCurrent, isTrue);
+
+    // 2. After Isha (23:55) -> day reset, targets tomorrow Fajr, none passed
+    fakeNow = DateTime(2026, 6, 1, 23, 55);
+    cubit.calculatePrayers();
+    expect(cubit.state.isPostAdhan, isFalse);
+    expect(cubit.state.currentPrayerIndex, 0);
+    expect(cubit.state.currentPrayerName, 'صلاة الفجر');
+    expect(cubit.state.prayers.every((p) => !p.isPassed), isTrue);
+    expect(cubit.state.prayers[0].isCurrent, isTrue);
+
+    await cubit.close();
+  });
+}
