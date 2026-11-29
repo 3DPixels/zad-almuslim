@@ -8,6 +8,7 @@ import 'package:project_azkar/pages/home/widgets/time_remaining_container.dart';
 
 import '../../../extensions/date_time_extensions.dart';
 import '../../../utils/app_colors.dart';
+import '../../../widgets/location_picker_sheet.dart';
 
 class SummaryCard extends StatefulWidget {
   const SummaryCard({super.key});
@@ -320,17 +321,35 @@ class _EmptyLocationContent extends StatelessWidget {
           ).textTheme.bodyMedium?.copyWith(color: Colors.white70),
         ),
         if (!isFetching)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.black,
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.black,
+                ),
+                onPressed: onAction,
+                icon: const Icon(Icons.my_location_rounded, size: 18),
+                label: Text(actionLabel),
               ),
-              onPressed: onAction,
-              icon: const Icon(Icons.my_location_rounded, size: 18),
-              label: Text(actionLabel),
-            ),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: BorderSide(
+                    color: AppColors.primary.withValues(alpha: 0.6),
+                  ),
+                ),
+                onPressed: () => LocationPickerSheet.show(context),
+                icon: const Icon(
+                  Icons.edit_location_alt_outlined,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
+                label: const Text('اختيار المدينة يدوياً'),
+              ),
+            ],
           ),
       ],
     );
@@ -386,29 +405,36 @@ Widget _buildLocationRow({
     );
   }
 
-  return Wrap(
-    spacing: 4,
-    runSpacing: 8,
-    children: [
-      Text(
-        '${location.city}، ',
-        overflow: TextOverflow.ellipsis,
-        style: style,
-      ),
-      Row(
-        mainAxisSize: MainAxisSize.min,
+  return InkWell(
+    onTap: () => LocationPickerSheet.show(context),
+    borderRadius: BorderRadius.circular(8),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
+      child: Wrap(
         spacing: 4,
+        runSpacing: 8,
         children: [
-          Flexible(
-            child: Text(
-              location.country,
-              overflow: TextOverflow.ellipsis,
-              style: style,
-            ),
+          Text(
+            '${location.city}، ',
+            overflow: TextOverflow.ellipsis,
+            style: style,
           ),
-          statusIndicator,
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 4,
+            children: [
+              Flexible(
+                child: Text(
+                  location.country,
+                  overflow: TextOverflow.ellipsis,
+                  style: style,
+                ),
+              ),
+              statusIndicator,
+            ],
+          ),
         ],
       ),
-    ],
+    ),
   );
 }

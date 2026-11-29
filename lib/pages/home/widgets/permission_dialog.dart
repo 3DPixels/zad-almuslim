@@ -3,12 +3,14 @@ import 'package:geolocator/geolocator.dart';
 
 import '../../../utils/app_colors.dart';
 import '../../../widgets/app_dialog.dart';
+import '../../../widgets/location_picker_sheet.dart';
 
 class PermissionDialog extends StatelessWidget {
   final String title;
   final String content;
   final bool isPermanent;
   final bool isServiceDisabled;
+  final VoidCallback? onSelectManually;
 
   const PermissionDialog({
     super.key,
@@ -16,6 +18,7 @@ class PermissionDialog extends StatelessWidget {
     required this.content,
     this.isPermanent = false,
     this.isServiceDisabled = false,
+    this.onSelectManually,
   });
 
   /// Static helper to easily trigger the dialog from anywhere
@@ -28,11 +31,17 @@ class PermissionDialog extends StatelessWidget {
   }) {
     return showDialog(
       context: context,
-      builder: (_) => PermissionDialog(
+      builder: (dialogContext) => PermissionDialog(
         title: title,
         content: content,
         isPermanent: isPermanent,
         isServiceDisabled: isServiceDisabled,
+        onSelectManually: () {
+          Navigator.of(dialogContext).pop();
+          if (context.mounted) {
+            LocationPickerSheet.show(context);
+          }
+        },
       ),
     );
   }
@@ -51,6 +60,19 @@ class PermissionDialog extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('إلغاء', style: TextStyle(color: AppColors.hint)),
         ),
+        if (onSelectManually != null)
+          TextButton.icon(
+            onPressed: onSelectManually,
+            icon: const Icon(
+              Icons.edit_location_alt_outlined,
+              size: 16,
+              color: AppColors.primary,
+            ),
+            label: const Text(
+              'اختيار يدوياً',
+              style: TextStyle(color: AppColors.primary),
+            ),
+          ),
         if (isServiceDisabled)
           FilledButton(
             style: FilledButton.styleFrom(

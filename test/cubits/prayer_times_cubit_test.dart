@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:project_azkar/data/models/preset_location.dart';
 import 'package:project_azkar/data/models/user_location.dart';
 import 'package:project_azkar/pages/home/cubits/prayer_times_cubit.dart';
 import 'package:project_azkar/services/adhan_service.dart';
@@ -307,6 +308,111 @@ void main() {
     expect(cubit.state.currentPrayerName, 'صلاة الفجر');
     expect(cubit.state.prayers.every((p) => !p.isPassed), isTrue);
     expect(cubit.state.prayers[0].isCurrent, isTrue);
+
+    await cubit.close();
+  });
+
+  test('selectManualLocation caches manual location, calculates prayers, and cancels in-flight GPS', () async {
+    final stalledCompleter = Completer<Position?>();
+    fakeLoc.pendingPositionCompleter = stalledCompleter;
+
+    final cubit = createCubit();
+    final initFuture = cubit.initialize();
+    await Future<void>.delayed(Duration.zero);
+    expect(cubit.state.locationStatus, LocationStatus.loading);
+
+    const uk = PresetCountry(
+      code: 'GB',
+      nameAr: 'المملكة المتحدة',
+      nameEn: 'United Kingdom',
+      cities: [],
+    );
+    const london = PresetCity(
+      nameAr: 'لندن',
+      nameEn: 'London',
+      latitude: 51.5074,
+      longitude: -0.1278,
+    );
+
+    await cubit.selectManualLocation(country: uk, city: london);
+
+    expect(cubit.state.locationStatus, LocationStatus.success);
+    expect(cubit.state.location!.source, LocationSource.manual);
+    expect(cubit.state.location!.city, 'لندن');
+    expect(cubit.state.location!.countryCode, 'GB');
+    expect(cubit.state.prayers.length, 6);
+
+    final cached = CacheService.getUserLocation();
+    expect(cached!.source, LocationSource.manual);
+    expect(cached.city, 'لندن');
+
+    // Late completion of stalled GPS must NOT overwrite London
+    stalledCompleter.complete(_pos(30.0444, 31.2357));
+    await initFuture;
+    expect(cubit.state.location!.city, 'لندن');
+    expect(cubit.state.location!.source, LocationSource.manual);
+    await cubit.close();
+  });
+
+  test('cold start with cached manual location skips GPS completely', () async {
+    await CacheService.cacheUserLocation(
+      const UserLocation(
+        latitude: 51.5074,
+        longitude: -0.1278,
+        city: 'لندن',
+        country: 'المملكة المتحدة',
+        countryCode: 'GB',
+        source: LocationSource.manual,
+      ),
+    );
+
+    final cubit = createCubit();
+    await cubit.initialize();
+
+    expect(cubit.state.locationStatus, LocationStatus.success);
+    expect(cubit.state.location!.source, LocationSource.manual);
+    expect(cubit.state.location!.city, 'لندن');
+    expect(cubit.state.prayers.length, 6);
+    expect(fakeLoc.getCurrentPositionCalls, 0);
+    await cubit.close();
+  });
+
+  test('useGpsLocation switches back to GPS on success and preserves manual on failure', () async {
+    const manualTokyo = UserLocation(
+      latitude: 35.6762,
+      longitude: 139.6503,
+      city: 'طوكيو',
+      country: 'اليابان',
+      countryCode: 'JP',
+      source: LocationSource.manual,
+    );
+    await CacheService.cacheUserLocation(manualTokyo);
+
+    final cubit = createCubit();
+    await cubit.initialize();
+
+    // 1. Failure preserves manual Tokyo & keeps LocationStatus.success
+    fakeLoc.serviceEnabled = false;
+    final failOutcome = await cubit.useGpsLocation();
+    expect(failOutcome, LocationStatus.serviceDisabled);
+    expect(cubit.state.locationStatus, LocationStatus.success);
+    expect(cubit.state.location!.city, 'طوكيو');
+    expect(cubit.state.location!.source, LocationSource.manual);
+
+    // 2. Success switches back to GPS Cairo
+    fakeLoc.serviceEnabled = true;
+    fakeLoc.positionResult = _pos(30.0444, 31.2357);
+    fakeLoc.placemarkResult = const Placemark(
+      locality: 'القاهرة',
+      country: 'مصر',
+      isoCountryCode: 'EG',
+    );
+    final successOutcome = await cubit.useGpsLocation();
+    expect(successOutcome, LocationStatus.success);
+    expect(cubit.state.locationStatus, LocationStatus.success);
+    expect(cubit.state.location!.city, 'القاهرة');
+    expect(cubit.state.location!.source, LocationSource.gps);
+    expect(CacheService.getUserLocation()!.city, 'القاهرة');
 
     await cubit.close();
   });

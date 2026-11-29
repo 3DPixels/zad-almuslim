@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../data/models/user_location.dart';
 import '../../data/repos/mood_repo.dart';
+import '../../utils/app_colors.dart';
 import '../moods/moods_list.dart';
 import 'cubits/prayer_times_cubit.dart';
 import 'widgets/home_azkar_grid.dart';
@@ -23,7 +24,27 @@ class Body extends StatelessWidget {
       slivers: [
         CupertinoSliverRefreshControl(
           onRefresh: () async {
-            await context.read<PrayerTimesCubit>().refreshLocation();
+            final cubit = context.read<PrayerTimesCubit>();
+            final wasManual =
+                cubit.state.location?.source == LocationSource.manual;
+            final messenger = ScaffoldMessenger.of(context);
+            final result = await cubit.refreshLocation();
+            if (wasManual &&
+                result != LocationStatus.success &&
+                result != LocationStatus.loading) {
+              messenger
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'تعذر الوصول إلى GPS، تم الإبقاء على موقعك المحدد يدوياً',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                    backgroundColor: AppColors.darkGreenNavBarBG,
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+            }
           },
           builder:
               (

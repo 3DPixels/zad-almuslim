@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:project_azkar/data/models/user_location.dart';
 import 'package:project_azkar/pages/settings/changelog_sheet.dart';
 import 'package:project_azkar/pages/settings/developer_profile_page.dart';
 import 'package:project_azkar/utils/app_colors.dart';
 import 'package:project_azkar/widgets/app_dialog.dart';
+import 'package:project_azkar/widgets/location_picker_sheet.dart';
 
 import '../../services/adhan_service.dart';
 import '../../utils/url_helper.dart';
@@ -26,6 +28,16 @@ class SettingsPage extends StatelessWidget {
           onPressed: () => Navigator.pop(context),
           child: const Text('إلغاء', style: TextStyle(color: AppColors.hint)),
         ),
+        TextButton(
+          onPressed: () {
+            Navigator.pop(context);
+            context.read<PrayerTimesCubit>().refreshLocation();
+          },
+          child: const Text(
+            'تحديد عبر GPS',
+            style: TextStyle(color: AppColors.primary),
+          ),
+        ),
         FilledButton(
           style: FilledButton.styleFrom(
             backgroundColor: AppColors.primary,
@@ -33,9 +45,11 @@ class SettingsPage extends StatelessWidget {
           ),
           onPressed: () {
             Navigator.pop(context);
-            context.read<PrayerTimesCubit>().refreshLocation();
+            if (context.mounted) {
+              LocationPickerSheet.show(context);
+            }
           },
-          child: const Text('تحديد الموقع'),
+          child: const Text('اختيار يدوياً'),
         ),
       ],
     );
@@ -122,6 +136,28 @@ class SettingsPage extends StatelessWidget {
                           .read<SettingsCubit>()
                           .toggleMorningNightAzkar(val, location: location);
                     },
+                  ),
+                  const Divider(color: AppColors.darkBorder, height: 1),
+                  ListTile(
+                    title: const Text(
+                      'الموقع',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      location == null
+                          ? 'لم يتم تحديد الموقع'
+                          : '${location.city}، ${location.country} (${location.source == LocationSource.manual ? 'يدوي' : 'GPS'})',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.hint,
+                      ),
+                    ),
+                    trailing: const Icon(
+                      Icons.arrow_forward_ios,
+                      color: AppColors.hint,
+                      size: 16,
+                    ),
+                    onTap: () => LocationPickerSheet.show(context),
                   ),
                   const Divider(color: AppColors.darkBorder, height: 1),
                   ListTile(

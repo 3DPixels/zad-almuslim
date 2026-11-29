@@ -3,6 +3,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:project_azkar/data/models/preset_location.dart';
 import 'package:project_azkar/data/models/user_location.dart';
 import 'package:project_azkar/pages/home/models/prayer_time_model.dart';
 
@@ -34,10 +35,8 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
   PrayerTimesCubit(
     this._locationService,
     this._adhanService, {
-
     /// Optional clock override for deterministic unit tests (defaults to [DateTime.now]).
     DateTime Function()? nowProvider,
-
     /// Automatically loads cache & starts GPS on construction in production; set false in tests for manual control.
     bool autoInit = true,
   }) : _nowProvider = nowProvider ?? DateTime.now,
@@ -75,15 +74,68 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
     await _fetchGpsLocation(isManualRefresh: false);
   }
 
-  /// Runs the GPS permission/position/geocoding pipeline.
+  /// Persists a manually chosen [city] and [country] as [LocationSource.manual],
+  /// cancels any pending GPS fetch, and recalculates prayer times immediately.
+  Future<void> selectManualLocation({
+    required PresetCountry country,
+    required PresetCity city,
+  }) async {
+    // Supersede any in-flight GPS fetch so a late callback never overwrites manual selection.
+    _fetchToken++;
+    _isFetching = false;
+    _fetchStartedAt = null;
+
+    final manualLocation = UserLocation(
+      latitude: city.latitude,
+      longitude: city.longitude,
+      city: city.nameAr,
+      country: country.nameAr,
+      countryCode: country.code,
+      source: LocationSource.manual,
+    );
+
+    await CacheService.cacheUserLocation(manualLocation);
+
+    final nextState = _buildStateWithPrayers(
+      baseState: state.copyWith(
+        locationStatus: LocationStatus.success,
+        location: manualLocation,
+        isManualRefresh: false,
+      ),
+      location: manualLocation,
+    );
+    _safeEmit(nextState);
+  }
+
+  /// Runs the GPS permission/position/geocoding pipeline and returns the resulting [LocationStatus].
   /// [isManualRefresh] keeps the pull-to-refresh indicator visible briefly (~900ms)
   /// and marks state so [HomePage] forces a fresh notification schedule sync.
-  Future<void> _fetchGpsLocation({required bool isManualRefresh}) async {
-    if (_isFetching) return;
+  /// When [preserveManualOnFailure] is true, GPS failures keep the active manual city
+  /// in [LocationStatus.success] instead of exposing an error banner/dialog.
+  Future<LocationStatus> _fetchGpsLocation({
+    required bool isManualRefresh,
+    bool preserveManualOnFailure = false,
+  }) async {
+    if (_isFetching) return LocationStatus.loading;
 
     final int token = ++_fetchToken;
     _isFetching = true;
     _fetchStartedAt = _nowProvider();
+
+    LocationStatus emitFailure(LocationStatus failureStatus) {
+      if (preserveManualOnFailure &&
+          state.location?.source == LocationSource.manual) {
+        _safeEmit(
+          state.copyWith(
+            locationStatus: LocationStatus.success,
+            isManualRefresh: false,
+          ),
+        );
+      } else {
+        _safeEmit(state.copyWith(locationStatus: failureStatus));
+      }
+      return failureStatus;
+    }
 
     try {
       _safeEmit(
@@ -95,36 +147,25 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
 
       // 1. Check Location Service
       final bool serviceEnabled = await _locationService.isServiceEnabled();
-      if (isClosed || token != _fetchToken) return;
+      if (isClosed || token != _fetchToken) return LocationStatus.error;
       if (!serviceEnabled) {
-        _safeEmit(
-          state.copyWith(locationStatus: LocationStatus.serviceDisabled),
-        );
-        return;
+        return emitFailure(LocationStatus.serviceDisabled);
       }
 
       // 2. Check & Request Permissions
       LocationPermission permission = await _locationService.checkPermission();
-      if (isClosed || token != _fetchToken) return;
+      if (isClosed || token != _fetchToken) return LocationStatus.error;
 
       if (permission == LocationPermission.denied) {
         permission = await _locationService.requestPermission();
-        if (isClosed || token != _fetchToken) return;
+        if (isClosed || token != _fetchToken) return LocationStatus.error;
         if (permission == LocationPermission.denied) {
-          _safeEmit(
-            state.copyWith(locationStatus: LocationStatus.permissionDenied),
-          );
-          return;
+          return emitFailure(LocationStatus.permissionDenied);
         }
       }
 
       if (permission == LocationPermission.deniedForever) {
-        _safeEmit(
-          state.copyWith(
-            locationStatus: LocationStatus.permissionPermanentlyDenied,
-          ),
-        );
-        return;
+        return emitFailure(LocationStatus.permissionPermanentlyDenied);
       }
 
       // 3. Fetch Position (keep pull-to-refresh spinner visible briefly so UX feels responsive)
@@ -138,11 +179,10 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
       } else {
         position = await _locationService.getCurrentPosition();
       }
-      if (isClosed || token != _fetchToken) return;
+      if (isClosed || token != _fetchToken) return LocationStatus.error;
 
       if (position == null) {
-        _safeEmit(state.copyWith(locationStatus: LocationStatus.error));
-        return;
+        return emitFailure(LocationStatus.error);
       }
 
       // 4. Reverse Geocode & Resolve Names
@@ -150,7 +190,7 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
         position.latitude,
         position.longitude,
       );
-      if (isClosed || token != _fetchToken) return;
+      if (isClosed || token != _fetchToken) return LocationStatus.error;
 
       final cached = CacheService.getUserLocation();
       final bool isNearCache =
@@ -169,7 +209,7 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
         cached: cached,
         isNearCache: isNearCache,
       );
-      if (isClosed || token != _fetchToken) return;
+      if (isClosed || token != _fetchToken) return LocationStatus.error;
 
       // 5. Calculate Prayers & Emit Atomically
       final nextState = _buildStateWithPrayers(
@@ -180,10 +220,12 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
         location: resolvedLocation,
       );
       _safeEmit(nextState);
+      return LocationStatus.success;
     } catch (_) {
       if (!isClosed && token == _fetchToken) {
-        _safeEmit(state.copyWith(locationStatus: LocationStatus.error));
+        return emitFailure(LocationStatus.error);
       }
+      return LocationStatus.error;
     } finally {
       if (token == _fetchToken) {
         _isFetching = false;
@@ -198,12 +240,11 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
   /// Resolves clean city/country/countryCode strings from [place] or nearby [cached] data
   /// and persists valid results to [CacheService].
   Future<UserLocation> _resolveAndCacheLocation({
-    required Position position, // The current coodinates.
-    required Placemark? place, // The current geocode.
-    required UserLocation? cached, // User cached coordinates/geocode.
-    required bool isNearCache, // If current lat/lng are near cached lat/lng.
+    required Position position,
+    required Placemark? place,
+    required UserLocation? cached,
+    required bool isNearCache,
   }) async {
-    // Geocoding succeeded online
     if (place != null) {
       final String rawCity =
           (place.locality != null && place.locality!.trim().isNotEmpty)
@@ -242,9 +283,7 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
       return resolved;
     }
 
-    // Geocoding offline, < 30km from cache
     if (cached != null && isNearCache) {
-      // We cache new lat/lng and update source but keep old geo data
       final resolved = cached.copyWith(
         latitude: position.latitude,
         longitude: position.longitude,
@@ -410,8 +449,21 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
   }
 
   /// Pull-to-refresh or explicit retry to fetch live GPS and force schedule sync.
-  Future<void> refreshLocation() async {
-    await _fetchGpsLocation(isManualRefresh: true);
+  /// If currently in manual mode and GPS fails, preserves the manual location.
+  Future<LocationStatus> refreshLocation() async {
+    return _fetchGpsLocation(
+      isManualRefresh: true,
+      preserveManualOnFailure: state.location?.source == LocationSource.manual,
+    );
+  }
+
+  /// Explicitly switches back to live GPS from [LocationPickerSheet] (or retries GPS).
+  /// Preserves any existing manual location if GPS is unavailable.
+  Future<LocationStatus> useGpsLocation() async {
+    return _fetchGpsLocation(
+      isManualRefresh: false,
+      preserveManualOnFailure: state.location?.source == LocationSource.manual,
+    );
   }
 
   /// Recovers from stale in-flight fetches, refreshes prayers across day boundaries,
@@ -419,13 +471,10 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
   Future<void> onAppResumed() async {
     if (isClosed) return;
 
-    // Fix stale prayers/countdown after sitting in background.
     if (state.location != null) {
       calculatePrayers();
     }
 
-    // If fetch have been running for more than 5 seconds, invalidate stalled request,
-    // and re-fetches GPS location and exits (or clears spinner in manual mode).
     if (_isFetching &&
         _fetchStartedAt != null &&
         _nowProvider().difference(_fetchStartedAt!) >=
@@ -448,17 +497,14 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
       return;
     }
 
-    /// If the previous status was serviceDisabled / permissionDenied / permissionPermanentlyDenied,
-    /// silently checks isServiceEnabled() and checkPermission() (without popping any OS dialog);
-    /// if the user turned GPS on in Android Settings, automatically triggers _fetchGpsLocation().
-    final wasDenied =
+    final isRecoverableError =
         state.locationStatus == LocationStatus.serviceDisabled ||
         state.locationStatus == LocationStatus.permissionDenied ||
         state.locationStatus == LocationStatus.permissionPermanentlyDenied;
 
     if (!_isFetching &&
         state.location?.source != LocationSource.manual &&
-        wasDenied) {
+        isRecoverableError) {
       final enabled = await _locationService.isServiceEnabled();
       final permission = await _locationService.checkPermission();
       if (isClosed) return;
