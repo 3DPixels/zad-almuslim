@@ -1,12 +1,13 @@
 # Zad Al-Muslim (زاد المسلم)
 
+![Version](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2F3dpixels%2Fzad-almuslim%2Fmaster%2Fpubspec.yaml&query=%24.version&label=Version&color=00B894)
 ![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-%5E3.10.0-0175C2?logo=dart&logoColor=white)
 ![State Management](https://img.shields.io/badge/State-BLoC%20%2F%20Cubit-blue)
 ![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white)
 ![Offline First](https://img.shields.io/badge/Calculation-Offline--First-brightgreen)
 
-An **offline-first Arabic Islamic companion app** built with Flutter (`1.0.1+4`). Zad Al-Muslim calculates accurate local prayer times astronomically on-device, schedules timezone-aware prayer and Azkar reminders without relying on remote APIs, tracks daily Azkar progress, and organizes mood-based supplications and special prayer guides in a clean dark-themed Arabic interface.
+An **offline-first Arabic Islamic companion app** built with Flutter. Zad Al-Muslim calculates accurate local prayer times astronomically on-device, schedules timezone-aware prayer and Azkar reminders without relying on remote APIs, tracks daily Azkar progress, and organizes mood-based supplications and special prayer guides in a clean dark-themed Arabic interface.
 
 *By Ammar Ismail*
 
@@ -118,12 +119,12 @@ test/                                 # Pure-Dart unit tests for cubits, extensi
    - When `force == false`, `ScheduleFingerprint.isStillValid(...)` skips redundant OS alarm churn if coordinates moved `< 20 km`, method/timezone/toggles/Hijri offset are unchanged, and `3..7` UTC calendar days remain scheduled.
 
 ### Technical Guides (`docs/`)
-Detailed architecture docs and Mermaid flowcharts live in `docs/`:
-- [Caching, `ScheduleFingerprint` & App Architecture](docs/guide_caching_and_architecture.md)
+Detailed component guides and Mermaid flowcharts live in `docs/`:
 - [Location Resolution & Offline Worldwide Manual Picker](docs/guide_location_and_manual_picker.md)
 - [Prayer Calculation, Auto Country Methods & High-Latitude Rules](docs/guide_prayer_calculation_and_methods.md)
 - [Hijri Calendar Offset (`-2..+2`) & Ramadan Rule Integration](docs/guide_hijri_calendar_offset.md)
 - [Local Notifications & `NotificationScheduler`](docs/guide_notifications_and_scheduler.md)
+- [Android Boot Receiver & Expired Alarm Pruning (`SafeNotificationBootReceiver.kt`)](docs/guide_safe_notification_boot_receiver.md)
 
 ---
 
@@ -150,13 +151,6 @@ flutter analyze
 # Run the full unit test suite (pure-Dart unit tests with in-memory CacheService)
 flutter test
 ```
-
-### Building a Release AppBundle (Google Play)
-Make sure release signing credentials exist in `android/key.properties` (excluded from Git), then run the interactive release script:
-```bash
-./release.sh
-```
-`release.sh` automatically increments the Play Store `versionCode` in `pubspec.yaml`, validates the semantic version (`Major.Minor.Patch`), and runs `flutter build appbundle`.
 
 ---
 

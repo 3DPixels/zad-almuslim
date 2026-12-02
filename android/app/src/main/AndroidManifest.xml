@@ -30,12 +30,17 @@
         </activity>
         <receiver android:exported="false"
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <!-- Custom wrapper around flutter_local_notifications' boot receiver that prunes past alarms before re-registering with AlarmManager. -->
         <receiver android:exported="false"
-            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            android:name=".SafeNotificationBootReceiver">
             <intent-filter>
+                <!-- Standard Android cold-boot/reboot completion broadcast. -->
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <!-- Broadcast fired after the app APK is updated in place (OS clears alarms on update). -->
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <!-- OEM fast-boot power-on broadcast. -->
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <!-- Legacy HTC fast-boot power-on broadcast. -->
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>

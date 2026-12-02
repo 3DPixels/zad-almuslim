@@ -1,128 +1,139 @@
-# Guide: Location Resolution, Worldwide Manual Picker & Background Recovery
-
-This guide explains how location acquisition, caching, manual worldwide city selection, GPS switching, and lifecycle recovery work across the app.
+# Location Resolution & Worldwide Manual Picker
 
 **Key Files:**
+- `lib/services/location_service.dart`
 - `lib/data/models/user_location.dart`
 - `lib/data/models/preset_location.dart`
 - `lib/data/repos/preset_locations_repo.dart`
 - `lib/extensions/string_extensions.dart`
-- `lib/services/location_service.dart`
 - `lib/pages/home/cubits/prayer_times_cubit.dart`
-- `lib/pages/home/cubits/prayer_times_state.dart`
 - `lib/widgets/location_picker_sheet.dart`
-- `lib/pages/home/widgets/summary_card.dart`
-- `lib/pages/home/widgets/offline_banner.dart`
-- `lib/pages/home/widgets/permission_dialog.dart`
-- `lib/pages/home/body.dart`
-- `lib/pages/home/view.dart`
 
 ---
 
-## 1. Before vs. After (What Changed & Why)
+## 1. `LocationService` (`lib/services/location_service.dart`)
 
-| Area | Old Behavior & Root Cause of Bugs | New Behavior & Improvement |
-|---|---|---|
-| **Default Riyadh fallback** | When no cached location existed and GPS failed/was denied, `PrayerTimesCubit` emitted Riyadh (`24.7136, 46.6753`), and `HomePage`'s `BlocListener` treated `serviceDisabled` / `permissionDenied` / `error` as "resolved" → **users outside Saudi Arabia could silently receive Riyadh prayer notifications.** | `PrayerTimesState.location` is `UserLocation?` (`null` until real GPS or manual selection). Notifications are strictly blocked when `location == null`. First-launch `SummaryCard` shows a clean placeholder with GPS retry + manual picker buttons. |
-| **Untyped cache & Arabic source flags** | Cache returned `Map<String, dynamic>?`, `PrayerTimesState` stored loose strings (`locationSource = 'من الذاكرة المؤقتة'`), and `isoCountryCode` was discarded. | Replaced with immutable `UserLocation` + `LocationSource { gps, cachedGps, manual }` including `countryCode` (ISO 3166-1 alpha-2). |
-| **Manual worldwide location** | No way to use the app if GPS was broken, denied, or disabled. | Added `PresetLocationsRepo` (85+ countries across all continents) + `LocationPickerSheet` with `normalizeArabic()` bilingual search. Manual selections persist as `LocationSource.manual` and skip GPS on future launches. |
-| **Distinct UI & banner state** | `OfflineBanner` didn't handle `LocationStatus.error` (GPS timeout) and had `"الموقع محفوظة"` grammar typo. No non-GPS indicator existed. | `OfflineBanner` handles `error` too, fixes `"الموقع المحفوظ"`, stays hidden in `manual` mode, and `SummaryCard` shows `Icons.edit_location_alt_outlined` for manual vs. `Icons.location_on` for GPS vs. orange `Icons.location_off_outlined` for cached GPS fallback. |
-| **Pull-to-refresh flicker** | `refreshLocation()` waited `1500ms` *before* starting GPS and re-read cache emitting `LocationStatus.initial`, causing UI flicker and re-triggering `PermissionDialog` / `scheduleNotifications`. | Runs `getCurrentPosition()` and a `900ms` UX floor concurrently (`Future.wait`), transitions straight to `loading` without emitting `initial`, and preserves manual selection if GPS fails during a manual-mode pull-to-refresh (showing a SnackBar instead). |
-| **Mid-fetch background spinner trap** | `getLastKnownPosition()` wasn't wrapped in `try/catch`, and minimizing the app mid-fetch could freeze Android's location callback—leaving the loading spinner stuck forever on return. | Wrapped `getLastKnownPosition()` in `try/catch`; added `_fetchToken` + `_fetchStartedAt` + `WidgetsBindingObserver` (`HomePage` → `onAppResumed()`). If a fetch is stalled `>= 5s` on resume, `_fetchToken++` invalidates the late callback and restarts cleanly; also auto-recovers if the user enabled GPS in OS Settings. |
-| **Startup card UX** | Keeping cached prayers visible was desired, never hiding them behind a full-card spinner on refresh. | Whenever `location != null` (cached or manual), `SummaryCard` always shows the full prayer card and swaps **only** the small pin icon beside the city for a spinner during GPS refresh. |
-
----
-
-## 2. How the Feature Works
-
-1. **Cold Start (`PrayerTimesCubit.initialize`):**
-   - Reads `CacheService.getUserLocation()`.
-   - If `cached != null`, calculates today's prayers immediately and emits location + prayers in one frame (`_buildStateWithPrayers`).
-   - If `cached.source == LocationSource.manual`, stops right there (Option A: no GPS prompt, no `OfflineBanner`, `Icons.edit_location_alt_outlined` icon).
-   - Otherwise (`cachedGps` or `null`), runs `_fetchGpsLocation(isManualRefresh: false)`.
-2. **GPS Resolution (`_fetchGpsLocation` & `_resolveAndCacheLocation`):**
-   - Checks `isServiceEnabled()` → `checkPermission()` / `requestPermission()` → `getCurrentPosition()` (10s/12s timeout → safe 3s `getLastKnownPosition()`) → `getPlacemark()` (6s timeout).
-   - **Online placemark OK:** Cleans Arabic city (`locality` or `administrativeArea`), saves `country` + uppercase `isoCountryCode`, caches as `LocationSource.gps`.
-   - **Offline (`place == null`), `< 30 km` from cache:** Keeps cached `city`, `country`, `countryCode`, updates coordinates in cache (keeps metro-area names intact).
-   - **Offline, no nearby cache:** Uses live coordinates with `'موقعك الحالي'` / `'غير معروف'` without overwriting good disk cache.
-3. **Manual Selection (`selectManualLocation`):**
-   - Increments `_fetchToken++` and clears `_isFetching` so any slow in-flight GPS call cannot overwrite the user's pick.
-   - Saves `UserLocation(..., source: LocationSource.manual)` with the country's ISO-2 `code` and emits `LocationStatus.success` + recalculated prayers atomically.
-4. **Switching Back to GPS (`useGpsLocation` / `refreshLocation`):**
-   - Tries live GPS with `preserveManualOnFailure: state.location?.source == LocationSource.manual`.
-   - On success, overwrites cache with `LocationSource.gps` and switches icon to `Icons.location_on`.
-   - On failure while in manual mode, emits `LocationStatus.success` (keeping manual city, manual icon, and no `OfflineBanner`), while returning the failure `LocationStatus` so `LocationPickerSheet` or `Body` shows a floating SnackBar.
-
----
-
-## 3. Flowcharts
-
-### Scenario A: Cold Start & Location Resolution
+- **What it does:** Wraps Android `Geolocator` and `Geocoding` platform calls with safe timeouts and `try/catch` guards so slow GPS locks or offline reverse geocoding never hang the app.
+- **What it takes:**
+  - `isServiceEnabled()`, `checkPermission()`, `requestPermission()` → no arguments.
+  - `getLastKnownPosition()` / `getCurrentPosition()` → no arguments (uses `LocationAccuracy.medium`, 10s GPS limit / 12s Dart timeout, and 3s `getLastKnownPosition()` fallback).
+  - `getPlacemark(double lat, double lng)` → geographic latitude and longitude (uses `locale: Locale('ar')` with a 6s timeout).
+- **What it produces:**
+  - `Future<bool>` / `Future<LocationPermission>` for OS service and permission checks.
+  - `Future<Position?>` (falls back to cached OS position or `null` if unavailable).
+  - `Future<Placemark?>` (Arabic address metadata, or `null` when offline/timed out).
 
 ```mermaid
 flowchart TD
-    A["App Launch -> PrayerTimesCubit.initialize()"] --> B{"Cached UserLocation in CacheService?"}
-    B -- "Yes: source == manual" --> C["Emit manual location + prayers + LocationStatus.success"]
-    C --> D["Show edit_location_alt_outlined icon; skip GPS & OfflineBanner"]
-
-    B -- "Yes: source == cachedGps" --> E["Emit cached city + prayers immediately"]
-    E --> F["Start _fetchGpsLocation (small spinner replaces pin icon)"]
-
-    B -- "No (First Launch)" --> G["SummaryCard shows 'جاري تحديد الموقع...' placeholder"]
-    G --> F
-
-    F --> H{"Service ON & Permission Granted?"}
-    H -- "No" --> I["Emit serviceDisabled / permissionDenied / permissionPermanentlyDenied"]
-    I --> J{"location != null?"}
-    J -- "Yes (cachedGps)" --> K["Show OfflineBanner + orange icon + PermissionDialog"]
-    J -- "No (null)" --> L["Empty SummaryCard shows GPS Retry + 'اختيار المدينة يدوياً'"]
-
-    H -- "Yes" --> M["getCurrentPosition() (10s/12s -> safe getLastKnownPosition)"]
-    M -- "Null" --> I
-    M -- "Position OK" --> N["getPlacemark(lat, lng) (6s timeout)"]
-    N -- "Placemark OK" --> O["Save city, country, isoCountryCode as gps -> Emit success"]
-    N -- "Offline & < 30km" --> P["Preserve cached names/code, update coords -> Emit success"]
-    N -- "Offline & >= 30km / no cache" --> Q["Use live coords without overwriting cache -> Emit success"]
-```
-
-### Scenario B: Manual Selection & Switching Back to GPS
-
-```mermaid
-flowchart TD
-    A["User opens LocationPickerSheet\n(Card / OfflineBanner / PermissionDialog / Settings)"] --> B{"User action?"}
-    B -- "Search or expand country -> Pick City" --> C["selectManualLocation(country, city)"]
-    C --> D["Increment _fetchToken (cancel in-flight GPS)"]
-    D --> E["Cache UserLocation(source: manual, countryCode) -> Emit success"]
-
-    B -- "Tap 'استخدام الموقع الحالي (GPS)' OR Pull-to-Refresh" --> F["_fetchGpsLocation(preserveManualOnFailure: wasManual)"]
-    F --> G{"GPS succeeded?"}
-    G -- "Yes" --> O["Cache UserLocation(source: gps) -> Emit success (location_on icon)"]
-    G -- "No & wasManual == true" --> H["Keep manual city & LocationStatus.success (no banner/dialog)"]
-    H --> I["Show floating SnackBar with failure reason + Settings link"]
-    G -- "No & wasManual == false" --> J["Emit failure status -> OfflineBanner or Empty State"]
-```
-
-### Scenario C: Background Stall & OS Settings Recovery (`onAppResumed`)
-
-```mermaid
-flowchart TD
-    A["HomePage WidgetsBindingObserver -> AppLifecycleState.resumed"] --> B["PrayerTimesCubit.onAppResumed()"]
-    B --> C["If location != null -> calculatePrayers() (refresh day/prayers)"]
-    C --> D{"_isFetching AND elapsed >= 5s?"}
-    D -- "Yes (OS stalled fetch)" --> E["_fetchToken++ (invalidate old coroutine), _isFetching = false"]
-    E --> F{"source == manual?"}
-    F -- "Yes" --> G["Emit success (clear spinner)"]
-    F -- "No" --> H["Start fresh _fetchGpsLocation"]
-
-    D -- "No" --> I{"Recoverable error AND OS Settings now allow GPS?"}
-    I -- "Yes" --> H
-    I -- "No" --> J["Done (old healthy fetch finishes if < 5s)"]
+    A["LocationService.getCurrentPosition()"] --> B["Geolocator.getCurrentPosition (medium, 12s timeout)"]
+    B -- "GPS position returned" --> C["Return Position"]
+    B -- "Timeout or exception" --> D["getLastKnownPosition (3s timeout)"]
+    D -- "Cached OS fix found" --> C
+    D -- "Null or exception" --> E["Return null"]
 ```
 
 ---
 
-## 4. Interaction With Other Features
+## 2. `PresetLocationsRepo` & `ArabicNormalizationExtension` (`lib/data/repos/preset_locations_repo.dart`, `lib/extensions/string_extensions.dart`)
 
-- **Notifications (`docs/guide_notifications_and_scheduler.md`):** `HomePage`'s `BlocListener` only calls `SettingsCubit.scheduleNotifications(...)` once `location != null` and status is resolved (`!= initial && != loading`). Switching between GPS and manual cities with different coordinates or `countryCode` automatically triggers `NotificationScheduler.sync(...)`.
-- **Calculation Method (`docs/guide_prayer_calculation_and_methods.md`):** Both GPS (`Placemark.isoCountryCode`) and manual (`PresetCountry.code`) populate `UserLocation.countryCode`, which `AdhanService.getAutoMethodForCountry` uses for accurate regional calculation.
-- **Settings UI (`lib/pages/settings/settings_view.dart`):** Displays the active location and mode (`GPS` vs. `يدوي`), opens `LocationPickerSheet`, and offers manual selection in `_showLocationRequiredDialog` when toggling notifications on without a location.
+- **What it does:** Provides a built-in offline catalog of worldwide `PresetCountry` and `PresetCity` entries and performs bilingual search tolerant of Arabic diacritics, Alef variants (`أ إ آ ٱ`), `ة`/`ه`, `ى`/`ي`, casing, and ISO-2 codes.
+- **What it takes:**
+  - `PresetLocationsRepo.search(String rawQuery)` → raw search string from `LocationPickerSheet`.
+  - `String.normalizeArabic()` → any Arabic or English string.
+- **What it produces:**
+  - `List<PresetLocationMatch>` (country + city pairs), ranking direct city matches ahead of country-wide matches, or `[]` when the normalized query is empty.
+  - Normalized search key string from `normalizeArabic()`.
+
+```mermaid
+flowchart TD
+    A["PresetLocationsRepo.search(rawQuery)"] --> B["query = rawQuery.normalizeArabic()"]
+    B --> C{"query.isEmpty?"}
+    C -- "Yes" --> D["Return empty list"]
+    C -- "No" --> E["Loop each PresetCountry in countries"]
+    E --> F["countryMatched = Ar/En contains query OR code.toLowerCase == query"]
+    F --> G["Loop each PresetCity in country.cities"]
+    G --> H{"city Ar/En contains query?"}
+    H -- "Yes" --> I["Add to cityMatches"]
+    H -- "No" --> J{"countryMatched == true?"}
+    J -- "Yes" --> K["Add to countryOnlyMatches"]
+    J -- "No" --> L["Skip city"]
+    I --> M["Return [...cityMatches, ...countryOnlyMatches]"]
+    K --> M
+```
+
+---
+
+## 3. `PrayerTimesCubit` — Location Methods (`lib/pages/home/cubits/prayer_times_cubit.dart`)
+
+- **What it does:** Manages startup cache hydration, live GPS acquisition, offline geocoding fallbacks, manual city persistence, switching back to GPS, pull-to-refresh, and recovering stalled GPS calls when returning from OS settings/background.
+- **What it takes:**
+  - Constructor: `(LocationService, AdhanService, {DateTime Function()? nowProvider})` (calls `initialize()` automatically unless disabled in tests).
+  - `selectManualLocation({required PresetCountry country, required PresetCity city})` → chosen country & city models.
+  - `initialize()`, `refreshLocation()`, `useGpsLocation()`, `onAppResumed()` → no arguments.
+- **What it produces:**
+  - Emits updated `PrayerTimesState` (`location`, `locationStatus`, `isManualRefresh`, `prayers`, countdown target).
+  - Persists valid resolved/manual `UserLocation` (`latitude`, `longitude`, `city`, `country`, `countryCode`, `source`) to `CacheService`.
+  - `refreshLocation()` and `useGpsLocation()` also return `Future<LocationStatus>` so callers (`LocationPickerSheet` / `Body`) can show a SnackBar when GPS fails while keeping manual mode active.
+
+### Flowchart A: Startup & GPS Pipeline (`initialize` → `_fetchGpsLocation`)
+
+```mermaid
+flowchart TD
+    A["initialize()"] --> B["Read CacheService.getUserLocation()"]
+    B -- "Cached manual" --> C["Emit location + prayers (LocationStatus.success)"]
+    C --> D["Stop (stay in manual mode, skip GPS)"]
+
+    B -- "Cached GPS" --> E["Emit cached location + prayers (LocationStatus.initial)"]
+    E --> F["_fetchGpsLocation()"]
+
+    B -- "Null (first launch)" --> F
+    F --> G["Emit LocationStatus.loading"]
+    G --> H{"Location service ON?"}
+    H -- "No" --> I["emitFailure(serviceDisabled)"]
+    H -- "Yes" --> J{"Permission granted (or granted on request)?"}
+    J -- "Denied" --> K["emitFailure(permissionDenied)"]
+    J -- "Denied forever" --> L["emitFailure(permissionPermanentlyDenied)"]
+    J -- "Granted" --> M["LocationService.getCurrentPosition()"]
+    M -- "Null" --> N["emitFailure(error)"]
+    M -- "Position OK" --> O["getPlacemark(lat, lng)"]
+    O --> P{"Online placemark != null?"}
+    P -- "Yes" --> Q["Clean city/country + ISO code -> Cache as LocationSource.gps"]
+    P -- "No (offline)" --> R{"Distance to cache < 30 km?"}
+    R -- "Yes" --> S["Keep cached city/country/code, update lat/lng -> Cache as gps"]
+    R -- "No" --> T["Return 'موقعك الحالي' / 'غير معروف' without overwriting cache"]
+    Q --> U["Calculate prayers & emit success"]
+    S --> U
+    T --> U
+```
+
+### Flowchart B: Manual Selection, Switching Back to GPS & Resume Recovery
+
+```mermaid
+flowchart TD
+    A["User action"] --> B{"Which action?"}
+
+    B -- "Pick city in LocationPickerSheet" --> C["selectManualLocation(country, city)"]
+    C --> D["_fetchToken++ & _isFetching = false (cancel any in-flight GPS)"]
+    D --> E["Cache UserLocation(source: manual) -> Emit success + prayers"]
+
+    B -- "Tap 'Use GPS' or Pull-to-Refresh" --> F["_fetchGpsLocation(preserveManualOnFailure: source == manual)"]
+    F -- "GPS OK" --> G["Cache UserLocation(source: gps) -> Emit success"]
+    F -- "GPS failed & was manual" --> H["Keep manual location & LocationStatus.success -> Return failure status for SnackBar"]
+    F -- "GPS failed & was NOT manual" --> I["Emit failure status (OfflineBanner or empty state)"]
+
+    B -- "App returns to foreground" --> J["onAppResumed()"]
+    J --> K["If location != null -> calculatePrayers()"]
+    K --> L{"_isFetching AND elapsed >= 5s?"}
+    L -- "Yes" --> M["_fetchToken++ & _isFetching = false -> Emit manual success or restart GPS"]
+    L -- "No" --> N{"Recoverable error AND OS GPS/permission now enabled?"}
+    N -- "Yes" --> O["Silent _fetchGpsLocation()"]
+    N -- "No" --> P["Done"]
+```
+
+---
+
+## 4. `LocationPickerSheet` (`lib/widgets/location_picker_sheet.dart`)
+
+- **What it does:** Renders the modal bottom sheet allowing users to search cities/countries (`PresetLocationsRepo.search`), browse expandable country accordions, choose a manual city, or switch back to live GPS.
+- **What it takes:** `BuildContext` via `LocationPickerSheet.show(context)` (reads `PrayerTimesCubit` from the widget tree).
+- **What it produces:** Calls `PrayerTimesCubit.selectManualLocation(...)` or `PrayerTimesCubit.useGpsLocation()`, closes the sheet, and displays a floating SnackBar if switching back to GPS fails while in manual mode.
