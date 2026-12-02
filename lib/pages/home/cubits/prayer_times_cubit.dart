@@ -7,26 +7,24 @@ import 'package:project_azkar/data/models/preset_location.dart';
 import 'package:project_azkar/data/models/user_location.dart';
 import 'package:project_azkar/pages/home/models/prayer_time_model.dart';
 
+import '../../../extensions/date_time_extensions.dart';
 import '../../../services/adhan_service.dart';
 import '../../../services/cache_service.dart';
 import '../../../services/location_service.dart';
 
 part 'prayer_times_state.dart';
 
+/// Manages location resolution (cached, GPS, manual), prayer time calculation,
+/// post-Adhan Iqamah windows, and background/resume recovery.
 class PrayerTimesCubit extends Cubit<PrayerTimesState> {
   /// Handles OS location services, permissions, GPS coordinates, and reverse geocoding.
   final LocationService _locationService;
 
-  /// Computes local prayer times and formats display strings.
+  /// Computes local astronomical prayer times.
   final AdhanService _adhanService;
 
-  /// Clock seam defaulting to [DateTime.now] in production and injectable in tests.
   final DateTime Function() _nowProvider;
-
-  /// True while a GPS fetch is actively in progress to prevent duplicate parallel fetches.
   bool _isFetching = false;
-
-  /// Monotonically increasing generation ID; invalidates late callbacks from superseded/backgrounded fetches.
   int _fetchToken = 0;
 
   /// Timestamp when the active fetch started, used on resume to detect OS-stalled fetches (>= 5s).
@@ -35,9 +33,7 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
   PrayerTimesCubit(
     this._locationService,
     this._adhanService, {
-    /// Optional clock override for deterministic unit tests (defaults to [DateTime.now]).
     DateTime Function()? nowProvider,
-    /// Automatically loads cache & starts GPS on construction in production; set false in tests for manual control.
     bool autoInit = true,
   }) : _nowProvider = nowProvider ?? DateTime.now,
        super(const PrayerTimesState()) {
@@ -46,6 +42,7 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
     }
   }
 
+  /// Emits [newState] only if this cubit has not already been disposed.
   void _safeEmit(PrayerTimesState newState) {
     if (!isClosed) emit(newState);
   }
@@ -53,6 +50,7 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
   /// Loads any cached location immediately, then fetches live GPS unless
   /// the user previously selected a manual location.
   Future<void> initialize() async {
+    // Persisted GPS or manual location, or null on first launch.
     final cached = CacheService.getUserLocation();
     if (cached != null) {
       final initialState = _buildStateWithPrayers(
@@ -63,14 +61,16 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
               : LocationStatus.initial,
         ),
         location: cached,
-      );
+      ); // Combined initial state holding both cached location and calculated prayers.
       _safeEmit(initialState);
 
+      // Stay in manual mode without querying GPS when the user explicitly picked a city.
       if (cached.source == LocationSource.manual) {
         return;
       }
     }
 
+    // Fetch live GPS (either on first launch or to refresh cached GPS in the background).
     await _fetchGpsLocation(isManualRefresh: false);
   }
 
@@ -80,11 +80,12 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
     required PresetCountry country,
     required PresetCity city,
   }) async {
-    // Supersede any in-flight GPS fetch so a late callback never overwrites manual selection.
+    // 1. Supersede any in-flight GPS fetch so a late callback never overwrites manual selection.
     _fetchToken++;
     _isFetching = false;
     _fetchStartedAt = null;
 
+    // 2. Build and persist the manual UserLocation record.
     final manualLocation = UserLocation(
       latitude: city.latitude,
       longitude: city.longitude,
@@ -93,9 +94,9 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
       countryCode: country.code,
       source: LocationSource.manual,
     );
-
     await CacheService.cacheUserLocation(manualLocation);
 
+    // 3. Recalculate prayers and emit success atomically.
     final nextState = _buildStateWithPrayers(
       baseState: state.copyWith(
         locationStatus: LocationStatus.success,
@@ -103,34 +104,29 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
         isManualRefresh: false,
       ),
       location: manualLocation,
-    );
+    ); // Updated state with manual location and newly computed prayer times.
     _safeEmit(nextState);
   }
 
   /// Runs the GPS permission/position/geocoding pipeline and returns the resulting [LocationStatus].
-  /// [isManualRefresh] keeps the pull-to-refresh indicator visible briefly (~900ms)
-  /// and marks state so [HomePage] forces a fresh notification schedule sync.
-  /// When [preserveManualOnFailure] is true, GPS failures keep the active manual city
-  /// in [LocationStatus.success] instead of exposing an error banner/dialog.
   Future<LocationStatus> _fetchGpsLocation({
     required bool isManualRefresh,
     bool preserveManualOnFailure = false,
   }) async {
+    // Guard against duplicate overlapping GPS requests.
     if (_isFetching) return LocationStatus.loading;
 
+    // Register a new fetch generation token and record start time for stall detection.
     final int token = ++_fetchToken;
     _isFetching = true;
     _fetchStartedAt = _nowProvider();
 
-    LocationStatus emitFailure(LocationStatus failureStatus) {
-      if (preserveManualOnFailure &&
-          state.location?.source == LocationSource.manual) {
-        _safeEmit(
-          state.copyWith(
-            locationStatus: LocationStatus.success,
-            isManualRefresh: false,
-          ),
-        );
+    // Local helper to emit either a preserved manual success state or the raw GPS failure status.
+    LocationStatus emitFailure(
+      LocationStatus failureStatus, // Specific GPS/permission error encountered.
+    ) {
+      if (preserveManualOnFailure && state.location?.source == LocationSource.manual) {
+        _safeEmit(state.copyWith(locationStatus: LocationStatus.success, isManualRefresh: false));
       } else {
         _safeEmit(state.copyWith(locationStatus: failureStatus));
       }
@@ -138,21 +134,17 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
     }
 
     try {
+      // Transition UI into loading state (small spinner next to city, or empty placeholder if null).
       _safeEmit(
-        state.copyWith(
-          locationStatus: LocationStatus.loading,
-          isManualRefresh: isManualRefresh,
-        ),
+        state.copyWith(locationStatus: LocationStatus.loading, isManualRefresh: isManualRefresh),
       );
 
-      // 1. Check Location Service
       final bool serviceEnabled = await _locationService.isServiceEnabled();
       if (isClosed || token != _fetchToken) return LocationStatus.error;
       if (!serviceEnabled) {
         return emitFailure(LocationStatus.serviceDisabled);
       }
 
-      // 2. Check & Request Permissions
       LocationPermission permission = await _locationService.checkPermission();
       if (isClosed || token != _fetchToken) return LocationStatus.error;
 
@@ -168,8 +160,8 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
         return emitFailure(LocationStatus.permissionPermanentlyDenied);
       }
 
-      // 3. Fetch Position (keep pull-to-refresh spinner visible briefly so UX feels responsive)
-      final Position? position;
+      // Fetch GPS coordinates (pair manual pull-to-refresh with a 900ms min spinner duration).
+      final Position? position; // Resolved GPS coordinates, or null on timeout/failure.
       if (isManualRefresh) {
         final results = await Future.wait<dynamic>([
           _locationService.getCurrentPosition(),
@@ -185,11 +177,11 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
         return emitFailure(LocationStatus.error);
       }
 
-      // 4. Reverse Geocode & Resolve Names
+      // Reverse-geocode coordinates and resolve city/country/countryCode with nearby cache fallback.
       final Placemark? place = await _locationService.getPlacemark(
         position.latitude,
         position.longitude,
-      );
+      ); // Arabic geocoded address metadata, or null when offline.
       if (isClosed || token != _fetchToken) return LocationStatus.error;
 
       final cached = CacheService.getUserLocation();
@@ -211,7 +203,7 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
       );
       if (isClosed || token != _fetchToken) return LocationStatus.error;
 
-      // 5. Calculate Prayers & Emit Atomically
+      // Calculate prayers for the resolved location and emit everything atomically.
       final nextState = _buildStateWithPrayers(
         baseState: state.copyWith(
           locationStatus: LocationStatus.success,
@@ -227,6 +219,7 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
       }
       return LocationStatus.error;
     } finally {
+      // Release fetch lock and clear manual-refresh flag only if this token is still the active fetch.
       if (token == _fetchToken) {
         _isFetching = false;
         _fetchStartedAt = null;
@@ -240,14 +233,14 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
   /// Resolves clean city/country/countryCode strings from [place] or nearby [cached] data
   /// and persists valid results to [CacheService].
   Future<UserLocation> _resolveAndCacheLocation({
-    required Position position,
-    required Placemark? place,
-    required UserLocation? cached,
-    required bool isNearCache,
+    required Position position, // Live GPS coordinates returned by Geolocator.
+    required Placemark? place, // Reverse-geocoded address metadata, or null if offline.
+    required UserLocation? cached, // Previously saved location on disk, if any.
+    required bool isNearCache, // True when live GPS is < 30 km from cached coordinates.
   }) async {
+    // Case 1: Online reverse geocoding succeeded.
     if (place != null) {
-      final String rawCity =
-          (place.locality != null && place.locality!.trim().isNotEmpty)
+      final String rawCity = (place.locality != null && place.locality!.trim().isNotEmpty)
           ? place.locality!
           : (place.administrativeArea ?? '');
 
@@ -261,8 +254,7 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
         city = (cached != null && isNearCache) ? cached.city : 'موقعك الحالي';
       }
 
-      final String country =
-          (place.country != null && place.country!.trim().isNotEmpty)
+      final String country = (place.country != null && place.country!.trim().isNotEmpty)
           ? place.country!.trim()
           : ((cached != null && isNearCache) ? cached.country : 'غير معروف');
 
@@ -278,22 +270,23 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
         country: country,
         countryCode: countryCode,
         source: LocationSource.gps,
-      );
+      ); // Persisted live GPS location.
       await CacheService.cacheUserLocation(resolved);
       return resolved;
     }
 
+    // Case 2: Offline, but user is still within 30 km of cached spot -> preserve known names & countryCode.
     if (cached != null && isNearCache) {
       final resolved = cached.copyWith(
         latitude: position.latitude,
         longitude: position.longitude,
         source: LocationSource.gps,
-      );
+      ); // Updated coordinates paired with cached city/country/countryCode.
       await CacheService.cacheUserLocation(resolved);
       return resolved;
     }
 
-    // Geocoding failed AND no nearby cache: use live coords without poisoning cache.
+    // Case 3: Offline and no nearby cache -> use live coords without overwriting good cache on disk.
     return UserLocation(
       latitude: position.latitude,
       longitude: position.longitude,
@@ -303,87 +296,90 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
     );
   }
 
-  /// Recalculates prayer times and current/next prayer state for the active location.
-  /// Optional [selectedMethod] overrides the cached calculation method when passed explicitly.
-  void calculatePrayers({CalculationMethod? selectedMethod}) {
+  /// Recalculates prayer times and current/next prayer state for the active location
+  /// using the latest calculation method and Hijri offset persisted in [CacheService].
+  void calculatePrayers() {
+    // Skip calculation cleanly when no location exists yet.
     final location = state.location;
     if (location == null) return;
 
-    _safeEmit(
-      _buildStateWithPrayers(
-        baseState: state,
-        location: location,
-        selectedMethod: selectedMethod,
-      ),
-    );
+    _safeEmit(_buildStateWithPrayers(baseState: state, location: location));
   }
 
   /// Pure helper that computes prayer rows, post-Adhan status, and countdown target
   /// on top of [baseState] so callers can emit location + prayers in one atomic update.
   PrayerTimesState _buildStateWithPrayers({
-    required PrayerTimesState baseState,
-    required UserLocation location,
-    CalculationMethod? selectedMethod,
+    required PrayerTimesState
+    baseState, // State envelope carrying the desired locationStatus & location.
+    required UserLocation
+    location, // Non-null location whose coordinates & countryCode drive prayer calculation.
   }) {
+    // 1. Resolve current clock, cached calculation method & Hijri offset, and today's prayer times.
     final now = _nowProvider();
-    final effectiveSelectedMethod =
-        selectedMethod ?? CacheService.getCalculationMethod();
+    final effectiveSelectedMethod = CacheService.getCalculationMethod();
+    final hijriOffset = CacheService.getHijriOffset();
 
     final todayPrayers = _adhanService.getPrayersForDate(
       location.latitude,
       location.longitude,
-      location.country,
       now,
+      countryCode: location.countryCode,
       selectedMethod: effectiveSelectedMethod,
+      hijriOffset: hijriOffset,
     );
 
+    // 2. Build the ordered 6-slot UI model list (Fajr through Isha).
     final List<PrayerTimeModel> allPrayers = [
       PrayerTimeModel(
         name: 'صلاة الفجر',
-        timeString: _adhanService.formatTime(todayPrayers.fajr),
+        timeString: todayPrayers.fajr.format12Hour(),
         time: todayPrayers.fajr,
       ),
       PrayerTimeModel(
-        name: 'صلاة الشروق',
-        timeString: _adhanService.formatTime(todayPrayers.sunrise),
+        name: 'الشروق',
+        timeString: todayPrayers.sunrise.format12Hour(),
         time: todayPrayers.sunrise,
       ),
       PrayerTimeModel(
         name: 'صلاة الظهر',
-        timeString: _adhanService.formatTime(todayPrayers.dhuhr),
+        timeString: todayPrayers.dhuhr.format12Hour(),
         time: todayPrayers.dhuhr,
       ),
       PrayerTimeModel(
         name: 'صلاة العصر',
-        timeString: _adhanService.formatTime(todayPrayers.asr),
+        timeString: todayPrayers.asr.format12Hour(),
         time: todayPrayers.asr,
       ),
       PrayerTimeModel(
         name: 'صلاة المغرب',
-        timeString: _adhanService.formatTime(todayPrayers.maghrib),
+        timeString: todayPrayers.maghrib.format12Hour(),
         time: todayPrayers.maghrib,
       ),
       PrayerTimeModel(
         name: 'صلاة العشاء',
-        timeString: _adhanService.formatTime(todayPrayers.isha),
+        timeString: todayPrayers.isha.format12Hour(),
         time: todayPrayers.isha,
       ),
     ];
 
+    // 3. Determine current prayer, next prayer, and whether we are inside the 25-min post-Adhan window.
     final Prayer currentPrayer = todayPrayers.currentPrayerByDateTime(now);
-    final Prayer nextPrayer = todayPrayers.nextPrayerByDateTime(now);
+    final Prayer nextPrayer = todayPrayers.nextPrayerByDateTime(
+      now,
+    ); // Upcoming prayer today, or Prayer.none after Isha.
 
-    bool isPostAdhan = false;
-    DateTime? timerTarget;
-    int activeListIndex = -1;
-    String currentPrayerName = '';
+    bool isPostAdhan = false; // True when within 25 mins after Adhan (excluding Sunrise).
+    DateTime? timerTarget; // Target timestamp handed to TimeRemainingContainer.
+    int activeListIndex = -1; // Index (0..5) of the active prayer row.
+    String currentPrayerName = ''; // Arabic title of the targeted prayer.
 
-    // Check Iqamah window (25 mins)
+    // Check Iqamah window (25 mins after Adhan for the 5 obligatory prayers).
     if (currentPrayer != Prayer.none && currentPrayer != Prayer.sunrise) {
       final currentPrayerTime = todayPrayers.timeForPrayer(currentPrayer);
-      if (currentPrayerTime != null &&
-          now.difference(currentPrayerTime).inMinutes < 25) {
-        final idx = allPrayers.indexWhere((p) => p.time == currentPrayerTime);
+      if (currentPrayerTime != null && now.difference(currentPrayerTime).inMinutes < 25) {
+        final idx = allPrayers.indexWhere(
+          (p) => p.time == currentPrayerTime,
+        ); // Matching slot index in allPrayers.
         if (idx >= 0 && idx < allPrayers.length) {
           isPostAdhan = true;
           timerTarget = currentPrayerTime;
@@ -393,23 +389,27 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
       }
     }
 
+    // 4. Outside the post-Adhan window, target either the next prayer today or tomorrow's Fajr after Isha.
     if (!isPostAdhan) {
       if (nextPrayer == Prayer.none) {
-        // After Isha -> reset day, target tomorrow's Fajr
+        // After Isha -> reset day, target tomorrow's Fajr.
         final tomorrowDate = DateTime(now.year, now.month, now.day + 1);
         final tomorrow = _adhanService.getPrayersForDate(
           location.latitude,
           location.longitude,
-          location.country,
           tomorrowDate,
+          countryCode: location.countryCode,
           selectedMethod: effectiveSelectedMethod,
-        );
+          hijriOffset: hijriOffset,
+        ); // Tomorrow's calculated prayer times.
         timerTarget = tomorrow.fajr;
         activeListIndex = 0;
         currentPrayerName = 'صلاة الفجر';
       } else {
         timerTarget = todayPrayers.timeForPrayer(nextPrayer);
-        final idx = allPrayers.indexWhere((p) => p.time == timerTarget);
+        final idx = allPrayers.indexWhere(
+          (p) => p.time == timerTarget,
+        ); // Matching upcoming slot index.
         if (idx >= 0 && idx < allPrayers.length) {
           activeListIndex = idx;
           currentPrayerName = allPrayers[idx].name;
@@ -417,12 +417,13 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
       }
     }
 
+    // 5. Mark each prayer slot as passed or current for SummaryCard styling.
     final updatedList = allPrayers.asMap().entries.map((entry) {
-      final int idx = entry.key;
-      final PrayerTimeModel p = entry.value;
+      final int idx = entry.key; // Slot index 0..5.
+      final PrayerTimeModel p = entry.value; // Prayer item at index idx.
 
-      bool passed = false;
-      bool current = false;
+      bool passed = false; // True if this prayer already happened earlier today.
+      bool current = false; // True if this prayer is currently active/upcoming.
 
       if (isPostAdhan) {
         passed = idx < activeListIndex;
@@ -437,8 +438,9 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
       }
 
       return p.copyWith(isPassed: passed, isCurrent: current);
-    }).toList();
+    }).toList(); // Final prayer rows with UI highlight flags set.
 
+    // Stamp calculated prayer fields onto baseState.
     return baseState.copyWith(
       prayers: updatedList,
       timerTarget: timerTarget,
@@ -457,7 +459,7 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
     );
   }
 
-  /// Explicitly switches back to live GPS from [LocationPickerSheet] (or retries GPS).
+  /// Explicitly switches back to live GPS from `LocationPickerSheet` (or retries GPS).
   /// Preserves any existing manual location if GPS is unavailable.
   Future<LocationStatus> useGpsLocation() async {
     return _fetchGpsLocation(
@@ -469,44 +471,43 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
   /// Recovers from stale in-flight fetches, refreshes prayers across day boundaries,
   /// and retries silently if the user enabled location/permissions in Settings.
   Future<void> onAppResumed() async {
+    // 1. Exit safely if cubit is already closed.
     if (isClosed) return;
 
+    // 2. Refresh prayers immediately so overnight/long background pauses never show stale flags.
     if (state.location != null) {
       calculatePrayers();
     }
 
+    // 3. Supersede any GPS request that stayed pending >= 5s (likely frozen by OS backgrounding).
     if (_isFetching &&
         _fetchStartedAt != null &&
-        _nowProvider().difference(_fetchStartedAt!) >=
-            const Duration(seconds: 5)) {
-      // Supersede stalled fetch so UI never remains stuck in a loading spinner.
+        _nowProvider().difference(_fetchStartedAt!) >= const Duration(seconds: 5)) {
       _fetchToken++;
       _isFetching = false;
       _fetchStartedAt = null;
 
       if (state.location?.source == LocationSource.manual) {
-        _safeEmit(
-          state.copyWith(
-            locationStatus: LocationStatus.success,
-            isManualRefresh: false,
-          ),
-        );
+        _safeEmit(state.copyWith(locationStatus: LocationStatus.success, isManualRefresh: false));
       } else {
         await _fetchGpsLocation(isManualRefresh: false);
       }
       return;
     }
 
+    // 4. Silently recover if a previous permission/service error was resolved in OS Settings.
     final isRecoverableError =
         state.locationStatus == LocationStatus.serviceDisabled ||
         state.locationStatus == LocationStatus.permissionDenied ||
-        state.locationStatus == LocationStatus.permissionPermanentlyDenied;
+        state.locationStatus ==
+            LocationStatus
+                .permissionPermanentlyDenied; // True when user may have fixed GPS in Settings.
 
-    if (!_isFetching &&
-        state.location?.source != LocationSource.manual &&
-        isRecoverableError) {
-      final enabled = await _locationService.isServiceEnabled();
-      final permission = await _locationService.checkPermission();
+    if (!_isFetching && state.location?.source != LocationSource.manual && isRecoverableError) {
+      final enabled = await _locationService
+          .isServiceEnabled(); // Re-check OS location toggle silently.
+      final permission = await _locationService
+          .checkPermission(); // Re-check permission silently (no dialog).
       if (isClosed) return;
 
       if (enabled &&

@@ -1,49 +1,33 @@
 import 'package:equatable/equatable.dart';
 
-/// Offline preset city entry with display names and coordinates for manual location selection.
 class PresetCity extends Equatable {
-  /// Localized Arabic city name shown in UI and stored in [UserLocation.city].
   final String nameAr;
-
-  /// English city name used as secondary subtitle and search target.
   final String nameEn;
-
-  /// City center latitude in degrees (`-90.0` to `90.0`).
   final double latitude;
-
-  /// City center longitude in degrees (`-180.0` to `180.0`).
   final double longitude;
 
   const PresetCity({
-    required this.nameAr,
-    required this.nameEn,
-    required this.latitude,
-    required this.longitude,
+    required this.nameAr, // Arabic display name for this city.
+    required this.nameEn, // English display/search name for this city.
+    required this.latitude, // City latitude coordinate used for prayer calculations.
+    required this.longitude, // City longitude coordinate used for prayer calculations.
   });
 
   @override
   List<Object?> get props => [nameAr, nameEn, latitude, longitude];
 }
 
-/// Offline preset country grouping a list of major [PresetCity] entries under an ISO-2 code.
 class PresetCountry extends Equatable {
-  /// Two-letter uppercase ISO 3166-1 alpha-2 country code (e.g., `'EG'`, `'SA'`, `'GB'`).
   final String code;
-
-  /// Localized Arabic country name shown in UI and stored in [UserLocation.country].
   final String nameAr;
-
-  /// English country name used for bilingual search.
   final String nameEn;
-
-  /// Major cities available for selection inside this country.
   final List<PresetCity> cities;
 
   const PresetCountry({
-    required this.code,
-    required this.nameAr,
-    required this.nameEn,
-    required this.cities,
+    required this.code, // ISO 3166-1 alpha-2 country code forwarded to AdhanService.
+    required this.nameAr, // Arabic display name for this country.
+    required this.nameEn, // English display/search name for this country.
+    required this.cities, // List of preset cities belonging to this country.
   });
 
   @override

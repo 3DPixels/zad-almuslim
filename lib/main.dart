@@ -49,18 +49,12 @@ class MyApp extends StatelessWidget {
     required this.scheduler,
   });
 
-  // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
-        BlocProvider(
-          create: (_) => PrayerTimesCubit(locationService, adhanService),
-        ),
-        BlocProvider(
-          create: (_) => SettingsCubit(scheduler, notifiService),
-          lazy: false,
-        ),
+        BlocProvider(create: (_) => PrayerTimesCubit(locationService, adhanService)),
+        BlocProvider(create: (_) => SettingsCubit(scheduler, notifiService), lazy: false),
       ],
 
       child: MaterialApp(
@@ -70,7 +64,7 @@ class MyApp extends StatelessWidget {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: [Locale('ar')],
         theme: darkTheme(),
-        // builder wraps every screen in the app so we can control scaling globally!
+        // builder wraps every screen in the app so we can control scaling globally
         builder: (context, child) {
           final mediaQuery = MediaQuery.of(context);
           // 1. Read the raw OS font scale factor (1.0 is default, > 1.0 means increased)
@@ -82,9 +76,7 @@ class MyApp extends StatelessWidget {
               : (1.0 + (rawScale - 1.0) * 0.5).clamp(1.0, 1.35);
           return MediaQuery(
             // Apply our safe, dampened text scale to all Text widgets in the app
-            data: mediaQuery.copyWith(
-              textScaler: TextScaler.linear(dampenedScale),
-            ),
+            data: mediaQuery.copyWith(textScaler: TextScaler.linear(dampenedScale)),
             // Globally scale all default Icon widgets (24.0 base size * dampenedScale)
             child: IconTheme(
               data: IconTheme.of(context).copyWith(size: 24.0 * dampenedScale),

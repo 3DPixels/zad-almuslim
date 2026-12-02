@@ -97,6 +97,15 @@ class _HomePageState extends State<HomePage>
             );
           },
         ),
+        BlocListener<SettingsCubit, SettingsState>(
+          listenWhen: (previous, current) =>
+              previous.selectedCalculationMethod !=
+                  current.selectedCalculationMethod ||
+              previous.hijriOffset != current.hijriOffset,
+          listener: (context, state) {
+            context.read<PrayerTimesCubit>().calculatePrayers();
+          },
+        ),
       ],
       child: const Body(),
     );

@@ -72,10 +72,7 @@ void main() {
 
     expect(cubit.state.prayerNotifications, isTrue);
     expect(cubit.state.morningNightAzkarNotifications, isTrue);
-    expect(
-      cubit.state.selectedCalculationMethod,
-      CalculationMethod.umm_al_qura,
-    );
+    expect(cubit.state.selectedCalculationMethod, CalculationMethod.umm_al_qura);
     expect(notif.scheduledCount, 56);
     await cubit.close();
   });
@@ -100,14 +97,8 @@ void main() {
   test('toggling notifications ON with null location is blocked', () async {
     final cubit = SettingsCubit(scheduler, notif);
 
-    final prayerResult = await cubit.togglePrayerNotifications(
-      true,
-      location: null,
-    );
-    final azkarResult = await cubit.toggleMorningNightAzkar(
-      true,
-      location: null,
-    );
+    final prayerResult = await cubit.togglePrayerNotifications(true, location: null);
+    final azkarResult = await cubit.toggleMorningNightAzkar(true, location: null);
 
     expect(prayerResult, isFalse);
     expect(azkarResult, isFalse);
@@ -139,10 +130,7 @@ void main() {
     await cubit.togglePrayerNotifications(true, location: cairo);
     notif.scheduledCount = 0;
 
-    await cubit.updateCalculationMethod(
-      CalculationMethod.karachi,
-      location: cairo,
-    );
+    await cubit.updateCalculationMethod(CalculationMethod.karachi, location: cairo);
     expect(cubit.state.selectedCalculationMethod, CalculationMethod.karachi);
     expect(CacheService.getCalculationMethod(), CalculationMethod.karachi);
     expect(notif.scheduledCount, 42);
@@ -156,4 +144,26 @@ void main() {
 
     await cubit.close();
   });
+
+  test(
+    'updateHijriOffset clamps to -2..2, persists choice, and reschedules active alarms',
+    () async {
+      final cubit = SettingsCubit(scheduler, notif);
+      await cubit.togglePrayerNotifications(true, location: cairo);
+      notif.scheduledCount = 0;
+
+      await cubit.updateHijriOffset(2, location: cairo);
+      expect(cubit.state.hijriOffset, 2);
+      expect(CacheService.getHijriOffset(), 2);
+      expect(notif.scheduledCount, 42);
+
+      notif.scheduledCount = 0;
+      await cubit.updateHijriOffset(-2, location: cairo);
+      expect(cubit.state.hijriOffset, -2);
+      expect(CacheService.getHijriOffset(), -2);
+      expect(notif.scheduledCount, 42);
+
+      await cubit.close();
+    },
+  );
 }

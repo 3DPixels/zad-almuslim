@@ -9,6 +9,7 @@ import 'package:project_azkar/pages/home/widgets/time_remaining_container.dart';
 import '../../../extensions/date_time_extensions.dart';
 import '../../../utils/app_colors.dart';
 import '../../../widgets/location_picker_sheet.dart';
+import '../../settings/cubits/settings_cubit.dart';
 
 class SummaryCard extends StatefulWidget {
   const SummaryCard({super.key});
@@ -64,6 +65,10 @@ class _SummaryCardState extends State<SummaryCard> {
     // Stage 3: If space is very tight (< 305), switch from Row to Column layout!
     final bool useColumnLayout = effectiveSpace < 305;
 
+    final hijriOffset = context.select(
+      (SettingsCubit cubit) => cubit.state.hijriOffset,
+    );
+
     return BlocBuilder<PrayerTimesCubit, PrayerTimesState>(
       builder: (context, state) {
         if (state.currentPrayerIndex != -1) {
@@ -104,6 +109,7 @@ class _SummaryCardState extends State<SummaryCard> {
                       state: state,
                       locationStyle: locationStyle,
                       hijriStyle: hijriStyle,
+                      hijriOffset: hijriOffset,
                       textScale: textScale,
                     )
                   : _ResolvedSummaryContent(
@@ -111,6 +117,7 @@ class _SummaryCardState extends State<SummaryCard> {
                       useColumnLayout: useColumnLayout,
                       locationStyle: locationStyle,
                       hijriStyle: hijriStyle,
+                      hijriOffset: hijriOffset,
                       textScale: textScale,
                       scrollController: _scrollController,
                       keyForIndex: _keyForIndex,
@@ -128,6 +135,7 @@ class _ResolvedSummaryContent extends StatelessWidget {
   final bool useColumnLayout;
   final TextStyle? locationStyle;
   final TextStyle? hijriStyle;
+  final int hijriOffset;
   final double textScale;
   final ScrollController scrollController;
   final GlobalKey Function(int index) keyForIndex;
@@ -137,6 +145,7 @@ class _ResolvedSummaryContent extends StatelessWidget {
     required this.useColumnLayout,
     required this.locationStyle,
     required this.hijriStyle,
+    required this.hijriOffset,
     required this.textScale,
     required this.scrollController,
     required this.keyForIndex,
@@ -176,7 +185,7 @@ class _ResolvedSummaryContent extends StatelessWidget {
                   ),
                   Expanded(
                     child: Text(
-                      DateTime.now().toHijriString(),
+                      DateTime.now().toHijriString(offsetDays: hijriOffset),
                       textAlign: TextAlign.end,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -205,7 +214,7 @@ class _ResolvedSummaryContent extends StatelessWidget {
                         textScale: textScale,
                       ),
                       Text(
-                        DateTime.now().toHijriString(),
+                        DateTime.now().toHijriString(offsetDays: hijriOffset),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: hijriStyle,
@@ -248,12 +257,14 @@ class _EmptyLocationContent extends StatelessWidget {
   final PrayerTimesState state;
   final TextStyle? locationStyle;
   final TextStyle? hijriStyle;
+  final int hijriOffset;
   final double textScale;
 
   const _EmptyLocationContent({
     required this.state,
     required this.locationStyle,
     required this.hijriStyle,
+    required this.hijriOffset,
     required this.textScale,
   });
 
@@ -311,7 +322,10 @@ class _EmptyLocationContent extends StatelessWidget {
               ),
           ],
         ),
-        Text(DateTime.now().toHijriString(), style: hijriStyle),
+        Text(
+          DateTime.now().toHijriString(offsetDays: hijriOffset),
+          style: hijriStyle,
+        ),
         Text(
           isFetching
               ? 'سيتم عرض مواقيت الصلاة فور تحديد موقعك'

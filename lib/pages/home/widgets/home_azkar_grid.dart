@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:project_azkar/data/repos/zekr_repo.dart';
+import 'package:project_azkar/data/repos/azkar/zekr_repo.dart';
 import 'package:project_azkar/pages/azkar/azkar_page.dart';
 import 'package:project_azkar/services/azkar_cache_service.dart';
 import 'package:project_azkar/utils/app_icons.dart';
@@ -84,10 +84,7 @@ class HomeAzkarGrid extends StatefulWidget {
 class _HomeAzkarGridState extends State<HomeAzkarGrid> {
   Widget _buildCard(BuildContext context, AzkarCardData card) {
     final supplications = ZekrRepo.getAzkarByTime(card.duaTime);
-    final dailyProgress = AzkarCacheService.getDailyProgress(
-      card.duaTime,
-      supplications.length,
-    );
+    final dailyProgress = AzkarCacheService.getDailyProgress(card.duaTime, supplications.length);
 
     // You can pass dailyProgress.completedZekr / dailyProgress.totalZekr
     // (or dailyProgress.totalRepsRead) directly into GradientCard once you add
@@ -107,11 +104,8 @@ class _HomeAzkarGridState extends State<HomeAzkarGrid> {
           final readInSession = await Navigator.push<int>(
             context,
             MaterialPageRoute(
-              builder: (context) => AzkarPage(
-                allSupplications: supplications,
-                title: card.title,
-                duaTime: card.duaTime,
-              ),
+              builder: (context) =>
+                  AzkarPage(allSupplications: supplications, title: card.title, duaTime: card.duaTime),
             ),
           );
 
@@ -126,17 +120,11 @@ class _HomeAzkarGridState extends State<HomeAzkarGrid> {
                   content: Row(
                     spacing: 10,
                     children: [
-                      const Icon(
-                        Icons.bookmark_added_rounded,
-                        color: AppColors.primary,
-                      ),
+                      const Icon(Icons.bookmark_added_rounded, color: AppColors.primary),
                       Expanded(
                         child: Text(
                           'أحسنت! قرأت $readInSession ذكر وتم حفظ تقدمك',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 15,
-                          ),
+                          style: const TextStyle(color: Colors.white, fontSize: 15),
                         ),
                       ),
                     ],
@@ -162,20 +150,14 @@ class _HomeAzkarGridState extends State<HomeAzkarGrid> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 16,
-              children: [
-                _buildCard(context, azkarCards[0]),
-                _buildCard(context, azkarCards[1]),
-              ],
+              children: [_buildCard(context, azkarCards[0]), _buildCard(context, azkarCards[1])],
             ),
           ),
           IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 16,
-              children: [
-                _buildCard(context, azkarCards[2]),
-                _buildCard(context, azkarCards[3]),
-              ],
+              children: [_buildCard(context, azkarCards[2]), _buildCard(context, azkarCards[3])],
             ),
           ),
         ],

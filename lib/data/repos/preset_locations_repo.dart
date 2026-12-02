@@ -1070,19 +1070,26 @@ sealed class PresetLocationsRepo {
 
   /// Searches both Arabic (normalized) and English city/country names as well as
   /// exact 2-letter ISO country codes, returning matching city+country pairs.
-  static List<PresetLocationMatch> search(String rawQuery) {
-    final query = rawQuery.normalizeArabic();
+  static List<PresetLocationMatch> search(
+    String rawQuery, // Raw user search text typed into LocationPickerSheet.
+  ) {
+    // Normalize the query and exit early if empty to avoid iterating the full catalog.
+    final query = rawQuery.normalizeArabic(); // Normalized search term used for comparisons.
     if (query.isEmpty) return const [];
 
-    final cityMatches = <PresetLocationMatch>[];
-    final countryOnlyMatches = <PresetLocationMatch>[];
+    // Separate direct city hits from country-wide matches so city matches rank first.
+    final cityMatches = <PresetLocationMatch>[]; // Results whose city name matched directly.
+    final countryOnlyMatches = <PresetLocationMatch>[]; // Cities included because their parent country matched.
 
+    // Scan every preset country and its cities against the normalized query.
     for (final country in countries) {
+      // Check if the query matches the country's Arabic name, English name, or exact ISO-2 code.
       final countryMatched =
           country.nameAr.normalizeArabic().contains(query) ||
           country.nameEn.normalizeArabic().contains(query) ||
           country.code.toLowerCase() == query;
 
+      // Check each city in the country for a direct city name match or parent country match.
       for (final city in country.cities) {
         final cityMatched =
             city.nameAr.normalizeArabic().contains(query) ||
@@ -1098,6 +1105,7 @@ sealed class PresetLocationsRepo {
       }
     }
 
+    // Return direct city matches first, followed by remaining cities of matched countries.
     return [...cityMatches, ...countryOnlyMatches];
   }
 }

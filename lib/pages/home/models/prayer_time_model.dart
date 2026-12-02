@@ -18,20 +18,22 @@ class PrayerTimeModel extends Equatable {
   final bool isCurrent;
 
   const PrayerTimeModel({
-    required this.name,
-    required this.timeString,
-    required this.time,
-    this.isPassed = false,
-    this.isCurrent = false,
+    required this.name, // Display label for this prayer slot.
+    required this.timeString, // Formatted 12-hour time string shown under the prayer name.
+    required this.time, // Exact local DateTime used to match current/next prayer.
+    this.isPassed = false, // Defaults to unpassed until state calculation marks earlier prayers.
+    this.isCurrent = false, // Defaults to inactive until state calculation marks the active slot.
   });
 
+  /// Returns a copy of this prayer row with updated flags or display fields.
   PrayerTimeModel copyWith({
-    String? name,
-    String? timeString,
-    DateTime? time,
-    bool? isPassed,
-    bool? isCurrent,
+    String? name, // Optional replacement prayer name.
+    String? timeString, // Optional replacement formatted time string.
+    DateTime? time, // Optional replacement DateTime.
+    bool? isPassed, // Updated flag marking whether this prayer has passed today.
+    bool? isCurrent, // Updated flag marking whether this prayer is currently targeted.
   }) {
+    // Preserve unchanged fields while applying any passed status/display overrides.
     return PrayerTimeModel(
       name: name ?? this.name,
       timeString: timeString ?? this.timeString,

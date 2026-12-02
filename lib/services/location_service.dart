@@ -1,10 +1,14 @@
-import 'dart:ui'; // Required for the Locale class
+import 'dart:ui';
 
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 
+/// Wraps [Geolocator] and [Geocoding] platform calls with timeouts and safe error handling.
 class LocationService {
+  /// Lazily created [Geocoding] instance so platform channels aren't touched until needed.
   Geocoding? _geocoding;
+
+  /// Returns the shared [Geocoding] instance, creating it on first reverse-geocode call.
   Geocoding get _geocoder => _geocoding ??= Geocoding();
 
   Future<bool> isServiceEnabled() async {
@@ -19,7 +23,6 @@ class LocationService {
     return await Geolocator.requestPermission();
   }
 
-  /// Called internally only if Live GPS fetch fails
   Future<Position?> getLastKnownPosition() async {
     try {
       return await Geolocator.getLastKnownPosition().timeout(
@@ -31,7 +34,6 @@ class LocationService {
     }
   }
 
-  /// Called only during GPS fetch.
   Future<Position?> getCurrentPosition() async {
     try {
       return await Geolocator.getCurrentPosition(
@@ -41,12 +43,11 @@ class LocationService {
         ),
       ).timeout(const Duration(seconds: 12));
     } catch (_) {
-      // Indoors or backgrounded GPS timeout -> safe fallback to OS cached position
       return await getLastKnownPosition();
     }
   }
 
-  /// Called after GPS fetch for geocoding
+  /// Reverse-geocodes [lat]/[lng] into an Arabic [Placemark] with a 6-second timeout, or `null` offline.
   Future<Placemark?> getPlacemark(double lat, double lng) async {
     try {
       final placemarks = await _geocoder
@@ -57,8 +58,4 @@ class LocationService {
       return null;
     }
   }
-
-  Future<bool> openAppSettings() => Geolocator.openAppSettings();
-
-  Future<bool> openLocationSettings() => Geolocator.openLocationSettings();
 }

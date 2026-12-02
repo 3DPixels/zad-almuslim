@@ -10,42 +10,59 @@ import '../utils/app_colors.dart';
 class CalculationMethodDialog extends StatelessWidget {
   const CalculationMethodDialog({super.key});
 
+  /// Opens the prayer calculation method selector dialog.
+  static Future<void> show(BuildContext context) {
+    return showDialog<void>(context: context, builder: (_) => const CalculationMethodDialog());
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<SettingsCubit, SettingsState>(
       builder: (context, settingsState) {
         final location = context.read<PrayerTimesCubit>().state.location;
-        final autoMethod = location != null
-            ? AdhanService.getAutoMethodForCountry(location.country)
-            : CalculationMethod.muslim_world_league;
+        final autoLabel = location != null
+            ? 'تلقائي (${AdhanService.getCalcMethodName(AdhanService.getAutoMethodForCountry(location.countryCode))})'
+            : 'تلقائي (حسب الموقع)';
 
         return AlertDialog(
           backgroundColor: AppColors.darkGreenSurface,
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
-            side: BorderSide(
-              color: AppColors.darkGreenBorder.withValues(alpha: 0.35),
-            ),
+            side: BorderSide(color: AppColors.darkGreenBorder.withValues(alpha: 0.35)),
           ),
-          title: const Text(
-            'طريقة الحساب',
-            style: TextStyle(color: Colors.white, fontSize: 18),
+          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+          contentPadding: const EdgeInsets.only(top: 4, bottom: 8),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          title: Row(
+            spacing: 12,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.tune_rounded, color: AppColors.primary, size: 22),
+              ),
+              Expanded(
+                child: Text(
+                  'طريقة الحساب',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
           ),
-          contentPadding: const EdgeInsets.only(top: 16, bottom: 8),
           content: SizedBox(
             width: double.maxFinite,
             child: SingleChildScrollView(
               child: RadioGroup<CalculationMethod?>(
                 groupValue: settingsState.selectedCalculationMethod,
                 onChanged: (CalculationMethod? value) {
-                  context.read<SettingsCubit>().updateCalculationMethod(
-                    value,
-                    location: location,
-                  );
-                  context.read<PrayerTimesCubit>().calculatePrayers(
-                    selectedMethod: value,
-                  );
+                  context.read<SettingsCubit>().updateCalculationMethod(value, location: location);
                   Navigator.pop(context);
                 },
                 child: Column(
@@ -54,11 +71,8 @@ class CalculationMethodDialog extends StatelessWidget {
                     RadioListTile<CalculationMethod?>(
                       activeColor: AppColors.primary,
                       title: Text(
-                        'تلقائي (${AdhanService.getMethodName(autoMethod)})',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                        ),
+                        autoLabel,
+                        style: const TextStyle(color: Colors.white, fontSize: 14),
                       ),
                       value: null,
                     ),
@@ -69,11 +83,8 @@ class CalculationMethodDialog extends StatelessWidget {
                           return RadioListTile<CalculationMethod?>(
                             activeColor: AppColors.primary,
                             title: Text(
-                              AdhanService.getMethodName(method),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 14,
-                              ),
+                              AdhanService.getCalcMethodName(method),
+                              style: const TextStyle(color: Colors.white, fontSize: 14),
                             ),
                             value: method,
                           );
@@ -86,10 +97,7 @@ class CalculationMethodDialog extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text(
-                'إلغاء',
-                style: TextStyle(color: AppColors.primary),
-              ),
+              child: const Text('إلغاء', style: TextStyle(color: AppColors.hint)),
             ),
           ],
         );

@@ -23,11 +23,7 @@ class _FakeNotificationService extends NotificationService {
 
   final List<_ScheduledEntry> scheduled = [];
   final List<(int, int)> cancelledRanges = [];
-  final List<int> cancelledIds = [];
   Duration artificialDelay = Duration.zero;
-
-  @override
-  String get currentTimezone => fakeTimezone;
 
   @override
   Future<String> refreshLocalTimezone() async => fakeTimezone;
@@ -37,11 +33,6 @@ class _FakeNotificationService extends NotificationService {
 
   @override
   Future<bool> requestPermissions() async => grantOnRequest;
-
-  @override
-  Future<void> cancel(int id) async {
-    cancelledIds.add(id);
-  }
 
   @override
   Future<void> cancelRange(int startId, int endId) async {
@@ -64,7 +55,6 @@ class _FakeNotificationService extends NotificationService {
   void resetLogs() {
     scheduled.clear();
     cancelledRanges.clear();
-    cancelledIds.clear();
   }
 }
 
@@ -209,7 +199,19 @@ void main() {
     );
     expect(fakeNotif.scheduled, isNotEmpty);
 
-    // 4. Days left < 3 (lastScheduledDate is 2026-06-07; on 2026-06-05 daysLeft = 2)
+    // 4. Hijri offset changed
+    fakeNotif.resetLogs();
+    await scheduler.sync(
+      location: cairoLocation,
+      selectedMethod: CalculationMethod.umm_al_qura,
+      enablePrayers: true,
+      enableAzkar: true,
+      hijriOffset: 1,
+    );
+    expect(fakeNotif.scheduled, isNotEmpty);
+    expect(CacheService.getScheduleFingerprint()!.hijriOffset, 1);
+
+    // 5. Days left < 3 (lastScheduledDate is 2026-06-07; on 2026-06-05 daysLeft = 2)
     fakeDistance = 0;
     fakeNow = DateTime(2026, 6, 5, 10, 0);
     fakeNotif.resetLogs();
@@ -218,6 +220,7 @@ void main() {
       selectedMethod: CalculationMethod.umm_al_qura,
       enablePrayers: true,
       enableAzkar: true,
+      hijriOffset: 1,
     );
     expect(fakeNotif.scheduled, isNotEmpty);
     expect(CacheService.getScheduleFingerprint()!.lastScheduledDate, '2026-06-11');

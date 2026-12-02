@@ -11,41 +11,38 @@ import '../../../../services/notification_service.dart';
 
 part 'settings_state.dart';
 
+/// Manages notification preference toggles, calculation method persistence,
+/// Hijri calendar offset, permission verification, and synchronization with [NotificationScheduler].
 class SettingsCubit extends Cubit<SettingsState> {
-  /// Serialized 7-day notification scheduler coordinating alarm ranges and fingerprint checks.
+  /// For coordinating alarm ranges and fingerprint checks.
   final NotificationScheduler _scheduler;
 
-  /// Platform notification/permission wrapper used for checking and requesting OS permissions.
+  /// For checking and requesting OS permissions.
   final NotificationService _notificationService;
 
-  /// Signals when `_init()` has finished loading cached toggles/method and checking OS permissions,
+  /// Signals when `_init()` has finished loading cached settings and checking OS permissions,
   /// so early `scheduleNotifications()` calls never read uninitialized default `false` state.
   final Completer<void> _initCompleter = Completer<void>();
 
-  SettingsCubit(this._scheduler, this._notificationService)
-    : super(const SettingsState()) {
+  SettingsCubit(this._scheduler, this._notificationService) : super(const SettingsState()) {
     _init();
   }
 
   Future<void> _init() async {
     try {
       bool isPrayersOn = CacheService.getPrayerToggle();
-      bool isDailyOn = CacheService.getDailyAzkarToggle();
       bool isMorningNightOn = CacheService.getMorningNightAzkarToggle();
       final savedMethod = CacheService.getCalculationMethod();
+      final savedHijriOffset = CacheService.getHijriOffset();
 
-      // Check silently without displaying an OS permission dialog on startup
+      // Quietly check OS notification + exact-alarm permissions without showing any system dialog.
       final hasPermissions = await _notificationService.checkPermissions();
 
-      // Fallback: If toggles were saved as ON but OS permissions were revoked, turn toggles OFF
+      // If permissions were revoked outside the app, reset toggles to OFF and cancel pending alarms.
       if (!hasPermissions) {
         if (isPrayersOn) {
           isPrayersOn = false;
           await CacheService.cachePrayerToggle(false);
-        }
-        if (isDailyOn) {
-          isDailyOn = false;
-          await CacheService.cacheDailyAzkarToggle(false);
         }
         if (isMorningNightOn) {
           isMorningNightOn = false;
@@ -58,13 +55,14 @@ class SettingsCubit extends Cubit<SettingsState> {
         emit(
           SettingsState(
             prayerNotifications: isPrayersOn,
-            dailyAzkarNotifications: isDailyOn,
             morningNightAzkarNotifications: isMorningNightOn,
             selectedCalculationMethod: savedMethod,
+            hijriOffset: savedHijriOffset,
           ),
         );
       }
     } finally {
+      // Unblock any pending scheduleNotifications/toggle calls waiting on startup hydration.
       if (!_initCompleter.isCompleted) {
         _initCompleter.complete();
       }
@@ -72,118 +70,95 @@ class SettingsCubit extends Cubit<SettingsState> {
   }
 
   /// Synchronizes schedules once a real [location] has settled.
-  /// Pass [force] = `true` to bypass the [ScheduleFingerprint] skip check (e.g., manual refresh or method change).
   Future<void> scheduleNotifications({
-    required UserLocation? location,
-    bool force = false,
+    required UserLocation? location, // Active resolved/manual location; skipped if null.
+    bool force = false, // When true, forces full reschedule bypassing ScheduleFingerprint.
   }) async {
+    // Wait until startup hydration completes before reading state toggles, method, or offset.
     await _initCompleter.future;
     if (location == null) return;
 
+    // Skip quietly if OS notification/exact-alarm permissions are not granted.
     final hasPermissions = await _notificationService.checkPermissions();
     if (!hasPermissions) return;
 
+    // Delegate 7-day scheduling (or fingerprint skip) to the serialized scheduler.
     await _scheduler.sync(
       location: location,
       selectedMethod: state.selectedCalculationMethod,
       enablePrayers: state.prayerNotifications,
       enableAzkar: state.morningNightAzkarNotifications,
+      hijriOffset: state.hijriOffset,
       force: force,
     );
   }
 
   /// Toggles daily prayer notifications for [location] (`value` = desired state).
-  /// Returns `true` if the toggle state was updated, `false` if blocked
-  /// (missing [location] or denied notification permission).
-  Future<bool> togglePrayerNotifications(
-    bool value, {
-    required UserLocation? location,
-  }) async {
+  /// Returns `true` if updated, `false` if blocked (missing [location] or denied permission).
+  Future<bool> togglePrayerNotifications(bool value, {required UserLocation? location}) async {
+    // Ensure startup initialization has finished before mutating settings.
     await _initCompleter.future;
 
     if (value) {
+      // Enabling requires both a resolved/manual location and granted OS permissions.
       if (location == null) return false;
       final granted = await _notificationService.requestPermissions();
       if (!granted) return false;
-
-      if (!isClosed) emit(state.copyWith(prayerNotifications: true));
-      await CacheService.cachePrayerToggle(true);
-
-      await _scheduler.sync(
-        location: location,
-        selectedMethod: state.selectedCalculationMethod,
-        enablePrayers: true,
-        enableAzkar: state.morningNightAzkarNotifications,
-        force: true,
-      );
-      return true;
-    } else {
-      if (!isClosed) emit(state.copyWith(prayerNotifications: false));
-      await CacheService.cachePrayerToggle(false);
-
-      await _scheduler.sync(
-        location: location,
-        selectedMethod: state.selectedCalculationMethod,
-        enablePrayers: false,
-        enableAzkar: state.morningNightAzkarNotifications,
-        force: true,
-      );
-      return true;
     }
+
+    // Update UI state, persist toggle, and force-sync alarms (cancelling prayer alarms if OFF while preserving Azkar if ON).
+    if (!isClosed) emit(state.copyWith(prayerNotifications: value));
+    await CacheService.cachePrayerToggle(value);
+    await _scheduler.sync(
+      location: location,
+      selectedMethod: state.selectedCalculationMethod,
+      enablePrayers: value,
+      enableAzkar: state.morningNightAzkarNotifications,
+      hijriOffset: state.hijriOffset,
+      force: true,
+    );
+    return true;
   }
 
   /// Toggles morning/evening Azkar notifications for [location] (`value` = desired state).
-  /// Returns `true` if the toggle state was updated, `false` if blocked
-  /// (missing [location] or denied notification permission).
-  Future<bool> toggleMorningNightAzkar(
-    bool value, {
-    required UserLocation? location,
-  }) async {
+  /// Returns `true` if updated, `false` if blocked (missing [location] or denied permission).
+  Future<bool> toggleMorningNightAzkar(bool value, {required UserLocation? location}) async {
+    // Ensure startup initialization has finished before mutating settings.
     await _initCompleter.future;
 
     if (value) {
+      // Enabling requires both a resolved/manual location and granted OS permissions.
       if (location == null) return false;
       final granted = await _notificationService.requestPermissions();
       if (!granted) return false;
-
-      if (!isClosed) {
-        emit(state.copyWith(morningNightAzkarNotifications: true));
-      }
-      await CacheService.cacheMorningNightAzkarToggle(true);
-
-      await _scheduler.sync(
-        location: location,
-        selectedMethod: state.selectedCalculationMethod,
-        enablePrayers: state.prayerNotifications,
-        enableAzkar: true,
-        force: true,
-      );
-      return true;
-    } else {
-      if (!isClosed) {
-        emit(state.copyWith(morningNightAzkarNotifications: false));
-      }
-      await CacheService.cacheMorningNightAzkarToggle(false);
-
-      await _scheduler.sync(
-        location: location,
-        selectedMethod: state.selectedCalculationMethod,
-        enablePrayers: state.prayerNotifications,
-        enableAzkar: false,
-        force: true,
-      );
-      return true;
     }
+
+    // Update UI state, persist toggle, and force-sync alarms (cancelling Azkar alarms if OFF while preserving prayers if ON).
+    if (!isClosed) {
+      emit(state.copyWith(morningNightAzkarNotifications: value));
+    }
+    await CacheService.cacheMorningNightAzkarToggle(value);
+    await _scheduler.sync(
+      location: location,
+      selectedMethod: state.selectedCalculationMethod,
+      enablePrayers: state.prayerNotifications,
+      enableAzkar: value,
+      hijriOffset: state.hijriOffset,
+      force: true,
+    );
+    return true;
   }
 
-  /// Persists [method] (`null` = Auto by country) and forces a reschedule if any notification toggle is ON.
+  /// Persists [method] (`null` = Auto by country), notifies listeners, and reschedules if enabled.
   Future<void> updateCalculationMethod(
     CalculationMethod? method, {
     required UserLocation? location,
   }) async {
+    // 1. Wait for startup init and save the chosen method to disk first so listeners read the fresh value.
     await _initCompleter.future;
     await CacheService.cacheCalculationMethod(method);
 
+    // 2. Emit updated SettingsState (triggers HomePage listener to refresh PrayerTimesCubit immediately).
     if (!isClosed) {
       if (method == null) {
         emit(state.copyWith(clearCalculationMethod: true));
@@ -192,8 +167,25 @@ class SettingsCubit extends Cubit<SettingsState> {
       }
     }
 
-    if (location != null &&
-        (state.prayerNotifications || state.morningNightAzkarNotifications)) {
+    // 3. Force notification rescheduling when a location exists and at least one toggle is ON.
+    if (location != null && (state.prayerNotifications || state.morningNightAzkarNotifications)) {
+      await scheduleNotifications(location: location, force: true);
+    }
+  }
+
+  /// Persists [offset] (`-2..+2`), notifies listeners, and reschedules if any notification toggle is ON.
+  Future<void> updateHijriOffset(int offset, {required UserLocation? location}) async {
+    // 1. Wait for startup init, persist to disk.
+    await _initCompleter.future;
+    await CacheService.cacheHijriOffset(offset);
+
+    // 2. Emit updated SettingsState so SummaryCard Hijri date and Ramadan Isha recalculate immediately.
+    if (!isClosed) {
+      emit(state.copyWith(hijriOffset: offset));
+    }
+
+    // 3. Force notification rescheduling when a location exists and at least one toggle is ON.
+    if (location != null && (state.prayerNotifications || state.morningNightAzkarNotifications)) {
       await scheduleNotifications(location: location, force: true);
     }
   }

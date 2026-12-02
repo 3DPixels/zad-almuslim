@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:project_azkar/data/models/user_location.dart';
+import 'package:project_azkar/extensions/date_time_extensions.dart';
 import 'package:project_azkar/pages/settings/changelog_sheet.dart';
 import 'package:project_azkar/pages/settings/developer_profile_page.dart';
 import 'package:project_azkar/utils/app_colors.dart';
 import 'package:project_azkar/widgets/app_dialog.dart';
+import 'package:project_azkar/widgets/calculation_method_dialog.dart';
+import 'package:project_azkar/widgets/hijri_offset_dialog.dart';
 import 'package:project_azkar/widgets/location_picker_sheet.dart';
 
 import '../../services/adhan_service.dart';
@@ -21,8 +24,7 @@ class SettingsPage extends StatelessWidget {
       icon: Icons.location_off_rounded,
       iconColor: Colors.orange,
       title: 'الموقع مطلوب',
-      content:
-          'يرجى تحديد موقعك أولاً لحساب مواقيت الصلاة بدقة وتفعيل الإشعارات.',
+      content: 'يرجى تحديد موقعك أولاً لحساب مواقيت الصلاة بدقة وتفعيل الإشعارات.',
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
@@ -33,10 +35,7 @@ class SettingsPage extends StatelessWidget {
             Navigator.pop(context);
             context.read<PrayerTimesCubit>().refreshLocation();
           },
-          child: const Text(
-            'تحديد عبر GPS',
-            style: TextStyle(color: AppColors.primary),
-          ),
+          child: const Text('تحديد عبر GPS', style: TextStyle(color: AppColors.primary)),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
@@ -59,25 +58,19 @@ class SettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<SettingsCubit, SettingsState>(
       builder: (context, settingsState) {
-        final location = context.select(
-          (PrayerTimesCubit c) => c.state.location,
-        );
+        final location = context.select((PrayerTimesCubit c) => c.state.location);
         final isAuto = settingsState.selectedCalculationMethod == null;
 
         final String subtitleText;
         if (isAuto) {
           if (location != null) {
-            final autoMethod = AdhanService.getAutoMethodForCountry(
-              location.country,
-            );
-            subtitleText = 'تلقائي (${AdhanService.getMethodName(autoMethod)})';
+            final autoMethod = AdhanService.getAutoMethodForCountry(location.countryCode);
+            subtitleText = 'تلقائي (${AdhanService.getCalcMethodName(autoMethod)})';
           } else {
             subtitleText = 'تلقائي';
           }
         } else {
-          subtitleText = AdhanService.getMethodName(
-            settingsState.selectedCalculationMethod!,
-          );
+          subtitleText = AdhanService.getCalcMethodName(settingsState.selectedCalculationMethod!);
         }
 
         return ListView(
@@ -90,8 +83,7 @@ class SettingsPage extends StatelessWidget {
                 borderRadius: BorderRadius.circular(16),
                 side: const BorderSide(color: AppColors.darkBorder),
               ),
-              clipBehavior: Clip
-                  .antiAlias, // So splash doesn't bleed outside the rounded corners
+              clipBehavior: Clip.antiAlias, // So splash doesn't bleed outside the rounded corners
               child: Column(
                 children: [
                   SwitchListTile.adaptive(
@@ -108,9 +100,10 @@ class SettingsPage extends StatelessWidget {
                         await _showLocationRequiredDialog(context);
                         return;
                       }
-                      await context
-                          .read<SettingsCubit>()
-                          .togglePrayerNotifications(val, location: location);
+                      await context.read<SettingsCubit>().togglePrayerNotifications(
+                        val,
+                        location: location,
+                      );
                     },
                   ),
                   const Divider(color: AppColors.darkBorder, height: 1),
@@ -132,31 +125,22 @@ class SettingsPage extends StatelessWidget {
                         await _showLocationRequiredDialog(context);
                         return;
                       }
-                      await context
-                          .read<SettingsCubit>()
-                          .toggleMorningNightAzkar(val, location: location);
+                      await context.read<SettingsCubit>().toggleMorningNightAzkar(
+                        val,
+                        location: location,
+                      );
                     },
                   ),
                   const Divider(color: AppColors.darkBorder, height: 1),
                   ListTile(
-                    title: const Text(
-                      'الموقع',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
+                    title: const Text('الموقع', style: TextStyle(fontWeight: FontWeight.w600)),
                     subtitle: Text(
                       location == null
                           ? 'لم يتم تحديد الموقع'
                           : '${location.city}، ${location.country} (${location.source == LocationSource.manual ? 'يدوي' : 'GPS'})',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.hint,
-                      ),
+                      style: const TextStyle(fontSize: 12, color: AppColors.hint),
                     ),
-                    trailing: const Icon(
-                      Icons.arrow_forward_ios,
-                      color: AppColors.hint,
-                      size: 16,
-                    ),
+                    trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
                     onTap: () => LocationPickerSheet.show(context),
                   ),
                   const Divider(color: AppColors.darkBorder, height: 1),
@@ -167,22 +151,29 @@ class SettingsPage extends StatelessWidget {
                     ),
                     subtitle: Text(
                       subtitleText,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.hint,
-                      ),
+                      style: const TextStyle(fontSize: 12, color: AppColors.hint),
                     ),
-                    // trailing: const Icon(
-                    //   Icons.arrow_forward_ios,
-                    //   color: AppColors.hint,
-                    //   size: 16,
-                    // ),
-                    // onTap: () {
-                    //   showDialog(
-                    //     context: context,
-                    //     builder: (context) => const CalculationMethodDialog(),
-                    //   );
-                    // },
+                    trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
+                    onTap: () => CalculationMethodDialog.show(context),
+                  ),
+                  const Divider(color: AppColors.darkBorder, height: 1),
+                  ListTile(
+                    title: const Text(
+                      'تعديل التاريخ الهجري',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      '${DateTime.now().toHijriString(offsetDays: settingsState.hijriOffset)} (${switch (settingsState.hijriOffset) {
+                        -2 => '-٢ يوم',
+                        -1 => '-١ يوم',
+                        1 => '+١ يوم',
+                        2 => '+٢ يوم',
+                        _ => 'تلقائي',
+                      }})',
+                      style: const TextStyle(fontSize: 12, color: AppColors.hint),
+                    ),
+                    trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
+                    onTap: () => HijriOffsetDialog.show(context),
                   ),
                 ],
               ),
@@ -238,10 +229,7 @@ class SettingsPage extends StatelessWidget {
                       'سياسة الخصوصية',
                       style: TextStyle(fontWeight: FontWeight.w600),
                     ),
-                    leading: const Icon(
-                      Icons.privacy_tip_outlined,
-                      color: AppColors.hint,
-                    ),
+                    leading: const Icon(Icons.privacy_tip_outlined, color: AppColors.hint),
                     onTap: () => UrlHelper.launchWebUrl(
                       'https://3dpixels.github.io/zad-almuslim/privacy-policy.html',
                     ),
@@ -252,10 +240,7 @@ class SettingsPage extends StatelessWidget {
                       'اقتراحات وشكاوى',
                       style: TextStyle(fontWeight: FontWeight.w600),
                     ),
-                    leading: const Icon(
-                      Icons.email_outlined,
-                      color: AppColors.hint,
-                    ),
+                    leading: const Icon(Icons.email_outlined, color: AppColors.hint),
                     onTap: () {
                       AppDialog.show(
                         context,
@@ -266,10 +251,7 @@ class SettingsPage extends StatelessWidget {
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.pop(context),
-                            child: const Text(
-                              'إلغاء',
-                              style: TextStyle(color: AppColors.hint),
-                            ),
+                            child: const Text('إلغاء', style: TextStyle(color: AppColors.hint)),
                           ),
                           FilledButton.icon(
                             style: FilledButton.styleFrom(
@@ -296,33 +278,18 @@ class SettingsPage extends StatelessWidget {
                       'اضافات قادمة',
                       style: TextStyle(fontWeight: FontWeight.w600),
                     ),
-                    leading: const Icon(
-                      Icons.rocket_launch_outlined,
-                      color: AppColors.hint,
-                    ),
+                    leading: const Icon(Icons.rocket_launch_outlined, color: AppColors.hint),
                     onTap: () => showChangelogSheet(context),
                   ),
                   const Divider(color: AppColors.darkBorder, height: 1),
                   ListTile(
-                    title: const Text(
-                      'حول المطور',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    leading: const Icon(
-                      Icons.badge_outlined,
-                      color: AppColors.hint,
-                    ),
-                    trailing: const Icon(
-                      Icons.arrow_forward_ios,
-                      color: AppColors.hint,
-                      size: 16,
-                    ),
+                    title: const Text('حول المطور', style: TextStyle(fontWeight: FontWeight.w600)),
+                    leading: const Icon(Icons.badge_outlined, color: AppColors.hint),
+                    trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
                     onTap: () {
                       Navigator.push(
                         context,
-                        MaterialPageRoute(
-                          builder: (context) => const DeveloperProfilePage(),
-                        ),
+                        MaterialPageRoute(builder: (context) => const DeveloperProfilePage()),
                       );
                     },
                   ),

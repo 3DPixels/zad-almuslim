@@ -2,20 +2,21 @@ import 'package:equatable/equatable.dart';
 
 /// Indicates how the active [UserLocation] was obtained.
 enum LocationSource {
-  gps, // Freshly resolved from live device GPS + reverse geocoding in this session.
-  cachedGps, // Loaded from disk cache on startup while waiting for (or if unable to get) live GPS.
-  manual; // Explicitly chosen by the user from the manual city/country list (skips GPS on launch).
+  gps,
+  cachedGps,
+  manual,
 
-  /// Parses a stored string into a [LocationSource], defaulting to [cachedGps]
-  /// for backwards compatibility with older cached entries.
-  static LocationSource fromStorage(String? value) {
-    for (final source in LocationSource.values) {
-      if (source.name == value) {
-        return source;
-      }
-    }
-    return LocationSource.cachedGps;
-  }
+  /// Converts the stored [value] string back into a [LocationSource] enum constant,
+  /// defaulting to [LocationSource.cachedGps] if an unrecognized name is encountered.
+  // static LocationSource fromStorage(String value) {
+  //   // Match against known enum names before falling back to cachedGps.
+  //   for (final source in LocationSource.values) {
+  //     if (source.name == value) {
+  //       return source;
+  //     }
+  //   }
+  //   return LocationSource.cachedGps;
+  // }
 }
 
 /// Typed representation of the user's resolved or manually chosen location.
@@ -26,14 +27,15 @@ class UserLocation extends Equatable {
   /// Geographic longitude in degrees used for astronomical prayer calculations and distance checks.
   final double longitude;
 
-  /// Display city name shown in the home card and settings (e.g., 'القاهرة').
+  /// Display city name shown in the home card and settings (e.g., `'القاهرة'`).
   final String city;
 
-  /// Display country name shown in the home card and used as fallback for calculation method lookup.
+  /// Display country name shown in the home card and location picker.
   final String country;
 
-  /// ISO 3166-1 alpha-2 country code (e.g., 'EG', 'SA') from reverse geocoding or preset data;
-  /// nullable for backwards compatibility with older cached entries that didn't store it.
+  /// Optional ISO-2 code used by AdhanService to auto-pick calculation method.
+  /// Comes from geocoding or preset data;
+  /// `null` when live GPS succeeds offline without geocoding or nearby cache.
   final String? countryCode;
 
   /// Tracks whether this location came from live GPS, disk cache, or manual selection.
@@ -54,7 +56,6 @@ class UserLocation extends Equatable {
     String? city,
     String? country,
     String? countryCode,
-    bool clearCountryCode = false,
     LocationSource? source,
   }) {
     return UserLocation(
@@ -62,18 +63,11 @@ class UserLocation extends Equatable {
       longitude: longitude ?? this.longitude,
       city: city ?? this.city,
       country: country ?? this.country,
-      countryCode: clearCountryCode ? null : (countryCode ?? this.countryCode),
+      countryCode: countryCode ?? this.countryCode,
       source: source ?? this.source,
     );
   }
 
   @override
-  List<Object?> get props => [
-    latitude,
-    longitude,
-    city,
-    country,
-    countryCode,
-    source,
-  ];
+  List<Object?> get props => [latitude, longitude, city, country, countryCode, source];
 }

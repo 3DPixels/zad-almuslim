@@ -1,9 +1,9 @@
 import 'dart:async';
 
+import 'package:adhan/adhan.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:intl/date_symbol_data_local.dart';
 import 'package:project_azkar/data/models/preset_location.dart';
 import 'package:project_azkar/data/models/user_location.dart';
 import 'package:project_azkar/pages/home/cubits/prayer_times_cubit.dart';
@@ -58,10 +58,6 @@ Position _pos(double lat, double lng) => Position(
 );
 
 void main() {
-  setUpAll(() async {
-    await initializeDateFormatting('ar');
-  });
-
   late _FakeLocationService fakeLoc;
   late DateTime fakeNow;
 
@@ -143,12 +139,24 @@ void main() {
     await cubit3.close();
   });
 
-  test('backwards-compatible legacy v1.0.1 cache loads immediately before GPS completes', () async {
+  test('cached GPS location loads immediately before live GPS completes and ignores incomplete cache', () async {
+    // Missing user_location_source is ignored cleanly
     CacheService.initForTesting({
       'user_lat': 30.0444,
       'user_lng': 31.2357,
       'user_city': 'القاهرة',
       'user_country': 'مصر',
+    });
+    expect(CacheService.getUserLocation(), isNull);
+
+    // Complete cached GPS entry loads immediately as cachedGps
+    CacheService.initForTesting({
+      'user_lat': 30.0444,
+      'user_lng': 31.2357,
+      'user_city': 'القاهرة',
+      'user_country': 'مصر',
+      'user_country_code': 'EG',
+      'user_location_source': 'gps',
     });
     fakeLoc.serviceEnabled = false; // GPS fails afterwards
 
@@ -157,6 +165,7 @@ void main() {
 
     expect(cubit.state.location, isNotNull);
     expect(cubit.state.location!.city, 'القاهرة');
+    expect(cubit.state.location!.countryCode, 'EG');
     expect(cubit.state.location!.source, LocationSource.cachedGps);
     expect(cubit.state.locationStatus, LocationStatus.serviceDisabled);
     expect(cubit.state.prayers.length, 6);
@@ -284,8 +293,8 @@ void main() {
     final dayPrayers = adhan.getPrayersForDate(
       cairo.latitude,
       cairo.longitude,
-      cairo.country,
       DateTime(2026, 6, 1),
+      countryCode: cairo.countryCode,
     );
 
     // 1. 10 minutes after Dhuhr -> isPostAdhan = true, Dhuhr is current
@@ -414,6 +423,33 @@ void main() {
     expect(cubit.state.location!.source, LocationSource.gps);
     expect(CacheService.getUserLocation()!.city, 'القاهرة');
 
+    await cubit.close();
+  });
+
+  test('calculatePrayers always reads the latest cached CalculationMethod', () async {
+    await CacheService.cacheUserLocation(
+      const UserLocation(
+        latitude: 30.0444,
+        longitude: 31.2357,
+        city: 'القاهرة',
+        country: 'مصر',
+        countryCode: 'EG',
+        source: LocationSource.manual,
+      ),
+    );
+    await CacheService.cacheCalculationMethod(CalculationMethod.karachi);
+
+    final cubit = createCubit();
+    await cubit.initialize();
+
+    final karachiFajr = cubit.state.prayers.first.time;
+
+    // Reset cache back to Auto (null) and recalculate with zero arguments
+    await CacheService.cacheCalculationMethod(null);
+    cubit.calculatePrayers();
+    final egyptianFajr = cubit.state.prayers.first.time;
+
+    expect(egyptianFajr, isNot(equals(karachiFajr)));
     await cubit.close();
   });
 }

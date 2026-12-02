@@ -17,6 +17,21 @@ final List<ChangelogItem> currentRelease = [
     text: 'حفظ التقدم اليومي للأذكار.',
   ),
   ChangelogItem(
+    type: ChangeType.newFeature,
+    text:
+        'اختيار المدينة والدولة يدوياً من قائمة شاملة لدول العالم مع حفظ الموقع وإمكانية العودة للـ GPS في أي وقت.',
+  ),
+  ChangelogItem(
+    type: ChangeType.newFeature,
+    text:
+        'تخصيص طريقة حساب مواقيت الصلاة من الإعدادات مع تحديد تلقائي دقيق حسب الدولة.',
+  ),
+  ChangelogItem(
+    type: ChangeType.newFeature,
+    text:
+        'تعديل التاريخ الهجري (±١ أو ±٢ يوم) مع معاينة مباشرة للتاريخ، وتطبيق توقيت العشاء في رمضان تلقائياً لطريقة أم القرى.',
+  ),
+  ChangelogItem(
     type: ChangeType.tweak,
     text:
         'دليل تفصيلي لأداء العبادات الخاصة مثل صلاة الجنازة، الاستخارة، والكسوف.',
@@ -26,16 +41,18 @@ final List<ChangelogItem> currentRelease = [
     text: 'تحسين نظام البطاقات في الأذكار.',
   ),
   ChangelogItem(
+    type: ChangeType.tweak,
+    text:
+        'توحيد وتحسين تصميم جميع النوافذ المنبثقة وإضافة أيقونة مميزة للموقع اليدوي مع إخفاء تنبيه تعذر الموقع عند اختياره.',
+  ),
+  ChangelogItem(
     type: ChangeType.fix,
-    text: 'تحسين نظام الاشعارات و الموقع لهاتف.',
+    text:
+        'تطوير شامل لنظام الموقع والإشعارات: منع إشعارات الموقع غير المحدد، دعم التوقيت الصيفي والمناطق الزمنية، وإصلاح تعليق مؤشر التحميل عند العودة للتطبيق.',
   ),
 ];
 
 final List<ChangelogItem> upcomingFeatures = [
-  ChangelogItem(
-    type: ChangeType.upcoming,
-    text: 'تخصيص طريقة حساب مواقيت الصلاة (مثل أم القرى، الهيئة المصرية).',
-  ),
   ChangelogItem(
     type: ChangeType.upcoming,
     text: 'بوصلة دقيقة لتحديد اتجاه القبلة.',
@@ -69,11 +86,6 @@ final List<ChangelogItem> upcomingFeatures = [
   ChangelogItem(
     type: ChangeType.upcoming,
     text: 'عرض مواقيت العبادات و الاعياد مثل الايام القمرية و رمضان.',
-  ),
-
-  ChangelogItem(
-    type: ChangeType.upcoming,
-    text: 'اضافة اختيار البلد يدويا في حالة عدم عمل GPS.',
   ),
   // ChangelogItem(type: ChangeType.upcoming, text: ''),
 ];

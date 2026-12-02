@@ -11,6 +11,7 @@ enum LocationStatus {
   error,
 }
 
+/// Immutable state managed by [PrayerTimesCubit] for location status, prayers list, and timer target.
 class PrayerTimesState extends Equatable {
   /// Current status of the GPS/location fetch (drives spinner, dialogs, and OfflineBanner).
   final LocationStatus locationStatus;
@@ -26,52 +27,48 @@ class PrayerTimesState extends Equatable {
   /// Today's 6 prayer entries (Fajr through Isha) formatted for the home card.
   final List<PrayerTimeModel> prayers;
 
-  /// Name of the active/upcoming prayer displayed or targeted by the timer. (not used currently)
+  /// Name of the active/upcoming prayer displayed or targeted by the timer.
   final String currentPrayerName;
 
   /// Index inside [prayers] (0..5) used to auto-scroll the active prayer to center; `-1` if unset.
   final int currentPrayerIndex;
 
-  /// Target [DateTime] for [TimeRemainingContainer] (either upcoming Adhan or current Adhan in post-Adhan mode).
+  /// Target [DateTime] for `TimeRemainingContainer` (either upcoming Adhan or current Adhan in post-Adhan mode).
   final DateTime? timerTarget;
 
   /// True for 25 minutes after a prayer Adhan (except Sunrise), switching timer from countdown to count-up.
   final bool isPostAdhan;
 
   const PrayerTimesState({
-    this.locationStatus = LocationStatus.initial,
-    this.location,
-    this.isManualRefresh = false,
-    this.prayers = const [],
-    this.currentPrayerName = '',
-    this.currentPrayerIndex = -1,
-    this.timerTarget,
-    this.isPostAdhan = false,
+    this.locationStatus = LocationStatus.initial, // Initial status before startup load runs.
+    this.location, // Active location (null until cached, fetched, or selected).
+    this.isManualRefresh = false, // Defaults to false unless pull-to-refresh is active.
+    this.prayers = const [], // Empty list until prayer calculation completes.
+    this.currentPrayerName = '', // Empty until a target prayer is identified.
+    this.currentPrayerIndex = -1, // -1 indicates no prayer row is highlighted yet.
+    this.timerTarget, // Target countdown/count-up timestamp.
+    this.isPostAdhan = false, // Defaults to pre-Adhan countdown mode.
   });
 
-  /// Convenience flag indicating whether a usable location has been loaded or resolved.
-  bool get hasLocation => location != null;
-
+  /// Returns a copy of [PrayerTimesState] overriding only the supplied fields.
   PrayerTimesState copyWith({
     LocationStatus? locationStatus,
     UserLocation? location,
-    bool clearLocation = false,
     bool? isManualRefresh,
     List<PrayerTimeModel>? prayers,
     String? currentPrayerName,
     int? currentPrayerIndex,
     DateTime? timerTarget,
-    bool clearTimerTarget = false,
     bool? isPostAdhan,
   }) {
     return PrayerTimesState(
       locationStatus: locationStatus ?? this.locationStatus,
-      location: clearLocation ? null : (location ?? this.location),
+      location: location ?? this.location,
       isManualRefresh: isManualRefresh ?? this.isManualRefresh,
       prayers: prayers ?? this.prayers,
       currentPrayerName: currentPrayerName ?? this.currentPrayerName,
       currentPrayerIndex: currentPrayerIndex ?? this.currentPrayerIndex,
-      timerTarget: clearTimerTarget ? null : (timerTarget ?? this.timerTarget),
+      timerTarget: timerTarget ?? this.timerTarget,
       isPostAdhan: isPostAdhan ?? this.isPostAdhan,
     );
   }

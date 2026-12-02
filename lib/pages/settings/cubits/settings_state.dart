@@ -1,51 +1,42 @@
 part of 'settings_cubit.dart';
 
+/// Immutable state managed by [SettingsCubit] for notification toggles, calculation method, and Hijri offset.
 class SettingsState extends Equatable {
-  /// Whether the 5 daily prayer + Shurooq notifications toggle is ON.
   final bool prayerNotifications;
-
-  /// Legacy/reserved toggle for hourly daily Azkar reminders (currently unused in UI).
-  final bool dailyAzkarNotifications;
-
-  /// Whether morning (Fajr + 10m) and evening (Asr + 10m) Azkar notifications are ON.
   final bool morningNightAzkarNotifications;
-
-  /// User-selected prayer calculation method override; `null` means Auto by country.
   final CalculationMethod? selectedCalculationMethod;
+  final int hijriOffset;
 
   const SettingsState({
     this.prayerNotifications = false,
-    this.dailyAzkarNotifications = false,
     this.morningNightAzkarNotifications = false,
-    this.selectedCalculationMethod,
+    this.selectedCalculationMethod, // Null means Auto mode by countryCode.
+    this.hijriOffset = 0, // Defaults to 0 (no Hijri day adjustment).
   });
 
   SettingsState copyWith({
     bool? prayerNotifications,
-    bool? dailyAzkarNotifications,
     bool? morningNightAzkarNotifications,
     CalculationMethod? selectedCalculationMethod,
-    /// When `true`, explicitly resets [selectedCalculationMethod] back to `null` (Auto).
     bool clearCalculationMethod = false,
+    int? hijriOffset,
   }) {
     return SettingsState(
       prayerNotifications: prayerNotifications ?? this.prayerNotifications,
-      dailyAzkarNotifications:
-          dailyAzkarNotifications ?? this.dailyAzkarNotifications,
       morningNightAzkarNotifications:
           morningNightAzkarNotifications ?? this.morningNightAzkarNotifications,
-      // If clear is true, force it to null. Otherwise, use the new method or fallback to current.
       selectedCalculationMethod: clearCalculationMethod
           ? null
           : (selectedCalculationMethod ?? this.selectedCalculationMethod),
+      hijriOffset: hijriOffset ?? this.hijriOffset,
     );
   }
 
   @override
   List<Object?> get props => [
     prayerNotifications,
-    dailyAzkarNotifications,
     morningNightAzkarNotifications,
     selectedCalculationMethod,
+    hijriOffset,
   ];
 }
