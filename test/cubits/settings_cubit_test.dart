@@ -166,4 +166,53 @@ void main() {
       await cubit.close();
     },
   );
+
+  test('updateHijriOffset clamps out-of-range offsets in both state and cache', () async {
+    final cubit = SettingsCubit(scheduler, notif);
+
+    await cubit.updateHijriOffset(5, location: cairo);
+    expect(cubit.state.hijriOffset, 2);
+    expect(CacheService.getHijriOffset(), 2);
+
+    await cubit.updateHijriOffset(-9, location: cairo);
+    expect(cubit.state.hijriOffset, -2);
+    expect(CacheService.getHijriOffset(), -2);
+
+    await cubit.close();
+  });
+
+  test('scheduleNotifications refills a manual-location schedule once fewer than 3 days remain', () async {
+    DateTime now = DateTime(2026, 6, 1, 0, 5);
+    final rollingScheduler = NotificationScheduler(
+      AdhanService(),
+      notif,
+      nowProvider: () => now,
+      distanceBetween: (_, _, _, _) => 0,
+    );
+    const manualCairo = UserLocation(
+      latitude: 30.0444,
+      longitude: 31.2357,
+      city: 'القاهرة',
+      country: 'مصر',
+      countryCode: 'EG',
+      source: LocationSource.manual,
+    );
+
+    final cubit = SettingsCubit(rollingScheduler, notif);
+    await cubit.togglePrayerNotifications(true, location: manualCairo);
+    expect(notif.scheduledCount, 42);
+
+    // Day 3 (4 days left in 7-day batch): fingerprint still valid -> skipped.
+    notif.scheduledCount = 0;
+    now = DateTime(2026, 6, 3, 0, 5);
+    await cubit.scheduleNotifications(location: manualCairo);
+    expect(notif.scheduledCount, 0);
+
+    // Day 6 (1 day left < 3): fingerprint expired -> refills full 7-day batch.
+    now = DateTime(2026, 6, 6, 0, 5);
+    await cubit.scheduleNotifications(location: manualCairo);
+    expect(notif.scheduledCount, 42);
+
+    await cubit.close();
+  });
 }

@@ -31,10 +31,12 @@ class _SummaryCardState extends State<SummaryCard> {
     if (index == -1) return;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final keyContext = _prayerKeys[index]?.currentContext;
-      if (keyContext != null) {
-        Scrollable.ensureVisible(
-          keyContext,
+      if (!mounted || !_scrollController.hasClients) return;
+      final renderObject = _prayerKeys[index]?.currentContext?.findRenderObject();
+      if (renderObject != null) {
+        // Scroll ONLY the inner horizontal prayer strip so MainPage's outer PageView is never pulled back to Home.
+        _scrollController.position.ensureVisible(
+          renderObject,
           alignment: 0.5,
           duration: const Duration(milliseconds: 400),
           curve: Curves.easeInOut,

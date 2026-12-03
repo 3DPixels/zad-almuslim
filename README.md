@@ -172,7 +172,6 @@ Tracked alongside [`lib/pages/settings/changelog_sheet.dart`](lib/pages/settings
 ## Developer TODOs
 
 - [ ] Convert page transitions to `OpenContainer` (`animations`) and add `Hero` tags.
-- [ ] Investigate why navigating back into `MainPage` redirects to Home on newer Android versions with predictive back gesture (re-test after switching to `OpenContainer` transitions).
 - [ ] Add in-app rating prompt, app share flow, and GitHub repository links.
 - [ ] Enhance Developer Profile page (`lib/pages/settings/developer_profile_page.dart`) with text animations.
 - [ ] Consider adding a "Buy Me a Coffee" support page.

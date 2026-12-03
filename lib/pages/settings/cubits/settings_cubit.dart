@@ -175,13 +175,14 @@ class SettingsCubit extends Cubit<SettingsState> {
 
   /// Persists [offset] (`-2..+2`), notifies listeners, and reschedules if any notification toggle is ON.
   Future<void> updateHijriOffset(int offset, {required UserLocation? location}) async {
-    // 1. Wait for startup init, persist to disk.
+    // 1. Wait for startup init, clamp to supported range (-2..+2), and persist to disk.
     await _initCompleter.future;
-    await CacheService.cacheHijriOffset(offset);
+    final clamped = offset.clamp(-2, 2);
+    await CacheService.cacheHijriOffset(clamped);
 
     // 2. Emit updated SettingsState so SummaryCard Hijri date and Ramadan Isha recalculate immediately.
     if (!isClosed) {
-      emit(state.copyWith(hijriOffset: offset));
+      emit(state.copyWith(hijriOffset: clamped));
     }
 
     // 3. Force notification rescheduling when a location exists and at least one toggle is ON.

@@ -20,10 +20,23 @@ class _HomePageState extends State<HomePage>
   @override
   bool get wantKeepAlive => true;
 
+  void _syncNotificationsIfSettled() {
+    if (!mounted) return;
+    final prayerState = context.read<PrayerTimesCubit>().state;
+    if (prayerState.location != null &&
+        prayerState.locationStatus != LocationStatus.initial &&
+        prayerState.locationStatus != LocationStatus.loading) {
+      context.read<SettingsCubit>().scheduleNotifications(
+        location: prayerState.location,
+      );
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncNotificationsIfSettled());
   }
 
   @override
@@ -36,6 +49,7 @@ class _HomePageState extends State<HomePage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       context.read<PrayerTimesCubit>().onAppResumed();
+      _syncNotificationsIfSettled();
     }
   }
 

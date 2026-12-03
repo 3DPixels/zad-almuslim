@@ -195,21 +195,27 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
               ) <
               30000;
 
-      final UserLocation resolvedLocation = await _resolveAndCacheLocation(
+      final (:location, :shouldCache) = _resolveLocation(
         position: position,
         place: place,
         cached: cached,
         isNearCache: isNearCache,
       );
+      // Verify fetch token BEFORE writing to disk so a superseded GPS call can never race manual cache writes.
       if (isClosed || token != _fetchToken) return LocationStatus.error;
+
+      if (shouldCache) {
+        await CacheService.cacheUserLocation(location);
+        if (isClosed || token != _fetchToken) return LocationStatus.error;
+      }
 
       // Calculate prayers for the resolved location and emit everything atomically.
       final nextState = _buildStateWithPrayers(
         baseState: state.copyWith(
           locationStatus: LocationStatus.success,
-          location: resolvedLocation,
+          location: location,
         ),
-        location: resolvedLocation,
+        location: location,
       );
       _safeEmit(nextState);
       return LocationStatus.success;
@@ -230,14 +236,14 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
     }
   }
 
-  /// Resolves clean city/country/countryCode strings from [place] or nearby [cached] data
-  /// and persists valid results to [CacheService].
-  Future<UserLocation> _resolveAndCacheLocation({
+  /// Pure helper that resolves clean city/country/countryCode strings from [place] or nearby [cached] data
+  /// and indicates whether the resolved record should be persisted to [CacheService].
+  ({UserLocation location, bool shouldCache}) _resolveLocation({
     required Position position, // Live GPS coordinates returned by Geolocator.
     required Placemark? place, // Reverse-geocoded address metadata, or null if offline.
     required UserLocation? cached, // Previously saved location on disk, if any.
     required bool isNearCache, // True when live GPS is < 30 km from cached coordinates.
-  }) async {
+  }) {
     // Case 1: Online reverse geocoding succeeded.
     if (place != null) {
       final String rawCity = (place.locality != null && place.locality!.trim().isNotEmpty)
@@ -270,9 +276,8 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
         country: country,
         countryCode: countryCode,
         source: LocationSource.gps,
-      ); // Persisted live GPS location.
-      await CacheService.cacheUserLocation(resolved);
-      return resolved;
+      ); // Live GPS location ready to persist.
+      return (location: resolved, shouldCache: true);
     }
 
     // Case 2: Offline, but user is still within 30 km of cached spot -> preserve known names & countryCode.
@@ -282,17 +287,19 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
         longitude: position.longitude,
         source: LocationSource.gps,
       ); // Updated coordinates paired with cached city/country/countryCode.
-      await CacheService.cacheUserLocation(resolved);
-      return resolved;
+      return (location: resolved, shouldCache: true);
     }
 
     // Case 3: Offline and no nearby cache -> use live coords without overwriting good cache on disk.
-    return UserLocation(
-      latitude: position.latitude,
-      longitude: position.longitude,
-      city: 'موقعك الحالي',
-      country: 'غير معروف',
-      source: LocationSource.gps,
+    return (
+      location: UserLocation(
+        latitude: position.latitude,
+        longitude: position.longitude,
+        city: 'موقعك الحالي',
+        country: 'غير معروف',
+        source: LocationSource.gps,
+      ),
+      shouldCache: false,
     );
   }
 
