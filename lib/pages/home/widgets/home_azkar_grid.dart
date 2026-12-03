@@ -104,8 +104,11 @@ class _HomeAzkarGridState extends State<HomeAzkarGrid> {
           final readInSession = await Navigator.push<int>(
             context,
             MaterialPageRoute(
-              builder: (context) =>
-                  AzkarPage(allSupplications: supplications, title: card.title, duaTime: card.duaTime),
+              builder: (context) => AzkarPage(
+                allSupplications: supplications,
+                title: card.title,
+                duaTime: card.duaTime,
+              ),
             ),
           );
 
@@ -132,6 +135,7 @@ class _HomeAzkarGridState extends State<HomeAzkarGrid> {
                   backgroundColor: AppColors.darkGreenNavBarBG,
                   duration: const Duration(seconds: 3),
                   behavior: SnackBarBehavior.floating,
+                  dismissDirection: .startToEnd,
                 ),
               );
           }

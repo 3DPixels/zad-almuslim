@@ -180,8 +180,7 @@ class _DuaCardState extends State<DuaCard> {
                                   padding: const EdgeInsets.all(20.0),
                                   child: Row(
                                     spacing: 16,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       // Play button
                                       // IconButton.filled(
@@ -204,95 +203,54 @@ class _DuaCardState extends State<DuaCard> {
                                       // ),
                                       Expanded(
                                         child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
+                                          crossAxisAlignment: CrossAxisAlignment.start,
                                           spacing: 10,
                                           children: [
                                             Text(
                                               widget.supplication.dua,
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .titleMedium
-                                                  ?.copyWith(
-                                                    fontFamily:
-                                                        AppFonts.notoSans,
-                                                  ),
+                                              style: Theme.of(context).textTheme.titleMedium
+                                                  ?.copyWith(fontFamily: AppFonts.notoSans),
                                             ),
-                                            if (!(widget
-                                                    .supplication
-                                                    .benefit
-                                                    .isEmpty &&
-                                                widget
-                                                    .supplication
-                                                    .source
-                                                    .isEmpty))
-                                              Divider(
-                                                thickness: 1,
-                                                color: widget.borderColor,
-                                              ),
-                                            if (widget
-                                                .supplication
-                                                .benefit
-                                                .isNotEmpty)
+                                            if (!(widget.supplication.benefit.isEmpty &&
+                                                widget.supplication.source.isEmpty))
+                                              Divider(thickness: 1, color: widget.borderColor),
+                                            if (widget.supplication.benefit.isNotEmpty)
                                               Text(
                                                 widget.supplication.benefit,
                                                 maxLines: 3,
                                                 overflow: .ellipsis,
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .bodyLarge
-                                                    ?.copyWith(
-                                                      color: iconsColor,
-                                                    ),
+                                                style: Theme.of(
+                                                  context,
+                                                ).textTheme.bodyLarge?.copyWith(color: iconsColor),
                                               ),
-                                            if (widget
-                                                .supplication
-                                                .source
-                                                .isNotEmpty)
+                                            if (widget.supplication.source.isNotEmpty)
                                               TextButton.icon(
                                                 onPressed: () {
                                                   showModalBottomSheet(
                                                     context: context,
-                                                    backgroundColor: widget
-                                                        .containerBackgroundColor,
+                                                    backgroundColor:
+                                                        widget.containerBackgroundColor,
                                                     showDragHandle: true,
                                                     isScrollControlled: true,
-                                                    builder: (context) =>
-                                                        DuaDetailsSheet(
-                                                          source: widget
-                                                              .supplication
-                                                              .source,
-                                                          benefit:
-                                                              widget
-                                                                  .supplication
-                                                                  .benefitSource ??
-                                                              widget
-                                                                  .supplication
-                                                                  .benefit,
-                                                          buttonsColor: widget
-                                                              .buttonsColor,
-                                                        ),
+                                                    builder: (context) => DuaDetailsSheet(
+                                                      source: widget.supplication.source,
+                                                      benefit:
+                                                          widget.supplication.benefitSource ??
+                                                          widget.supplication.benefit,
+                                                      buttonsColor: widget.buttonsColor,
+                                                    ),
                                                   );
                                                 },
                                                 style: TextButton.styleFrom(
-                                                  foregroundColor:
-                                                      widget.buttonsColor,
-                                                  textStyle: Theme.of(context)
-                                                      .textTheme
-                                                      .bodyMedium
+                                                  foregroundColor: widget.buttonsColor,
+                                                  textStyle: Theme.of(context).textTheme.bodyMedium
                                                       ?.copyWith(
-                                                        fontFamily:
-                                                            AppFonts.notoSans,
-                                                        fontWeight:
-                                                            FontWeight.w600,
+                                                        fontFamily: AppFonts.notoSans,
+                                                        fontWeight: FontWeight.w600,
                                                       ),
                                                 ),
-                                                label: Text(
-                                                  widget.supplication.source,
-                                                ),
-                                                icon: const Icon(
-                                                  Icons.menu_book,
-                                                ),
+                                                label: Text(widget.supplication.source),
+                                                icon: const Icon(Icons.menu_book),
                                               ),
                                           ],
                                         ),
@@ -307,16 +265,11 @@ class _DuaCardState extends State<DuaCard> {
                                       bottom: Radius.circular(24),
                                     ),
                                     border: BorderDirectional(
-                                      top: BorderSide(
-                                        color: widget.borderColor,
-                                      ),
+                                      top: BorderSide(color: widget.borderColor),
                                     ),
                                     color: widget.bottomColor,
                                   ),
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 10,
-                                    horizontal: 16,
-                                  ),
+                                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
                                   child: Row(
                                     children: [
                                       // IconButton(
@@ -327,14 +280,10 @@ class _DuaCardState extends State<DuaCard> {
                                       IconButton(
                                         onPressed: () async {
                                           await Clipboard.setData(
-                                            ClipboardData(
-                                              text: widget.supplication.dua,
-                                            ),
+                                            ClipboardData(text: widget.supplication.dua),
                                           );
                                           if (!context.mounted) return;
-                                          ScaffoldMessenger.of(
-                                            context,
-                                          ).showSnackBar(
+                                          ScaffoldMessenger.of(context).showSnackBar(
                                             const SnackBar(
                                               content: Row(
                                                 spacing: 10,
@@ -349,11 +298,10 @@ class _DuaCardState extends State<DuaCard> {
                                                   ),
                                                 ],
                                               ),
-                                              backgroundColor:
-                                                  AppColors.darkGreenNavBarBG,
+                                              backgroundColor: AppColors.darkGreenNavBarBG,
                                               duration: Duration(seconds: 3),
-                                              behavior:
-                                                  SnackBarBehavior.floating,
+                                              behavior: SnackBarBehavior.floating,
+                                              dismissDirection: .startToEnd,
                                             ),
                                           );
                                         },
@@ -366,13 +314,9 @@ class _DuaCardState extends State<DuaCard> {
                                               '${widget.supplication.dua} - ${widget.supplication.benefit}';
                                           // \u200F is the Unicode Right-to-Left Mark
                                           // It forces the receiving app's text editor to treat the string as RTL
-                                          String textToShare =
-                                              '\u200F$originalText';
+                                          String textToShare = '\u200F$originalText';
                                           SharePlus.instance.share(
-                                            ShareParams(
-                                              title: 'Dua share',
-                                              text: textToShare,
-                                            ),
+                                            ShareParams(title: 'Dua share', text: textToShare),
                                           );
                                         },
                                         icon: const Icon(Icons.share),
@@ -398,8 +342,7 @@ class _DuaCardState extends State<DuaCard> {
                                           icon: const Icon(Icons.undo),
                                           label: const Text('تراجع'),
                                           style: TextButton.styleFrom(
-                                            foregroundColor:
-                                                widget.buttonsColor,
+                                            foregroundColor: widget.buttonsColor,
                                           ),
                                         )
                                       else
@@ -410,11 +353,8 @@ class _DuaCardState extends State<DuaCard> {
                                             vertical: 8,
                                           ),
                                           decoration: BoxDecoration(
-                                            color: widget.buttonsColor
-                                                .withValues(alpha: 0.1),
-                                            borderRadius: BorderRadius.circular(
-                                              20,
-                                            ),
+                                            color: widget.buttonsColor.withValues(alpha: 0.1),
+                                            borderRadius: BorderRadius.circular(20),
                                           ),
                                           child: Text(
                                             '${widget.currentCount} / ${widget.targetCount}',

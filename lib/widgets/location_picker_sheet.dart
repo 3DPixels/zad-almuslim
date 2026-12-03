@@ -37,17 +37,12 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
     super.dispose();
   }
 
-  bool _isSelectedCity(
-    UserLocation? current,
-    PresetCountry country,
-    PresetCity city,
-  ) {
+  bool _isSelectedCity(UserLocation? current, PresetCountry country, PresetCity city) {
     if (current == null || current.source != LocationSource.manual) {
       return false;
     }
     return current.city == city.nameAr &&
-        (current.countryCode == country.code ||
-            current.country == country.nameAr);
+        (current.countryCode == country.code || current.country == country.nameAr);
   }
 
   Future<void> _onUseGpsPressed(BuildContext context) async {
@@ -58,14 +53,10 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
     Navigator.pop(context);
 
     final outcome = await cubit.useGpsLocation();
-    if (wasManual &&
-        outcome != LocationStatus.success &&
-        outcome != LocationStatus.loading) {
+    if (wasManual && outcome != LocationStatus.success && outcome != LocationStatus.loading) {
       final String message = switch (outcome) {
-        LocationStatus.serviceDisabled =>
-          'خدمة الموقع معطلة، تم الإبقاء على موقعك المحدد يدوياً',
-        LocationStatus.permissionDenied ||
-        LocationStatus.permissionPermanentlyDenied =>
+        LocationStatus.serviceDisabled => 'خدمة الموقع معطلة، تم الإبقاء على موقعك المحدد يدوياً',
+        LocationStatus.permissionDenied || LocationStatus.permissionPermanentlyDenied =>
           'صلاحية الموقع غير متاحة، تم الإبقاء على موقعك المحدد يدوياً',
         _ => 'تعذر تحديد الموقع عبر GPS، تم الإبقاء على موقعك المحدد يدوياً',
       };
@@ -93,20 +84,14 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
             backgroundColor: AppColors.darkGreenNavBarBG,
             behavior: SnackBarBehavior.floating,
             action: action,
+            dismissDirection: .startToEnd,
           ),
         );
     }
   }
 
-  Future<void> _onSelectCity(
-    BuildContext context,
-    PresetCountry country,
-    PresetCity city,
-  ) async {
-    await context.read<PrayerTimesCubit>().selectManualLocation(
-      country: country,
-      city: city,
-    );
+  Future<void> _onSelectCity(BuildContext context, PresetCountry country, PresetCity city) async {
+    await context.read<PrayerTimesCubit>().selectManualLocation(country: country, city: city);
     if (context.mounted) {
       Navigator.pop(context);
     }
@@ -114,12 +99,8 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final currentLocation = context.select(
-      (PrayerTimesCubit cubit) => cubit.state.location,
-    );
-    final isGpsActive =
-        currentLocation != null &&
-        currentLocation.source != LocationSource.manual;
+    final currentLocation = context.select((PrayerTimesCubit cubit) => cubit.state.location);
+    final isGpsActive = currentLocation != null && currentLocation.source != LocationSource.manual;
     final searchResults = PresetLocationsRepo.search(_query);
 
     return DraggableScrollableSheet(
@@ -159,16 +140,10 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           spacing: 2,
                           children: [
-                            Text(
-                              'اختيار الموقع',
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
+                            Text('اختيار الموقع', style: Theme.of(context).textTheme.titleMedium),
                             const Text(
                               'اختر مدينتك يدوياً أو استخدم الموقع التلقائي (GPS)',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: AppColors.hint,
-                              ),
+                              style: TextStyle(fontSize: 12, color: AppColors.hint),
                             ),
                           ],
                         ),
@@ -187,9 +162,7 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
                         side: BorderSide(
                           color: isGpsActive
                               ? AppColors.primary.withValues(alpha: 0.6)
-                              : AppColors.darkGreenBorder.withValues(
-                                  alpha: 0.35,
-                                ),
+                              : AppColors.darkGreenBorder.withValues(alpha: 0.35),
                         ),
                       ),
                       clipBehavior: Clip.antiAlias,
@@ -216,14 +189,9 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
                         ),
                         trailing: isGpsActive
                             ? Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: AppColors.primary.withValues(
-                                    alpha: 0.18,
-                                  ),
+                                  color: AppColors.primary.withValues(alpha: 0.18),
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: const Text(
@@ -235,11 +203,7 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
                                   ),
                                 ),
                               )
-                            : const Icon(
-                                Icons.arrow_forward_ios,
-                                size: 14,
-                                color: AppColors.hint,
-                              ),
+                            : const Icon(Icons.arrow_forward_ios, size: 14, color: AppColors.hint),
                         onTap: () => _onUseGpsPressed(context),
                       ),
                     ),
@@ -251,14 +215,8 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
                       style: const TextStyle(color: Colors.white, fontSize: 14),
                       decoration: InputDecoration(
                         hintText: 'ابحث عن دولة أو مدينة (عربي أو English)...',
-                        hintStyle: const TextStyle(
-                          color: AppColors.hint,
-                          fontSize: 13,
-                        ),
-                        prefixIcon: const Icon(
-                          Icons.search_rounded,
-                          color: AppColors.hint,
-                        ),
+                        hintStyle: const TextStyle(color: AppColors.hint, fontSize: 13),
+                        prefixIcon: const Icon(Icons.search_rounded, color: AppColors.hint),
                         suffixIcon: _query.isNotEmpty
                             ? IconButton(
                                 icon: const Icon(
@@ -274,27 +232,18 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
                             : null,
                         filled: true,
                         fillColor: AppColors.darkSurface,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
-                        ),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(
-                            color: AppColors.darkBorder,
-                          ),
+                          borderSide: const BorderSide(color: AppColors.darkBorder),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(
-                            color: AppColors.darkBorder,
-                          ),
+                          borderSide: const BorderSide(color: AppColors.darkBorder),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(
-                            color: AppColors.primary,
-                          ),
+                          borderSide: const BorderSide(color: AppColors.primary),
                         ),
                       ),
                     ),
@@ -304,17 +253,8 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
               const Divider(color: AppColors.darkBorder, height: 1),
               Expanded(
                 child: _query.trim().isNotEmpty
-                    ? _buildSearchResults(
-                        context,
-                        scrollController,
-                        searchResults,
-                        currentLocation,
-                      )
-                    : _buildCountryList(
-                        context,
-                        scrollController,
-                        currentLocation,
-                      ),
+                    ? _buildSearchResults(context, scrollController, searchResults, currentLocation)
+                    : _buildCountryList(context, scrollController, currentLocation),
               ),
             ],
           ),
@@ -331,10 +271,7 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
   ) {
     if (results.isEmpty) {
       return const Center(
-        child: Text(
-          'لا توجد نتائج مطابقة',
-          style: TextStyle(color: AppColors.hint, fontSize: 14),
-        ),
+        child: Text('لا توجد نتائج مطابقة', style: TextStyle(color: AppColors.hint, fontSize: 14)),
       );
     }
 
@@ -342,15 +279,10 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
       controller: scrollController,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       itemCount: results.length,
-      separatorBuilder: (_, _) =>
-          const Divider(color: AppColors.darkBorder, height: 1),
+      separatorBuilder: (_, _) => const Divider(color: AppColors.darkBorder, height: 1),
       itemBuilder: (context, index) {
         final match = results[index];
-        final isSelected = _isSelectedCity(
-          currentLocation,
-          match.country,
-          match.city,
-        );
+        final isSelected = _isSelectedCity(currentLocation, match.country, match.city);
         return ListTile(
           title: Text(
             '${match.city.nameAr}، ${match.country.nameAr}',
@@ -365,10 +297,7 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
             style: const TextStyle(color: AppColors.hint, fontSize: 12),
           ),
           trailing: isSelected
-              ? const Icon(
-                  Icons.check_circle_rounded,
-                  color: AppColors.primary,
-                )
+              ? const Icon(Icons.check_circle_rounded, color: AppColors.primary)
               : null,
           onTap: () => _onSelectCity(context, match.country, match.city),
         );
@@ -385,8 +314,7 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
       controller: scrollController,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       itemCount: PresetLocationsRepo.countries.length,
-      separatorBuilder: (_, _) =>
-          const Divider(color: AppColors.darkBorder, height: 1),
+      separatorBuilder: (_, _) => const Divider(color: AppColors.darkBorder, height: 1),
       itemBuilder: (context, index) {
         final country = PresetLocationsRepo.countries[index];
         final isCountrySelected =
@@ -426,10 +354,7 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
           children: country.cities.map((city) {
             final isSelected = _isSelectedCity(currentLocation, country, city);
             return ListTile(
-              contentPadding: const EdgeInsetsDirectional.only(
-                start: 28,
-                end: 16,
-              ),
+              contentPadding: const EdgeInsetsDirectional.only(start: 28, end: 16),
               title: Text(
                 city.nameAr,
                 style: TextStyle(
@@ -443,11 +368,7 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
                 style: const TextStyle(color: AppColors.hint, fontSize: 12),
               ),
               trailing: isSelected
-                  ? const Icon(
-                      Icons.check_circle_rounded,
-                      color: AppColors.primary,
-                      size: 20,
-                    )
+                  ? const Icon(Icons.check_circle_rounded, color: AppColors.primary, size: 20)
                   : null,
               onTap: () => _onSelectCity(context, country, city),
             );

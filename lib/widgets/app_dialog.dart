@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../utils/app_colors.dart';
 
-/// Unified dark-green styled dialog used across the app for consistent UX.
+/// Unified dark-themed dialog matching bottom sheet colors (`AppColors.darkSurface` + `AppColors.darkBorder`).
 class AppDialog extends StatelessWidget {
   final IconData? icon;
   final Color iconColor;
@@ -48,13 +48,11 @@ class AppDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: AppColors.darkGreenSurface,
+      backgroundColor: AppColors.darkSurface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: BorderSide(
-          color: AppColors.darkGreenBorder.withValues(alpha: 0.35),
-        ),
+        side: const BorderSide(color: AppColors.darkBorder),
       ),
       titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
       contentPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
@@ -93,7 +91,20 @@ class AppDialog extends StatelessWidget {
                   ),
                 )
               : null),
-      actions: actions,
+      actions: [
+        // Force actions to stay horizontal in a single row instead of OverflowBar stacking vertically.
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          spacing: 6,
+          children: actions
+              .map(
+                (action) => Flexible(
+                  child: FittedBox(fit: BoxFit.scaleDown, child: action),
+                ),
+              )
+              .toList(),
+        ),
+      ],
     );
   }
 }

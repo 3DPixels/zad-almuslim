@@ -3,12 +3,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:project_azkar/data/models/user_location.dart';
 import 'package:project_azkar/extensions/date_time_extensions.dart';
 import 'package:project_azkar/pages/settings/changelog_sheet.dart';
+import 'package:project_azkar/pages/settings/developer_portfolio_page.dart';
 import 'package:project_azkar/pages/settings/developer_profile_page.dart';
 import 'package:project_azkar/utils/app_colors.dart';
 import 'package:project_azkar/widgets/app_dialog.dart';
 import 'package:project_azkar/widgets/calculation_method_dialog.dart';
 import 'package:project_azkar/widgets/hijri_offset_dialog.dart';
 import 'package:project_azkar/widgets/location_picker_sheet.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../services/adhan_service.dart';
 import '../../utils/url_helper.dart';
@@ -17,6 +19,27 @@ import 'cubits/settings_cubit.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
+
+  static const String _playStoreUrl =
+      'https://play.google.com/store/apps/details?id=com.ammarismail.zad_almuslim';
+
+  Future<void> _launchStoreRating() async {
+    try {
+      await UrlHelper.launchWebUrl(_playStoreUrl);
+    } catch (_) {}
+  }
+
+  Future<void> _shareApp() async {
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          title: 'مشاركة تطبيق زاد المسلم',
+          text:
+              'تطبيق زاد المسلم - مواقيت الصلاة، الأذكار اليومية، أدعية حسب شعورك، ودليل العبادات:\n$_playStoreUrl',
+        ),
+      );
+    } catch (_) {}
+  }
 
   Future<void> _showLocationRequiredDialog(BuildContext context) {
     return AppDialog.show(
@@ -27,10 +50,20 @@ class SettingsPage extends StatelessWidget {
       content: 'يرجى تحديد موقعك أولاً لحساب مواقيت الصلاة بدقة وتفعيل الإشعارات.',
       actions: [
         TextButton(
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
           onPressed: () => Navigator.pop(context),
           child: const Text('إلغاء', style: TextStyle(color: AppColors.hint)),
         ),
         TextButton(
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
           onPressed: () {
             Navigator.pop(context);
             context.read<PrayerTimesCubit>().refreshLocation();
@@ -41,6 +74,9 @@ class SettingsPage extends StatelessWidget {
           style: FilledButton.styleFrom(
             backgroundColor: AppColors.primary,
             foregroundColor: Colors.black,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
           onPressed: () {
             Navigator.pop(context);
@@ -191,38 +227,21 @@ class SettingsPage extends StatelessWidget {
               clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
-                  // ListTile(
-                  //   title: const Text(
-                  //     'شارك التطبيق',
-                  //     style: TextStyle(fontWeight: FontWeight.w600),
-                  //   ),
-                  //   leading: const Icon(
-                  //     Icons.share_outlined,
-                  //     color: AppColors.hint,
-                  //   ),
-                  //   onTap: () {
-                  //     SharePlus.instance.share(
-                  //       ShareParams(
-                  //         title: 'App share',
-                  //         text:
-                  //             'حمل تطبيق أذكار ومواقيت الصلاة الآن: https://play.google.com/store/apps/details?id=com.yourcompany.projectazkar',
-                  //       ),
-                  //     );
-                  //   },
-                  // ),
-                  // const Divider(color: AppColors.darkBorder, height: 1),
-                  // ListTile(
-                  //   title: const Text(
-                  //     'قيم التطبيق',
-                  //     style: TextStyle(fontWeight: FontWeight.w600),
-                  //   ),
-                  //   leading: const Icon(
-                  //     Icons.star_outline,
-                  //     color: AppColors.hint,
-                  //   ),
-                  //   onTap: _launchStoreRating,
-                  // ),
-                  // const Divider(color: AppColors.darkBorder, height: 1),
+                  ListTile(
+                    title: const Text(
+                      'شارك التطبيق',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    leading: const Icon(Icons.share_outlined, color: AppColors.hint),
+                    onTap: _shareApp,
+                  ),
+                  const Divider(color: AppColors.darkBorder, height: 1),
+                  ListTile(
+                    title: const Text('قيم التطبيق', style: TextStyle(fontWeight: FontWeight.w600)),
+                    leading: const Icon(Icons.star_outline, color: AppColors.hint),
+                    onTap: _launchStoreRating,
+                  ),
+                  const Divider(color: AppColors.darkBorder, height: 1),
 
                   ListTile(
                     title: const Text(
@@ -290,6 +309,21 @@ class SettingsPage extends StatelessWidget {
                       Navigator.push(
                         context,
                         MaterialPageRoute(builder: (context) => const DeveloperProfilePage()),
+                      );
+                    },
+                  ),
+                  const Divider(color: AppColors.darkBorder, height: 1),
+                  ListTile(
+                    title: const Text(
+                      'ملف المطور (جديد)',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    leading: const Icon(Icons.auto_awesome_outlined, color: AppColors.primary),
+                    trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const DeveloperPortfolioPage()),
                       );
                     },
                   ),

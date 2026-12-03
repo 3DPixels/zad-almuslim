@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:project_azkar/widgets/app_dialog.dart';
 import 'package:project_azkar/widgets/dua_card.dart';
 import 'package:project_azkar/utils/app_colors.dart';
 
@@ -95,33 +96,27 @@ class ListChoiceChips extends StatelessWidget {
   const ListChoiceChips({super.key});
 
   Future<void> _confirmRestoreAll(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.darkGreenSurface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: AppColors.primary.withValues(alpha: 0.2)),
-        ),
-        title: const Text('إعادة جميع الأذكار'),
-        content: const Text(
+    final confirmed = await AppDialog.show<bool>(
+      context,
+      icon: Icons.restart_alt_rounded,
+      iconColor: AppColors.primary,
+      title: 'إعادة جميع الأذكار',
+      content:
           'سيتم إعادة جميع الأذكار المقروءة إلى قائمة الأذكار الباقية مع الاحتفاظ بمجموعك الكلي.',
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('إلغاء', style: TextStyle(color: AppColors.hint)),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('إلغاء', style: TextStyle(color: Colors.white70)),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.black,
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('إعادة الكل'),
-          ),
-        ],
-      ),
+          child: const Text('إعادة الكل'),
+        ),
+      ],
     );
 
     if (confirmed == true && context.mounted) {

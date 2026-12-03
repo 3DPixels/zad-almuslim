@@ -38,13 +38,11 @@ class HijriOffsetDialog extends StatelessWidget {
         final now = DateTime.now();
 
         return AlertDialog(
-          backgroundColor: AppColors.darkGreenSurface,
+          backgroundColor: AppColors.darkSurface,
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
-            side: BorderSide(
-              color: AppColors.darkGreenBorder.withValues(alpha: 0.35),
-            ),
+            side: const BorderSide(color: AppColors.darkBorder),
           ),
           titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
           contentPadding: const EdgeInsets.only(top: 4, bottom: 8),

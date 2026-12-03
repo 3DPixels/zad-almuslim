@@ -25,12 +25,7 @@ class DeveloperProfilePage extends StatelessWidget {
               ClipOval(
                 child: Transform.scale(
                   scale: 1.3,
-                  child: Image.asset(
-                    AppImages.profile,
-                    width: 130,
-                    height: 130,
-                    fit: BoxFit.cover,
-                  ),
+                  child: Image.asset(AppImages.profile, width: 130, height: 130, fit: BoxFit.cover),
                 ),
               ),
               const SizedBox(height: 16),
@@ -55,29 +50,22 @@ class DeveloperProfilePage extends StatelessWidget {
               ),
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 28),
-                child: Divider(
-                  color: AppColors.darkBorder,
-                  endIndent: 40,
-                  indent: 40,
-                ),
+                child: Divider(color: AppColors.darkBorder, endIndent: 40, indent: 40),
               ),
 
               _buildContactTile(
                 context,
                 icon: Icons.email_outlined,
                 title: 'Email',
-                onTap: () => UrlHelper.launchEmail(
-                  emailAddress: 'ammar.ismail.dev@gmail.com',
-                ),
+                onTap: () => UrlHelper.launchEmail(emailAddress: 'ammar.ismail.dev@gmail.com'),
                 trailingIcon: Icons.copy,
                 onTrailingTap: () {
-                  Clipboard.setData(
-                    const ClipboardData(text: 'ammar.ismail.dev@gmail.com'),
-                  );
+                  Clipboard.setData(const ClipboardData(text: 'ammar.ismail.dev@gmail.com'));
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text('تم نسخ البريد الإلكتروني'),
                       backgroundColor: AppColors.darkSurface,
+                      dismissDirection: .startToEnd,
                     ),
                   );
                 },

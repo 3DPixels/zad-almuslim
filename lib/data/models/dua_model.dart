@@ -1,7 +1,7 @@
 import '../../utils/enums.dart';
 
 class DuaModel {
-  final int count;
+  final int reps;
   final String dua;
   final String source; // source of ayah/dua
   final String benefit; // the benefit of dua
@@ -12,7 +12,7 @@ class DuaModel {
   final List<DuaCategories>? categories;
 
   DuaModel({
-    this.count = 1,
+    this.reps = 1,
     required this.dua,
     required this.source,
     required this.benefit,

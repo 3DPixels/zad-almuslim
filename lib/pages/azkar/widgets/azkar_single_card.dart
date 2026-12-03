@@ -25,19 +25,16 @@ class AzkarSingleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final duaStyle = Theme.of(context).textTheme.titleLarge?.copyWith(
-      fontFamily: AppFonts.notoSans,
-      height: 1.7,
-    );
+    final duaStyle = Theme.of(
+      context,
+    ).textTheme.titleLarge?.copyWith(fontFamily: AppFonts.notoSans, height: 1.7);
 
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
         color: AppColors.darkGreenSurface,
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(
-          color: AppColors.primary.withValues(alpha: isCompleted ? 0.45 : 0.15),
-        ),
+        border: Border.all(color: AppColors.primary.withValues(alpha: isCompleted ? 0.45 : 0.15)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -51,16 +48,11 @@ class AzkarSingleCard extends StatelessWidget {
                   Flexible(
                     child: _AutoShrinkText(
                       supplication.dua,
-                      style:
-                          duaStyle ??
-                          const TextStyle(fontSize: 22, height: 1.7),
+                      style: duaStyle ?? const TextStyle(fontSize: 22, height: 1.7),
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Divider(
-                    thickness: 1,
-                    color: AppColors.primary.withValues(alpha: 0.15),
-                  ),
+                  Divider(thickness: 1, color: AppColors.primary.withValues(alpha: 0.15)),
                   const SizedBox(height: 12),
                   if (supplication.benefit.isNotEmpty)
                     Text(
@@ -68,10 +60,9 @@ class AzkarSingleCard extends StatelessWidget {
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: _iconsColor,
-                        height: 1.6,
-                      ),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodyLarge?.copyWith(color: _iconsColor, height: 1.6),
                     ),
                   if (supplication.source.isNotEmpty)
                     TextButton.icon(
@@ -83,20 +74,17 @@ class AzkarSingleCard extends StatelessWidget {
                           isScrollControlled: true,
                           builder: (context) => DuaDetailsSheet(
                             source: supplication.source,
-                            benefit:
-                                supplication.benefitSource ??
-                                supplication.benefit,
+                            benefit: supplication.benefitSource ?? supplication.benefit,
                             buttonsColor: AppColors.primary,
                           ),
                         );
                       },
                       style: TextButton.styleFrom(
                         foregroundColor: AppColors.primary,
-                        textStyle: Theme.of(context).textTheme.bodyMedium
-                            ?.copyWith(
-                              fontFamily: AppFonts.notoSans,
-                              fontWeight: FontWeight.w600,
-                            ),
+                        textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontFamily: AppFonts.notoSans,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       label: Text(supplication.source),
                       icon: const Icon(Icons.menu_book, size: 18),
@@ -110,13 +98,9 @@ class AzkarSingleCard extends StatelessWidget {
           Container(
             decoration: BoxDecoration(
               color: AppColors.darkGreenNavBarBG,
-              borderRadius: const BorderRadius.vertical(
-                bottom: Radius.circular(28),
-              ),
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
               border: BorderDirectional(
-                top: BorderSide(
-                  color: AppColors.primary.withValues(alpha: 0.15),
-                ),
+                top: BorderSide(color: AppColors.primary.withValues(alpha: 0.15)),
               ),
             ),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -128,9 +112,7 @@ class AzkarSingleCard extends StatelessWidget {
                     IconButton(
                       tooltip: 'نسخ',
                       onPressed: () async {
-                        await Clipboard.setData(
-                          ClipboardData(text: supplication.dua),
-                        );
+                        await Clipboard.setData(ClipboardData(text: supplication.dua));
                         if (!context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
@@ -140,16 +122,14 @@ class AzkarSingleCard extends StatelessWidget {
                                 Icon(Icons.copy_rounded),
                                 Text(
                                   'تم نسخ الدعاء',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 16,
-                                  ),
+                                  style: TextStyle(color: Colors.white, fontSize: 16),
                                 ),
                               ],
                             ),
                             backgroundColor: AppColors.darkGreenNavBarBG,
                             duration: Duration(seconds: 2),
                             behavior: SnackBarBehavior.floating,
+                            dismissDirection: .startToEnd,
                           ),
                         );
                       },
@@ -159,8 +139,7 @@ class AzkarSingleCard extends StatelessWidget {
                     IconButton(
                       tooltip: 'مشاركة',
                       onPressed: () {
-                        final textToShare =
-                            '\u200F${supplication.dua} - ${supplication.benefit}';
+                        final textToShare = '\u200F${supplication.dua} - ${supplication.benefit}';
                         SharePlus.instance.share(
                           ShareParams(title: 'Dua share', text: textToShare),
                         );
@@ -177,10 +156,7 @@ class AzkarSingleCard extends StatelessWidget {
                     children: [
                       if (isCompleted)
                         Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
                             color: AppColors.primary.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(12),
@@ -188,11 +164,7 @@ class AzkarSingleCard extends StatelessWidget {
                           child: const Row(
                             spacing: 4,
                             children: [
-                              Icon(
-                                Icons.check_circle_rounded,
-                                size: 14,
-                                color: AppColors.primary,
-                              ),
+                              Icon(Icons.check_circle_rounded, size: 14, color: AppColors.primary),
                               Text(
                                 'مقروء',
                                 style: TextStyle(
@@ -206,9 +178,7 @@ class AzkarSingleCard extends StatelessWidget {
                         ),
                       Text(
                         '$cardNumber / $totalCards',
-                        style: Theme.of(
-                          context,
-                        ).textTheme.bodySmall?.copyWith(color: _iconsColor),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: _iconsColor),
                       ),
                     ],
                   ),
@@ -281,9 +251,7 @@ class _AutoShrinkText extends StatelessWidget {
           style: style.copyWith(fontSize: chosenSize),
         );
 
-        return stillOverflows
-            ? SingleChildScrollView(child: textWidget)
-            : textWidget;
+        return stillOverflows ? SingleChildScrollView(child: textWidget) : textWidget;
       },
     );
   }

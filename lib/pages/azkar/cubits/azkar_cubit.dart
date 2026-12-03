@@ -10,19 +10,11 @@ part 'azkar_state.dart';
 class AzkarCubit extends Cubit<AzkarState> {
   final DuaTime duaTime;
 
-  AzkarCubit({
-    required List<DuaModel> initialSupplications,
-    required this.duaTime,
-  }) : super(_hydrateInitialState(initialSupplications, duaTime));
+  AzkarCubit({required List<DuaModel> initialSupplications, required this.duaTime})
+    : super(_hydrateInitialState(initialSupplications, duaTime));
 
-  static AzkarState _hydrateInitialState(
-    List<DuaModel> supplications,
-    DuaTime duaTime,
-  ) {
-    final saved = AzkarCacheService.getDailyProgress(
-      duaTime,
-      supplications.length,
-    );
+  static AzkarState _hydrateInitialState(List<DuaModel> supplications, DuaTime duaTime) {
+    final saved = AzkarCacheService.getDailyProgress(duaTime, supplications.length);
     final hasMatchingCache = saved.entries.length == supplications.length;
 
     final items = List<ZekrStateItem>.generate(supplications.length, (i) {
@@ -31,42 +23,33 @@ class AzkarCubit extends Cubit<AzkarState> {
         final entry = saved.entries[i];
         return ZekrStateItem(
           supplication: dua,
-          targetCount: dua.count,
+          targetCount: dua.reps,
           // Uncompleted zekrs always start fresh at full count
-          currentCount: entry.isCompleted ? 0 : dua.count,
+          currentCount: entry.isCompleted ? 0 : dua.reps,
           isCompleted: entry.isCompleted,
           readReps: entry.readReps,
-          recountRemaining: dua.count,
+          recountRemaining: dua.reps,
         );
       }
       return ZekrStateItem(
         supplication: dua,
-        targetCount: dua.count,
-        currentCount: dua.count,
+        targetCount: dua.reps,
+        currentCount: dua.reps,
         isCompleted: false,
         readReps: 0,
-        recountRemaining: dua.count,
+        recountRemaining: dua.reps,
       );
     });
 
     return AzkarState(items: items);
   }
 
-  Future<void> _persist(
-    List<ZekrStateItem> items, {
-    int lifetimeDelta = 0,
-  }) async {
+  Future<void> _persist(List<ZekrStateItem> items, {int lifetimeDelta = 0}) async {
     final entries = items
-        .map(
-          (e) =>
-              SavedZekrEntry(isCompleted: e.isCompleted, readReps: e.readReps),
-        )
+        .map((e) => SavedZekrEntry(isCompleted: e.isCompleted, readReps: e.readReps))
         .toList();
 
-    await AzkarCacheService.cacheDailyProgress(
-      duaTime: duaTime,
-      entries: entries,
-    );
+    await AzkarCacheService.cacheDailyProgress(duaTime: duaTime, entries: entries);
 
     if (lifetimeDelta != 0) {
       await AzkarCacheService.addToLifetimeAzkarCount(lifetimeDelta);
@@ -91,12 +74,7 @@ class AzkarCubit extends Cubit<AzkarState> {
 
     if (skippedReps == 0) return;
 
-    emit(
-      state.copyWith(
-        items: updatedItems,
-        sessionRepsRead: state.sessionRepsRead + skippedReps,
-      ),
-    );
+    emit(state.copyWith(items: updatedItems, sessionRepsRead: state.sessionRepsRead + skippedReps));
     _persist(updatedItems, lifetimeDelta: skippedReps);
   }
 
@@ -105,9 +83,7 @@ class AzkarCubit extends Cubit<AzkarState> {
     int completedReps = 0;
 
     final updatedItems = state.items.map((item) {
-      if (item.supplication == supplication &&
-          !item.isCompleted &&
-          item.currentCount > 0) {
+      if (item.supplication == supplication && !item.isCompleted && item.currentCount > 0) {
         didChange = true;
         final nextCount = item.currentCount - 1;
         final done = nextCount == 0;
@@ -129,10 +105,7 @@ class AzkarCubit extends Cubit<AzkarState> {
     if (!didChange) return;
 
     emit(
-      state.copyWith(
-        items: updatedItems,
-        sessionRepsRead: state.sessionRepsRead + completedReps,
-      ),
+      state.copyWith(items: updatedItems, sessionRepsRead: state.sessionRepsRead + completedReps),
     );
 
     // Only persist and add to lifetime total once the whole zekr is finished
@@ -166,9 +139,7 @@ class AzkarCubit extends Cubit<AzkarState> {
       );
     } else {
       // Already completed: allow recounting in Single without adding reps
-      final base = item.recountRemaining == 0
-          ? item.targetCount
-          : item.recountRemaining;
+      final base = item.recountRemaining == 0 ? item.targetCount : item.recountRemaining;
       final nextRecount = (base - 1).clamp(0, item.targetCount);
       hitZero = nextRecount == 0;
       updatedItem = item.copyWith(recountRemaining: nextRecount);
@@ -178,10 +149,7 @@ class AzkarCubit extends Cubit<AzkarState> {
     updatedItems[index] = updatedItem;
 
     emit(
-      state.copyWith(
-        items: updatedItems,
-        sessionRepsRead: state.sessionRepsRead + completedReps,
-      ),
+      state.copyWith(items: updatedItems, sessionRepsRead: state.sessionRepsRead + completedReps),
     );
 
     if (completedReps > 0) {

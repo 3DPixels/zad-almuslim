@@ -52,13 +52,11 @@ ThemeData darkTheme() {
       surfaceTintColor: Colors.transparent,
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: AppColors.darkGreenSurface,
+      backgroundColor: AppColors.darkSurface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: BorderSide(
-          color: AppColors.darkGreenBorder.withValues(alpha: 0.35),
-        ),
+        side: const BorderSide(color: AppColors.darkBorder),
       ),
       titleTextStyle: const TextStyle(
         fontFamily: AppFonts.ibmPlex,

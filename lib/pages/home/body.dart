@@ -18,20 +18,15 @@ class Body extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return CustomScrollView(
-      physics: const BouncingScrollPhysics(
-        parent: AlwaysScrollableScrollPhysics(),
-      ),
+      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       slivers: [
         CupertinoSliverRefreshControl(
           onRefresh: () async {
             final cubit = context.read<PrayerTimesCubit>();
-            final wasManual =
-                cubit.state.location?.source == LocationSource.manual;
+            final wasManual = cubit.state.location?.source == LocationSource.manual;
             final messenger = ScaffoldMessenger.of(context);
             final result = await cubit.refreshLocation();
-            if (wasManual &&
-                result != LocationStatus.success &&
-                result != LocationStatus.loading) {
+            if (wasManual && result != LocationStatus.success && result != LocationStatus.loading) {
               messenger
                 ..hideCurrentSnackBar()
                 ..showSnackBar(
@@ -42,6 +37,7 @@ class Body extends StatelessWidget {
                     ),
                     backgroundColor: AppColors.darkGreenNavBarBG,
                     behavior: SnackBarBehavior.floating,
+                    dismissDirection: DismissDirection.startToEnd,
                   ),
                 );
             }
@@ -64,10 +60,7 @@ class Body extends StatelessWidget {
                     );
                     break;
                   case RefreshIndicatorMode.armed:
-                    indicator = const Text(
-                      "أفلت للتحديث",
-                      style: TextStyle(color: Colors.white),
-                    );
+                    indicator = const Text("أفلت للتحديث", style: TextStyle(color: Colors.white));
                     break;
                   case RefreshIndicatorMode.refresh:
                   case RefreshIndicatorMode.done:
@@ -80,10 +73,7 @@ class Body extends StatelessWidget {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         ),
                         SizedBox(width: 8),
-                        Text(
-                          "جاري تحديث الموقع...",
-                          style: TextStyle(color: Colors.white),
-                        ),
+                        Text("جاري تحديث الموقع...", style: TextStyle(color: Colors.white)),
                       ],
                     );
                     break;
@@ -106,13 +96,11 @@ class Body extends StatelessWidget {
                 previous.location != current.location,
             builder: (context, state) {
               final hasFallbackCache =
-                  state.location != null &&
-                  state.location!.source != LocationSource.manual;
+                  state.location != null && state.location!.source != LocationSource.manual;
               final isOfflineOrError =
                   state.locationStatus == LocationStatus.serviceDisabled ||
                   state.locationStatus == LocationStatus.permissionDenied ||
-                  state.locationStatus ==
-                      LocationStatus.permissionPermanentlyDenied ||
+                  state.locationStatus == LocationStatus.permissionPermanentlyDenied ||
                   state.locationStatus == LocationStatus.error;
               if (hasFallbackCache && isOfflineOrError) {
                 return const OfflineBanner();
@@ -131,10 +119,7 @@ class Body extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'بماذا تشعر اليوم؟',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
+                Text('بماذا تشعر اليوم؟', style: Theme.of(context).textTheme.titleMedium),
                 // TextButton(child: Text('عرض الكل'), onPressed: () {}),
               ],
             ),
@@ -166,10 +151,7 @@ class Body extends StatelessWidget {
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              'الأذكار اليومية',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+            child: Text('الأذكار اليومية', style: Theme.of(context).textTheme.titleMedium),
           ),
         ),
         const SliverToBoxAdapter(child: SizedBox(height: 18)),
