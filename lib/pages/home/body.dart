@@ -4,7 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../data/models/user_location.dart';
 import '../../data/repos/mood_repo.dart';
-import '../../utils/app_colors.dart';
+import '../../widgets/app_snack_bar.dart';
 import '../moods/moods_list.dart';
 import 'cubits/prayer_times_cubit.dart';
 import 'widgets/home_azkar_grid.dart';
@@ -27,19 +27,13 @@ class Body extends StatelessWidget {
             final messenger = ScaffoldMessenger.of(context);
             final result = await cubit.refreshLocation();
             if (wasManual && result != LocationStatus.success && result != LocationStatus.loading) {
-              messenger
-                ..hideCurrentSnackBar()
-                ..showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'تعذر الوصول إلى GPS، تم الإبقاء على موقعك المحدد يدوياً',
-                      style: TextStyle(color: Colors.white),
-                    ),
-                    backgroundColor: AppColors.darkGreenNavBarBG,
-                    behavior: SnackBarBehavior.floating,
-                    dismissDirection: DismissDirection.startToEnd,
-                  ),
-                );
+              AppSnackBar.show(
+                messenger: messenger,
+                message: 'تعذر الوصول إلى GPS، تم الإبقاء على موقعك المحدد يدوياً',
+                icon: Icons.location_off_outlined,
+                iconColor: Colors.orange,
+                duration: const Duration(seconds: 3),
+              );
             }
           },
           builder:

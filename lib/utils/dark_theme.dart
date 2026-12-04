@@ -75,5 +75,19 @@ ThemeData darkTheme() {
       dragHandleColor: Color.fromARGB(70, 255, 255, 255),
       dragHandleSize: Size(60, 5),
     ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: AppColors.darkSurface,
+      behavior: SnackBarBehavior.floating,
+      actionTextColor: AppColors.primary,
+      contentTextStyle: const TextStyle(
+        fontFamily: AppFonts.ibmPlex,
+        fontSize: 14,
+        color: Colors.white,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: AppColors.darkBorder),
+      ),
+    ),
   );
 }

@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:project_azkar/utils/app_fonts.dart';
+import 'package:project_azkar/widgets/app_snack_bar.dart';
 import 'package:project_azkar/widgets/dua_details_sheet.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../data/models/dua_model.dart';
-import '../utils/app_colors.dart';
 
 class DuaCard extends StatefulWidget {
   final DuaModel supplication;
@@ -283,26 +283,11 @@ class _DuaCardState extends State<DuaCard> {
                                             ClipboardData(text: widget.supplication.dua),
                                           );
                                           if (!context.mounted) return;
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            const SnackBar(
-                                              content: Row(
-                                                spacing: 10,
-                                                children: [
-                                                  Icon(Icons.copy_rounded),
-                                                  Text(
-                                                    "تم نسخ الدعاء",
-                                                    style: TextStyle(
-                                                      color: Colors.white,
-                                                      fontSize: 18,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                              backgroundColor: AppColors.darkGreenNavBarBG,
-                                              duration: Duration(seconds: 3),
-                                              behavior: SnackBarBehavior.floating,
-                                              dismissDirection: .startToEnd,
-                                            ),
+                                          AppSnackBar.show(
+                                            context: context,
+                                            message: 'تم نسخ الدعاء',
+                                            icon: Icons.copy_rounded,
+                                            duration: const Duration(seconds: 3),
                                           );
                                         },
                                         icon: const Icon(Icons.copy_rounded),

@@ -4,8 +4,8 @@ import 'package:project_azkar/pages/azkar/azkar_page.dart';
 import 'package:project_azkar/services/azkar_cache_service.dart';
 import 'package:project_azkar/utils/app_icons.dart';
 import 'package:project_azkar/utils/enums.dart';
+import 'package:project_azkar/widgets/app_snack_bar.dart';
 
-import '../../../utils/app_colors.dart';
 import '../models/card_pallete_model.dart';
 import 'gradient_card.dart';
 
@@ -116,28 +116,12 @@ class _HomeAzkarGridState extends State<HomeAzkarGrid> {
           setState(() {}); // Refresh cards with today's updated progress
 
           if (readInSession != null && readInSession > 0) {
-            ScaffoldMessenger.of(this.context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(
-                  content: Row(
-                    spacing: 10,
-                    children: [
-                      const Icon(Icons.bookmark_added_rounded, color: AppColors.primary),
-                      Expanded(
-                        child: Text(
-                          'أحسنت! قرأت $readInSession ذكر وتم حفظ تقدمك',
-                          style: const TextStyle(color: Colors.white, fontSize: 15),
-                        ),
-                      ),
-                    ],
-                  ),
-                  backgroundColor: AppColors.darkGreenNavBarBG,
-                  duration: const Duration(seconds: 3),
-                  behavior: SnackBarBehavior.floating,
-                  dismissDirection: .startToEnd,
-                ),
-              );
+            AppSnackBar.show(
+              context: this.context,
+              message: 'أحسنت! قرأت $readInSession ذكر وتم حفظ تقدمك',
+              icon: Icons.bookmark_added_rounded,
+              duration: const Duration(seconds: 3),
+            );
           }
         },
       ),

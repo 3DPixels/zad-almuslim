@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../data/models/dua_model.dart';
 import '../../../utils/app_colors.dart';
 import '../../../utils/app_fonts.dart';
+import '../../../widgets/app_snack_bar.dart';
 import '../../../widgets/dua_details_sheet.dart';
 
 class AzkarSingleCard extends StatelessWidget {
@@ -114,23 +115,10 @@ class AzkarSingleCard extends StatelessWidget {
                       onPressed: () async {
                         await Clipboard.setData(ClipboardData(text: supplication.dua));
                         if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Row(
-                              spacing: 10,
-                              children: [
-                                Icon(Icons.copy_rounded),
-                                Text(
-                                  'تم نسخ الدعاء',
-                                  style: TextStyle(color: Colors.white, fontSize: 16),
-                                ),
-                              ],
-                            ),
-                            backgroundColor: AppColors.darkGreenNavBarBG,
-                            duration: Duration(seconds: 2),
-                            behavior: SnackBarBehavior.floating,
-                            dismissDirection: .startToEnd,
-                          ),
+                        AppSnackBar.show(
+                          context: context,
+                          message: 'تم نسخ الدعاء',
+                          icon: Icons.copy_rounded,
                         );
                       },
                       icon: const Icon(Icons.copy_rounded),

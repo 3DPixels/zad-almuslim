@@ -7,6 +7,7 @@ import '../data/models/user_location.dart';
 import '../data/repos/preset_locations_repo.dart';
 import '../pages/home/cubits/prayer_times_cubit.dart';
 import '../utils/app_colors.dart';
+import 'app_snack_bar.dart';
 
 /// Dark-themed searchable bottom sheet allowing users to either switch back
 /// to automatic GPS or pick any country & city worldwide manually.
@@ -76,17 +77,14 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
         );
       }
 
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(message, style: const TextStyle(color: Colors.white)),
-            backgroundColor: AppColors.darkGreenNavBarBG,
-            behavior: SnackBarBehavior.floating,
-            action: action,
-            dismissDirection: .startToEnd,
-          ),
-        );
+      AppSnackBar.show(
+        messenger: messenger,
+        message: message,
+        icon: Icons.location_off_outlined,
+        iconColor: Colors.orange,
+        action: action,
+        duration: const Duration(seconds: 4),
+      );
     }
   }
 

@@ -1,10 +1,10 @@
 # Zad Al-Muslim (زاد المسلم)
 
-![Version](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2F3dpixels%2Fzad-almuslim%2Fmaster%2Fpubspec.yaml&query=%24.version&label=Version&color=00B894)
-![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter&logoColor=white)
-![Dart](https://img.shields.io/badge/Dart-%5E3.10.0-0175C2?logo=dart&logoColor=white)
+![Version](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2F3dpixels%2Fzad-almuslim%2Fmaster%2Fpubspec.yaml\&query=%24.version\&label=Version\&color=00B894)
+![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter\&logoColor=white)
+![Dart](https://img.shields.io/badge/Dart-%5E3.10.0-0175C2?logo=dart\&logoColor=white)
 ![State Management](https://img.shields.io/badge/State-BLoC%20%2F%20Cubit-blue)
-![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white)
+![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android\&logoColor=white)
 ![Offline First](https://img.shields.io/badge/Calculation-Offline--First-brightgreen)
 
 An **offline-first Arabic Islamic companion app** built with Flutter. Zad Al-Muslim calculates accurate local prayer times astronomically on-device, schedules timezone-aware prayer and Azkar reminders without relying on remote APIs, tracks daily Azkar progress, and organizes mood-based supplications and special prayer guides in a clean dark-themed Arabic interface.
@@ -123,7 +123,7 @@ Detailed component guides and Mermaid flowcharts live in `docs/`:
 - [Location Resolution & Offline Worldwide Manual Picker](docs/guide_location_and_manual_picker.md)
 - [Prayer Calculation, Auto Country Methods & High-Latitude Rules](docs/guide_prayer_calculation_and_methods.md)
 - [Hijri Calendar Offset (`-2..+2`) & Ramadan Rule Integration](docs/guide_hijri_calendar_offset.md)
-- [Local Notifications & `NotificationScheduler`](docs/guide_notifications_and_scheduler.md)
+- [Local Notifications &](docs/guide_notifications_and_scheduler.md) [`NotificationScheduler`](docs/guide_notifications_and_scheduler.md)
 - [Android Boot Receiver & Expired Alarm Pruning (`SafeNotificationBootReceiver.kt`)](docs/guide_safe_notification_boot_receiver.md)
 
 ---
@@ -172,8 +172,6 @@ Tracked alongside [`lib/pages/settings/changelog_sheet.dart`](lib/pages/settings
 ## Developer TODOs
 
 - [ ] Convert page transitions to `OpenContainer` (`animations`) and add `Hero` tags.
-- [ ] Add in-app rating prompt, app share flow, and GitHub repository links.
-- [ ] Enhance Developer Profile page (`lib/pages/settings/developer_profile_page.dart`) with text animations.
 - [ ] Consider adding a "Buy Me a Coffee" support page.
 
 ---

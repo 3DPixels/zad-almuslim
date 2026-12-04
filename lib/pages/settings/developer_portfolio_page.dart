@@ -1,4 +1,3 @@
-import 'package:animated_text_kit/animated_text_kit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -7,6 +6,8 @@ import 'package:project_azkar/utils/app_colors.dart';
 import 'package:project_azkar/utils/app_fonts.dart';
 import 'package:project_azkar/utils/app_images.dart';
 import 'package:project_azkar/utils/url_helper.dart';
+import 'package:project_azkar/widgets/app_snack_bar.dart';
+import 'package:reel_text/reel_text.dart';
 
 class DeveloperPortfolioPage extends StatefulWidget {
   const DeveloperPortfolioPage({super.key});
@@ -23,15 +24,75 @@ class _DeveloperPortfolioPageState extends State<DeveloperPortfolioPage> {
   static const String _playStoreUrl =
       'https://play.google.com/store/apps/details?id=com.ammarismail.zad_almuslim';
 
+  static const String _sapStoreUrl =
+      'https://www.sap.com/products/technology-platform/partners/the-expert-client-hub.html?countryCode=US';
+
   static const List<(String, IconData)> _skills = [
-    ('Flutter', Icons.flutter_dash_rounded),
-    ('Dart', Icons.code_rounded),
-    ('BLoC / Cubit', Icons.account_tree_outlined),
-    ('Android', Icons.android_rounded),
-    ('UI / UX Design', Icons.palette_outlined),
-    ('Offline-First', Icons.cloud_off_rounded),
-    ('Local Notifications', Icons.notifications_active_outlined),
+    ('Flutter & Dart', Icons.flutter_dash_rounded),
+    ('Node.js & Express', Icons.dns_outlined),
+    ('Firebase', Icons.local_fire_department_outlined),
+    ('SQL & NoSQL', Icons.storage_rounded),
+    ('SAP ERP', Icons.business_center_outlined),
+    ('Docker & CI/CD', Icons.inventory_2_outlined),
+    ('Google Maps API', Icons.map_outlined),
+    ('Apple Pay & Mada', Icons.credit_card_rounded),
+    ('Zebra & Honeywell', Icons.qr_code_scanner_rounded),
+    ('Local AI (Ollama)', Icons.psychology_outlined),
     ('Git & GitHub', Icons.hub_outlined),
+  ];
+
+  static const List<
+    ({
+      String title,
+      String? subtitle,
+      String badge,
+      String description,
+      List<String> tags,
+      String? actionLabel,
+      String? actionUrl,
+    })
+  >
+  _otherProjects = [
+    (
+      title: 'SAP Client Hub',
+      subtitle: 'بوابة عملاء وأعمال متكاملة',
+      badge: 'SAP Store',
+      description:
+          'بوابة إلكترونية للشركات مرتبطة بنظام SAP، تتيح للعملاء متابعة طلباتهم وتنزيل الفواتير الرسمية بصيغة PDF وتصدير التقارير إلى Excel مباشرة.',
+      tags: ['بوابة أعمال', 'SAP', 'تقارير PDF & Excel', 'تطبيق ويب'],
+      actionLabel: 'عرض على SAP Store',
+      actionUrl: _sapStoreUrl,
+    ),
+    (
+      title: 'SAP Inventory Manager',
+      subtitle: 'إدارة المستودعات والجرد الذكي',
+      badge: 'المستودعات',
+      description:
+          'تطبيق ذكي لإدارة المخازن على أجهزة المسح الصناعية (Zebra و Honeywell)، يدعم قراءة الباركود والتعرّف على النصوص والعمل دون إنترنت مع الترحيل المباشر إلى SAP.',
+      tags: ['Zebra & Honeywell', 'ماسح باركود', 'عمل بدون إنترنت', 'SAP'],
+      actionLabel: null,
+      actionUrl: null,
+    ),
+    (
+      title: 'Collection App',
+      subtitle: 'تطبيق المبيعات والتحصيل الميداني',
+      badge: 'بدون إنترنت',
+      description:
+          'تطبيق لمندوبي المبيعات يتيح إدارة الطلبات والتحصيل وإصدار الفواتير بالكامل دون اتصال بالإنترنت، مع مزامنة آمنة وتلقائية للبيانات فور عودة الشبكة.',
+      tags: ['المبيعات والتحصيل', 'عمل بدون إنترنت', 'مزامنة تلقائية'],
+      actionLabel: null,
+      actionUrl: null,
+    ),
+    (
+      title: 'CarPal',
+      subtitle: 'منظومة حجز خدمات السيارات',
+      badge: 'منظومة متكاملة',
+      description:
+          'منظومة متكاملة من 3 تطبيقات (العميل، الموظف، ولوحة الإدارة) تشمل الحجز الفوري، تتبع مقدم الخدمة مباشرة على الخريطة، والدفع الإلكتروني عبر Apple Pay و Mada.',
+      tags: ['تتبع مباشر', 'Apple Pay & Mada', 'لوحة إدارة ويب'],
+      actionLabel: null,
+      actionUrl: null,
+    ),
   ];
 
   String? _appVersion;
@@ -59,26 +120,11 @@ class _DeveloperPortfolioPageState extends State<DeveloperPortfolioPage> {
 
   void _copyEmail(BuildContext context) {
     Clipboard.setData(const ClipboardData(text: _email));
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: const Row(
-            spacing: 10,
-            children: [
-              Icon(Icons.check_circle_outline, color: AppColors.primary, size: 20),
-              Text('تم نسخ البريد الإلكتروني', style: TextStyle(color: Colors.white)),
-            ],
-          ),
-          backgroundColor: AppColors.darkSurface,
-          behavior: SnackBarBehavior.floating,
-          dismissDirection: .startToEnd,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: const BorderSide(color: AppColors.darkBorder),
-          ),
-        ),
-      );
+    AppSnackBar.show(
+      context: context,
+      message: 'تم نسخ البريد الإلكتروني',
+      icon: Icons.check_circle_outline,
+    );
   }
 
   @override
@@ -100,28 +146,25 @@ class _DeveloperPortfolioPageState extends State<DeveloperPortfolioPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 18,
-              children: [
-                _buildHeroCard()
-                    .animate()
-                    .fadeIn(duration: 450.ms)
-                    .slideY(begin: 0.06, end: 0, curve: Curves.easeOutCubic),
-                _buildAboutCard()
-                    .animate(delay: 100.ms)
-                    .fadeIn(duration: 450.ms)
-                    .slideY(begin: 0.06, end: 0, curve: Curves.easeOutCubic),
-                _buildSkillsSection()
-                    .animate(delay: 190.ms)
-                    .fadeIn(duration: 450.ms)
-                    .slideY(begin: 0.06, end: 0, curve: Curves.easeOutCubic),
-                _buildProjectSpotlight()
-                    .animate(delay: 280.ms)
-                    .fadeIn(duration: 450.ms)
-                    .slideY(begin: 0.06, end: 0, curve: Curves.easeOutCubic),
-                _buildContactSection(context)
-                    .animate(delay: 360.ms)
-                    .fadeIn(duration: 450.ms)
-                    .slideY(begin: 0.06, end: 0, curve: Curves.easeOutCubic),
-              ],
+              children: AnimateList(
+                interval: 200.ms,
+                effects: [
+                  FadeEffect(duration: 300.ms),
+                  SlideEffect(
+                    duration: 300.ms,
+                    begin: const Offset(0, 0.06),
+                    end: const Offset(0, 0),
+                    curve: Curves.easeOutCubic,
+                  ),
+                ],
+                children: [
+                  _buildHeroCard(),
+                  _buildAboutCard(),
+                  _buildSkillsSection(),
+                  _buildProjectSpotlight(),
+                  _buildContactSection(context),
+                ],
+              ),
             ),
           ),
         ),
@@ -196,14 +239,10 @@ class _DeveloperPortfolioPageState extends State<DeveloperPortfolioPage> {
                   .scale(
                     begin: const Offset(0.88, 0.88),
                     end: const Offset(1, 1),
-                    duration: 500.ms,
+                    duration: 800.ms,
                     curve: Curves.easeOutBack,
                   )
-                  .shimmer(
-                    delay: 900.ms,
-                    duration: 1400.ms,
-                    color: AppColors.primary.withValues(alpha: 0.22),
-                  ),
+                  .shimmer(delay: 1000.ms, duration: 2400.ms),
               Positioned(
                 bottom: 4,
                 left: 6,
@@ -214,7 +253,8 @@ class _DeveloperPortfolioPageState extends State<DeveloperPortfolioPage> {
                     shape: BoxShape.circle,
                     border: Border.all(color: AppColors.primary.withValues(alpha: 0.7), width: 1.5),
                   ),
-                  child: const Icon(Icons.terminal_rounded, color: AppColors.primary, size: 16),
+                  // child: const Icon(Icons.terminal_rounded, color: AppColors.primary, size: 16),
+                  child: FlutterLogo(size: 16),
                 ),
               ),
             ],
@@ -233,15 +273,10 @@ class _DeveloperPortfolioPageState extends State<DeveloperPortfolioPage> {
               height: 1.2,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
           const Text(
-            'Ammar Ismail',
-            style: TextStyle(
-              color: AppColors.hint,
-              fontSize: 13,
-              letterSpacing: 1.2,
-              fontWeight: FontWeight.w500,
-            ),
+            'AMMAR  ISMAIL',
+            style: TextStyle(color: AppColors.hint, fontSize: 13, letterSpacing: 4),
           ),
           const SizedBox(height: 14),
 
@@ -276,7 +311,14 @@ class _DeveloperPortfolioPageState extends State<DeveloperPortfolioPage> {
                       )
                       .animate(onPlay: (controller) => controller.repeat(reverse: true))
                       .fade(begin: 0.4, end: 1.0, duration: 900.ms),
-                  DefaultTextStyle(
+                  ReelText.sequence(
+                    values: const [
+                      'SOFTWARE ENGINEER',
+                      'FLUTTER DEVELOPER',
+                      'MOBILE-APP DEVELOPER',
+                      'FULL-STACK DEVELOPER',
+                    ],
+                    interval: const Duration(seconds: 3),
                     style: const TextStyle(
                       fontFamily: AppFonts.ibmPlex,
                       color: AppColors.primary,
@@ -284,32 +326,9 @@ class _DeveloperPortfolioPageState extends State<DeveloperPortfolioPage> {
                       letterSpacing: 1.2,
                       fontWeight: FontWeight.w700,
                     ),
-                    child: AnimatedTextKit(
-                      repeatForever: true,
-                      pause: const Duration(milliseconds: 1400),
-                      animatedTexts: [
-                        TypewriterAnimatedText(
-                          'FLUTTER DEVELOPER',
-                          speed: const Duration(milliseconds: 65),
-                          cursor: '_',
-                        ),
-                        TypewriterAnimatedText(
-                          'MOBILE APP ENGINEER',
-                          speed: const Duration(milliseconds: 65),
-                          cursor: '_',
-                        ),
-                        TypewriterAnimatedText(
-                          'UI / UX ENTHUSIAST',
-                          speed: const Duration(milliseconds: 65),
-                          cursor: '_',
-                        ),
-                        TypewriterAnimatedText(
-                          'DART & ANDROID DEV',
-                          speed: const Duration(milliseconds: 65),
-                          cursor: '_',
-                        ),
-                      ],
-                    ),
+                    options: const ReelTextOptions(
+                      stagger: Duration(microseconds: 100),
+                    ).withChromatic(),
                   ),
                 ],
               ),
@@ -334,7 +353,7 @@ class _DeveloperPortfolioPageState extends State<DeveloperPortfolioPage> {
         children: [
           const _SectionHeader(icon: Icons.person_outline_rounded, title: 'نبذة عني'),
           const Text(
-            'مطور تطبيقات موبايل باستخدام Flutter، شغوف ببناء تطبيقات عربية أنيقة وسريعة تعمل بكفاءة دون الحاجة للإنترنت، مع اهتمام خاص بتفاصيل التصميم وتجربة المستخدم.',
+            'مهندس برمجيات ومطور تطبيقات موبايل وويب، أساعد الشركات ورواد الأعمال على تحويل أفكارهم إلى تطبيقات احترافية سريعة وسهلة الاستخدام تعمل بكفاءة حتى دون إنترنت، مع خبرة عملية في ربط التطبيقات بأنظمة المؤسسات الكبرى مثل SAP وبوابات الدفع الإلكتروني.',
             style: TextStyle(color: Colors.white70, fontSize: 14, height: 1.75),
           ),
           Container(
@@ -503,6 +522,23 @@ class _DeveloperPortfolioPageState extends State<DeveloperPortfolioPage> {
               ),
             ],
           ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 4),
+            child: Divider(color: AppColors.darkBorder, height: 1),
+          ),
+          ..._otherProjects.map(
+            (project) => _ProjectItemCard(
+              title: project.title,
+              subtitle: project.subtitle,
+              badge: project.badge,
+              description: project.description,
+              tags: project.tags,
+              actionLabel: project.actionLabel,
+              onActionTap: project.actionUrl != null
+                  ? () => _launchSafely(() => UrlHelper.launchWebUrl(project.actionUrl!))
+                  : null,
+            ),
+          ),
         ],
       ),
     );
@@ -520,7 +556,7 @@ class _DeveloperPortfolioPageState extends State<DeveloperPortfolioPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 12,
         children: [
-          const _SectionHeader(icon: Icons.connect_without_contact_rounded, title: 'تواصل معي'),
+          const _SectionHeader(icon: Icons.forum_outlined, title: 'تواصل معي'),
           _ContactCard(
             icon: Icons.email_outlined,
             title: 'البريد الإلكتروني',
@@ -643,6 +679,140 @@ class _ContactCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ProjectItemCard extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final String badge;
+  final String description;
+  final List<String> tags;
+  final String? actionLabel;
+  final VoidCallback? onActionTap;
+
+  const _ProjectItemCard({
+    required this.title,
+    this.subtitle,
+    required this.badge,
+    required this.description,
+    required this.tags,
+    this.actionLabel,
+    this.onActionTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.darkPageBG.withValues(alpha: 0.75),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.darkBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    if (subtitle != null)
+                      Text(
+                        subtitle!,
+                        style: const TextStyle(
+                          color: AppColors.hint,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+                ),
+                child: Text(
+                  badge,
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Text(
+            description,
+            style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.6),
+          ),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: tags
+                .map(
+                  (tag) => Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: AppColors.darkSurface,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: AppColors.darkBorder),
+                    ),
+                    child: Text(
+                      tag,
+                      style: const TextStyle(
+                        color: AppColors.hint,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+          if (actionLabel != null && onActionTap != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  side: BorderSide(color: AppColors.primary.withValues(alpha: 0.4)),
+                  backgroundColor: AppColors.primary.withValues(alpha: 0.08),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: onActionTap,
+                icon: const Icon(Icons.open_in_new_rounded, size: 15),
+                label: Text(
+                  actionLabel!,
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

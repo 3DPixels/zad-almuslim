@@ -4,7 +4,6 @@ import 'package:project_azkar/data/models/user_location.dart';
 import 'package:project_azkar/extensions/date_time_extensions.dart';
 import 'package:project_azkar/pages/settings/changelog_sheet.dart';
 import 'package:project_azkar/pages/settings/developer_portfolio_page.dart';
-import 'package:project_azkar/pages/settings/developer_profile_page.dart';
 import 'package:project_azkar/utils/app_colors.dart';
 import 'package:project_azkar/widgets/app_dialog.dart';
 import 'package:project_azkar/widgets/calculation_method_dialog.dart';
@@ -304,21 +303,6 @@ class SettingsPage extends StatelessWidget {
                   ListTile(
                     title: const Text('حول المطور', style: TextStyle(fontWeight: FontWeight.w600)),
                     leading: const Icon(Icons.badge_outlined, color: AppColors.hint),
-                    trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (context) => const DeveloperProfilePage()),
-                      );
-                    },
-                  ),
-                  const Divider(color: AppColors.darkBorder, height: 1),
-                  ListTile(
-                    title: const Text(
-                      'ملف المطور (جديد)',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    leading: const Icon(Icons.auto_awesome_outlined, color: AppColors.primary),
                     trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
                     onTap: () {
                       Navigator.push(
