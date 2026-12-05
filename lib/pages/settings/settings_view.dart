@@ -9,9 +9,12 @@ import 'package:project_azkar/widgets/app_dialog.dart';
 import 'package:project_azkar/widgets/calculation_method_dialog.dart';
 import 'package:project_azkar/widgets/hijri_offset_dialog.dart';
 import 'package:project_azkar/widgets/location_picker_sheet.dart';
+import 'package:project_azkar/widgets/prayer_sound_dialog.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../services/adhan_service.dart';
+import '../../services/notification_service.dart';
+import '../../utils/enums.dart';
 import '../../utils/url_helper.dart';
 import '../home/cubits/prayer_times_cubit.dart';
 import 'cubits/settings_cubit.dart';
@@ -140,6 +143,19 @@ class SettingsPage extends StatelessWidget {
                         location: location,
                       );
                     },
+                  ),
+                  const Divider(color: AppColors.darkBorder, height: 1),
+                  ListTile(
+                    title: const Text(
+                      'صوت إشعارات الصلاة',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      settingsState.prayerNotificationSound.label,
+                      style: const TextStyle(fontSize: 12, color: AppColors.hint),
+                    ),
+                    trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
+                    onTap: () => PrayerSoundDialog.show(context),
                   ),
                   const Divider(color: AppColors.darkBorder, height: 1),
                   SwitchListTile(
@@ -310,6 +326,83 @@ class SettingsPage extends StatelessWidget {
                         MaterialPageRoute(builder: (context) => const DeveloperPortfolioPage()),
                       );
                     },
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
+            // SECTION 3: Notification Sound Testing (uncomment with NotificationService & enums imports for dev testing)
+            Material(
+              color: AppColors.darkSurface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: AppColors.darkBorder),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  const ListTile(
+                    dense: true,
+                    leading: Icon(Icons.science_outlined, color: AppColors.primary),
+                    title: Text(
+                      'تجربة أصوات الإشعارات',
+                      style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary),
+                    ),
+                  ),
+                  const Divider(color: AppColors.darkBorder, height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.notifications_active_outlined, color: AppColors.hint),
+                    title: const Text(
+                      'تجربة الصوت الافتراضي',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: const Text(
+                      'إشعار فوري بصوت النظام الافتراضي',
+                      style: TextStyle(fontSize: 12, color: AppColors.hint),
+                    ),
+                    onTap: () => NotificationService().showImmediate(
+                      id: 9001,
+                      title: 'تجربة الإشعار',
+                      body: 'إشعار فوري بالصوت الافتراضي للنظام',
+                    ),
+                  ),
+                  const Divider(color: AppColors.darkBorder, height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.music_note_outlined, color: AppColors.hint),
+                    title: const Text(
+                      'تجربة الصوت القصير',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: const Text(
+                      'إشعار فوري بصوت التكبير القصير',
+                      style: TextStyle(fontSize: 12, color: AppColors.hint),
+                    ),
+                    onTap: () => NotificationService().showImmediate(
+                      id: 9002,
+                      title: 'تجربة الصوت القصير',
+                      body: 'إشعار فوري بصوت التكبير القصير',
+                      sound: PrayerNotificationSound.shortTakbeer,
+                    ),
+                  ),
+                  const Divider(color: AppColors.darkBorder, height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.graphic_eq_outlined, color: AppColors.hint),
+                    title: const Text(
+                      'تجربة الصوت الطويل',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: const Text(
+                      'إشعار فوري بصوت الأذان الكامل',
+                      style: TextStyle(fontSize: 12, color: AppColors.hint),
+                    ),
+                    onTap: () => NotificationService().showImmediate(
+                      id: 9003,
+                      title: 'تجربة الصوت الطويل',
+                      body: 'إشعار فوري بصوت الأذان الكامل',
+                      sound: PrayerNotificationSound.fullAdhan,
+                    ),
                   ),
                 ],
               ),

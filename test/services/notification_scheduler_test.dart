@@ -6,14 +6,16 @@ import 'package:project_azkar/services/adhan_service.dart';
 import 'package:project_azkar/services/cache_service.dart';
 import 'package:project_azkar/services/notification_scheduler.dart';
 import 'package:project_azkar/services/notification_service.dart';
+import 'package:project_azkar/utils/enums.dart';
 
 class _ScheduledEntry {
   final int id;
   final String? title;
   final String? body;
   final DateTime time;
+  final PrayerNotificationSound? sound;
 
-  _ScheduledEntry(this.id, this.title, this.body, this.time);
+  _ScheduledEntry(this.id, this.title, this.body, this.time, this.sound);
 }
 
 class _FakeNotificationService extends NotificationService {
@@ -45,11 +47,12 @@ class _FakeNotificationService extends NotificationService {
     String? body,
     required int id,
     required DateTime time,
+    PrayerNotificationSound? sound,
   }) async {
     if (artificialDelay > Duration.zero) {
       await Future<void>.delayed(artificialDelay);
     }
-    scheduled.add(_ScheduledEntry(id, title, body, time));
+    scheduled.add(_ScheduledEntry(id, title, body, time, sound));
   }
 
   void resetLogs() {
@@ -317,5 +320,53 @@ void main() {
     // The second enqueued call (both disabled) runs after the first finishes,
     // leaving fingerprint cleared and no stale state.
     expect(CacheService.getScheduleFingerprint(), isNull);
+  });
+
+  test('passes prayerSound to prayer alarms only and invalidates fingerprint on sound change', () async {
+    await scheduler.sync(
+      location: cairoLocation,
+      selectedMethod: null,
+      enablePrayers: true,
+      enableAzkar: true,
+      prayerSound: PrayerNotificationSound.shortTakbeer,
+    );
+
+    final prayerEntries = fakeNotif.scheduled.where((e) => e.id >= 1000 && e.id <= 1045);
+    final azkarEntries = fakeNotif.scheduled.where((e) => e.id >= 2000 && e.id <= 2014);
+    expect(
+      prayerEntries.every((e) => e.sound == PrayerNotificationSound.shortTakbeer),
+      isTrue,
+    );
+    expect(azkarEntries.every((e) => e.sound == null), isTrue);
+    expect(
+      CacheService.getScheduleFingerprint()!.prayerSoundName,
+      PrayerNotificationSound.shortTakbeer.name,
+    );
+
+    // Same sound -> fingerprint still valid -> skip.
+    fakeNotif.resetLogs();
+    await scheduler.sync(
+      location: cairoLocation,
+      selectedMethod: null,
+      enablePrayers: true,
+      enableAzkar: true,
+      prayerSound: PrayerNotificationSound.shortTakbeer,
+    );
+    expect(fakeNotif.scheduled, isEmpty);
+
+    // Different sound -> fingerprint invalidated -> reschedules with new sound.
+    await scheduler.sync(
+      location: cairoLocation,
+      selectedMethod: null,
+      enablePrayers: true,
+      enableAzkar: true,
+      prayerSound: PrayerNotificationSound.fullAdhan,
+    );
+    final updatedPrayers = fakeNotif.scheduled.where((e) => e.id >= 1000 && e.id <= 1045);
+    expect(updatedPrayers.length, 42);
+    expect(
+      updatedPrayers.every((e) => e.sound == PrayerNotificationSound.fullAdhan),
+      isTrue,
+    );
   });
 }

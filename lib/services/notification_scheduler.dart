@@ -6,6 +6,7 @@ import 'package:geolocator/geolocator.dart';
 import '../data/models/schedule_fingerprint.dart';
 import '../data/models/user_location.dart';
 import '../extensions/date_time_extensions.dart';
+import '../utils/enums.dart';
 import 'adhan_service.dart';
 import 'cache_service.dart';
 import 'notification_service.dart';
@@ -71,6 +72,7 @@ class NotificationScheduler {
     required bool enablePrayers,
     required bool enableAzkar,
     int hijriOffset = 0,
+    PrayerNotificationSound prayerSound = PrayerNotificationSound.systemDefault,
     bool force =
         false, // When true, bypasses the ScheduleFingerprint validity check and reschedules immediately.
   }) {
@@ -105,6 +107,7 @@ class NotificationScheduler {
           azkarEnabled: enableAzkar,
           distanceMeters: distance,
           hijriOffset: hijriOffset,
+          prayerSoundName: prayerSound.name,
         )) {
           return;
         }
@@ -146,6 +149,7 @@ class NotificationScheduler {
               title: name,
               body: 'حان الآن موعد $name | ${time.format12Hour()}',
               time: time,
+              sound: prayerSound,
             );
           }
         }
@@ -188,6 +192,7 @@ class NotificationScheduler {
           prayersEnabled: enablePrayers,
           azkarEnabled: enableAzkar,
           hijriOffset: hijriOffset,
+          prayerSoundName: prayerSound.name,
         ),
       );
     });

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/models/schedule_fingerprint.dart';
 import '../data/models/user_location.dart';
+import '../utils/enums.dart';
 
 /// Abstraction over the underlying key-value storage so production uses
 /// [SharedPreferencesWithCache] while unit tests can swap in an in-memory map.
@@ -108,6 +109,7 @@ sealed class CacheService {
   static const _hijriOffsetKey = 'hijri_offset';
   static const _prayerToggleKey = 'toggle_prayers';
   static const _solarToggleKey = 'toggle_solar';
+  static const _prayerSoundKey = 'prayer_notification_sound';
   static const _scheduleMetaKey = 'schedule_meta';
 
   /// Initializes [SharedPreferencesWithCache] and binds the production store before `runApp()`.
@@ -214,6 +216,21 @@ sealed class CacheService {
       await _store.setBool(_solarToggleKey, val);
 
   static bool getMorningNightAzkarToggle() => _store.getBool(_solarToggleKey) ?? false;
+
+  // --- Prayer Notification Sound ---
+
+  static Future<void> cachePrayerNotificationSound(PrayerNotificationSound sound) async =>
+      await _store.setString(_prayerSoundKey, sound.name);
+
+  static PrayerNotificationSound getPrayerNotificationSound() {
+    final saved = _store.getString(_prayerSoundKey);
+    if (saved == null) return PrayerNotificationSound.systemDefault;
+
+    for (final sound in PrayerNotificationSound.values) {
+      if (sound.name == saved) return sound;
+    }
+    return PrayerNotificationSound.systemDefault;
+  }
 
   // --- Notification Scheduler Fingerprint ---
 

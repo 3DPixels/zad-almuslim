@@ -8,6 +8,7 @@ import '../../../../data/models/user_location.dart';
 import '../../../../services/cache_service.dart';
 import '../../../../services/notification_scheduler.dart';
 import '../../../../services/notification_service.dart';
+import '../../../../utils/enums.dart';
 
 part 'settings_state.dart';
 
@@ -34,6 +35,7 @@ class SettingsCubit extends Cubit<SettingsState> {
       bool isMorningNightOn = CacheService.getMorningNightAzkarToggle();
       final savedMethod = CacheService.getCalculationMethod();
       final savedHijriOffset = CacheService.getHijriOffset();
+      final savedPrayerSound = CacheService.getPrayerNotificationSound();
 
       // Quietly check OS notification + exact-alarm permissions without showing any system dialog.
       final hasPermissions = await _notificationService.checkPermissions();
@@ -58,6 +60,7 @@ class SettingsCubit extends Cubit<SettingsState> {
             morningNightAzkarNotifications: isMorningNightOn,
             selectedCalculationMethod: savedMethod,
             hijriOffset: savedHijriOffset,
+            prayerNotificationSound: savedPrayerSound,
           ),
         );
       }
@@ -89,6 +92,7 @@ class SettingsCubit extends Cubit<SettingsState> {
       enablePrayers: state.prayerNotifications,
       enableAzkar: state.morningNightAzkarNotifications,
       hijriOffset: state.hijriOffset,
+      prayerSound: state.prayerNotificationSound,
       force: force,
     );
   }
@@ -115,6 +119,7 @@ class SettingsCubit extends Cubit<SettingsState> {
       enablePrayers: value,
       enableAzkar: state.morningNightAzkarNotifications,
       hijriOffset: state.hijriOffset,
+      prayerSound: state.prayerNotificationSound,
       force: true,
     );
     return true;
@@ -144,6 +149,7 @@ class SettingsCubit extends Cubit<SettingsState> {
       enablePrayers: state.prayerNotifications,
       enableAzkar: value,
       hijriOffset: state.hijriOffset,
+      prayerSound: state.prayerNotificationSound,
       force: true,
     );
     return true;
@@ -187,6 +193,23 @@ class SettingsCubit extends Cubit<SettingsState> {
 
     // 3. Force notification rescheduling when a location exists and at least one toggle is ON.
     if (location != null && (state.prayerNotifications || state.morningNightAzkarNotifications)) {
+      await scheduleNotifications(location: location, force: true);
+    }
+  }
+
+  /// Persists the chosen prayer notification [sound] and reschedules prayer alarms if enabled.
+  Future<void> updatePrayerNotificationSound(
+    PrayerNotificationSound sound, {
+    required UserLocation? location,
+  }) async {
+    await _initCompleter.future;
+    await CacheService.cachePrayerNotificationSound(sound);
+
+    if (!isClosed) {
+      emit(state.copyWith(prayerNotificationSound: sound));
+    }
+
+    if (location != null && state.prayerNotifications) {
       await scheduleNotifications(location: location, force: true);
     }
   }

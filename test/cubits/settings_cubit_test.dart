@@ -6,12 +6,14 @@ import 'package:project_azkar/services/adhan_service.dart';
 import 'package:project_azkar/services/cache_service.dart';
 import 'package:project_azkar/services/notification_scheduler.dart';
 import 'package:project_azkar/services/notification_service.dart';
+import 'package:project_azkar/utils/enums.dart';
 
 class _StubNotificationService extends NotificationService {
   bool hasPermissions = true;
   bool grantOnRequest = true;
   int scheduledCount = 0;
   int cancelRangeCalls = 0;
+  final List<PrayerNotificationSound?> scheduledSounds = [];
 
   @override
   Future<String> refreshLocalTimezone() async => 'Africa/Cairo';
@@ -33,8 +35,10 @@ class _StubNotificationService extends NotificationService {
     String? body,
     required int id,
     required DateTime time,
+    PrayerNotificationSound? sound,
   }) async {
     scheduledCount++;
+    scheduledSounds.add(sound);
   }
 }
 
@@ -212,6 +216,41 @@ void main() {
     now = DateTime(2026, 6, 6, 0, 5);
     await cubit.scheduleNotifications(location: manualCairo);
     expect(notif.scheduledCount, 42);
+
+    await cubit.close();
+  });
+
+  test('updatePrayerNotificationSound persists selection and reschedules prayers when ON', () async {
+    final cubit = SettingsCubit(scheduler, notif);
+    await cubit.togglePrayerNotifications(true, location: cairo);
+    notif.scheduledCount = 0;
+    notif.scheduledSounds.clear();
+
+    await cubit.updatePrayerNotificationSound(
+      PrayerNotificationSound.shortTakbeer,
+      location: cairo,
+    );
+    expect(cubit.state.prayerNotificationSound, PrayerNotificationSound.shortTakbeer);
+    expect(CacheService.getPrayerNotificationSound(), PrayerNotificationSound.shortTakbeer);
+    expect(notif.scheduledCount, 42);
+    expect(
+      notif.scheduledSounds.every((s) => s == PrayerNotificationSound.shortTakbeer),
+      isTrue,
+    );
+
+    notif.scheduledCount = 0;
+    notif.scheduledSounds.clear();
+    await cubit.updatePrayerNotificationSound(
+      PrayerNotificationSound.fullAdhan,
+      location: cairo,
+    );
+    expect(cubit.state.prayerNotificationSound, PrayerNotificationSound.fullAdhan);
+    expect(CacheService.getPrayerNotificationSound(), PrayerNotificationSound.fullAdhan);
+    expect(notif.scheduledCount, 42);
+    expect(
+      notif.scheduledSounds.every((s) => s == PrayerNotificationSound.fullAdhan),
+      isTrue,
+    );
 
     await cubit.close();
   });

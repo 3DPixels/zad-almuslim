@@ -4,6 +4,8 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../utils/enums.dart';
+
 /// Wraps [FlutterLocalNotificationsPlugin] with timezone-aware exact alarm scheduling
 /// and Android notification/exact-alarm permission management.
 class NotificationService {
@@ -100,26 +102,69 @@ class NotificationService {
     }
   }
 
+  /// Single source of truth mapping [PrayerNotificationSound] to its dedicated Android
+  /// notification channel and raw audio resource (`null` defaults to system notification sound).
+  NotificationDetails _buildNotificationDetails({PrayerNotificationSound? sound}) {
+    final effectiveSound = sound ?? PrayerNotificationSound.systemDefault;
+    final (channelId, channelName, rawResource) = switch (effectiveSound) {
+      PrayerNotificationSound.systemDefault => (
+        'prayer_channel',
+        'مواقيت الصلاة و اذكار يومية',
+        null,
+      ),
+      PrayerNotificationSound.shortTakbeer => (
+        'prayer_channel_adhan_short',
+        'مواقيت الصلاة (تكبير قصير)',
+        'adhan_short',
+      ),
+      PrayerNotificationSound.fullAdhan => (
+        'prayer_channel_adhan_full',
+        'مواقيت الصلاة (أذان كامل)',
+        'adhan',
+      ),
+    };
+
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        channelId,
+        channelName,
+        importance: Importance.max,
+        priority: Priority.max,
+        category: AndroidNotificationCategory.reminder,
+        playSound: true,
+        sound: rawResource == null ? null : RawResourceAndroidNotificationSound(rawResource),
+      ),
+    );
+  }
+
+  /// Immediately displays a notification under [id].
+  ///
+  /// Defaults to [PrayerNotificationSound.systemDefault] when [sound] is omitted or `null`.
+  Future<void> showImmediate({
+    String? title,
+    String? body,
+    required int id,
+    PrayerNotificationSound? sound,
+  }) async {
+    final details = _buildNotificationDetails(sound: sound);
+    await _plugin.show(id: id, title: title, body: body, notificationDetails: details);
+  }
+
   /// Schedules a single notification for future local [time] under [id].
+  ///
+  /// Defaults to [PrayerNotificationSound.systemDefault] when [sound] is omitted or `null`.
   Future<void> scheduleZoned({
     String? title,
     String? body,
     required int id,
     required DateTime time,
+    PrayerNotificationSound? sound,
   }) async {
     // Guard against scheduling timestamps already in the past.
     if (time.isBefore(DateTime.now())) return;
 
     final tzTime = tz.TZDateTime.from(time, tz.local);
-    const details = NotificationDetails(
-      android: AndroidNotificationDetails(
-        'prayer_channel',
-        'مواقيت الصلاة و اذكار يومية',
-        importance: Importance.max,
-        priority: Priority.max,
-        category: AndroidNotificationCategory.event,
-      ),
-    );
+    final details = _buildNotificationDetails(sound: sound);
 
     try {
       await _plugin.zonedSchedule(

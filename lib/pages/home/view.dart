@@ -20,15 +20,16 @@ class _HomePageState extends State<HomePage>
   @override
   bool get wantKeepAlive => true;
 
+  /// We call this function because the home bloc listener might not
+  /// be yet attached before the location is resolved, so we need to
+  /// check if the location is resolved and schedule notifications if it is.
   void _syncNotificationsIfSettled() {
     if (!mounted) return;
     final prayerState = context.read<PrayerTimesCubit>().state;
     if (prayerState.location != null &&
         prayerState.locationStatus != LocationStatus.initial &&
         prayerState.locationStatus != LocationStatus.loading) {
-      context.read<SettingsCubit>().scheduleNotifications(
-        location: prayerState.location,
-      );
+      context.read<SettingsCubit>().scheduleNotifications(location: prayerState.location);
     }
   }
 
@@ -60,8 +61,7 @@ class _HomePageState extends State<HomePage>
     return MultiBlocListener(
       listeners: [
         BlocListener<PrayerTimesCubit, PrayerTimesState>(
-          listenWhen: (previous, current) =>
-              previous.locationStatus != current.locationStatus,
+          listenWhen: (previous, current) => previous.locationStatus != current.locationStatus,
           listener: (context, state) {
             if (state.location?.source == LocationSource.manual) return;
 
@@ -72,15 +72,13 @@ class _HomePageState extends State<HomePage>
                 content: 'يرجى تفعيل خدمة الموقع.',
                 isServiceDisabled: true,
               );
-            } else if (state.locationStatus ==
-                LocationStatus.permissionDenied) {
+            } else if (state.locationStatus == LocationStatus.permissionDenied) {
               PermissionDialog.show(
                 context,
                 title: 'صلاحية مطلوبة',
                 content: 'التطبيق يحتاج إلى صلاحية الموقع.',
               );
-            } else if (state.locationStatus ==
-                LocationStatus.permissionPermanentlyDenied) {
+            } else if (state.locationStatus == LocationStatus.permissionPermanentlyDenied) {
               PermissionDialog.show(
                 context,
                 title: 'صلاحية مرفوضة نهائياً',
@@ -113,8 +111,7 @@ class _HomePageState extends State<HomePage>
         ),
         BlocListener<SettingsCubit, SettingsState>(
           listenWhen: (previous, current) =>
-              previous.selectedCalculationMethod !=
-                  current.selectedCalculationMethod ||
+              previous.selectedCalculationMethod != current.selectedCalculationMethod ||
               previous.hijriOffset != current.hijriOffset,
           listener: (context, state) {
             context.read<PrayerTimesCubit>().calculatePrayers();

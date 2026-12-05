@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import '../../utils/enums.dart';
+
 /// Captures the exact parameters used for the last scheduled notification batch
 /// so redundant re-scheduling can be skipped safely without stale alarms.
 class ScheduleFingerprint extends Equatable {
@@ -31,6 +33,10 @@ class ScheduleFingerprint extends Equatable {
   /// so changing Hijri offset invalidates Ramadan Isha schedules when applicable.
   final int hijriOffset;
 
+  /// Name of the active [PrayerNotificationSound] enum used for prayer alarms,
+  /// so switching sound options invalidates the old channel schedule.
+  final String prayerSoundName;
+
   const ScheduleFingerprint({
     required this.lastScheduledDate,
     required this.latitude,
@@ -40,6 +46,7 @@ class ScheduleFingerprint extends Equatable {
     required this.prayersEnabled,
     required this.azkarEnabled,
     this.hijriOffset = 0,
+    this.prayerSoundName = 'systemDefault',
   });
 
   /// Formats a local calendar [date] as a zero-padded `yyyy-MM-dd` string for safe ISO parsing.
@@ -60,6 +67,7 @@ class ScheduleFingerprint extends Equatable {
     'prayersEnabled': prayersEnabled,
     'azkarEnabled': azkarEnabled,
     'hijriOffset': hijriOffset,
+    'prayerSoundName': prayerSoundName,
   };
 
   /// Safely parses a decoded [json] map into [ScheduleFingerprint], returning `null` if malformed.
@@ -73,6 +81,7 @@ class ScheduleFingerprint extends Equatable {
     final prayers = json['prayersEnabled']; // Expected bool prayer toggle state.
     final azkar = json['azkarEnabled']; // Expected bool Azkar toggle state.
     final offset = json['hijriOffset']; // Expected int Hijri day offset (-2..+2).
+    final rawSound = json['prayerSoundName']; // Optional String for backward compatibility.
 
     // Reject the payload cleanly if any expected field is missing or has the wrong type.
     if (lastDate is! String ||
@@ -82,7 +91,8 @@ class ScheduleFingerprint extends Equatable {
         tz is! String ||
         prayers is! bool ||
         azkar is! bool ||
-        offset is! int) {
+        offset is! int ||
+        (rawSound != null && rawSound is! String)) {
       return null;
     }
 
@@ -96,6 +106,7 @@ class ScheduleFingerprint extends Equatable {
       prayersEnabled: prayers,
       azkarEnabled: azkar,
       hijriOffset: offset,
+      prayerSoundName: (rawSound as String?) ?? PrayerNotificationSound.systemDefault.name,
     );
   }
 
@@ -109,6 +120,7 @@ class ScheduleFingerprint extends Equatable {
     required bool azkarEnabled,
     required double distanceMeters, // Precomputed distance in meters between scheduled and current coordinates.
     int hijriOffset = 0, // Current Hijri day offset (-2..+2) to compare against cache.
+    String prayerSoundName = 'systemDefault', // Current prayer notification sound enum name.
   }) {
     // Invalidate immediately if location drifted >= 20 km or any schedule setting changed.
     if (distanceMeters >= 20000) return false;
@@ -117,6 +129,7 @@ class ScheduleFingerprint extends Equatable {
     if (this.prayersEnabled != prayersEnabled) return false;
     if (this.azkarEnabled != azkarEnabled) return false;
     if (this.hijriOffset != hijriOffset) return false;
+    if (this.prayerSoundName != prayerSoundName) return false;
 
     // Parse the saved calendar date string; bail out if unparseable.
     final parsedLastDate = DateTime.tryParse(lastScheduledDate); // Local midnight of the last scheduled day.
@@ -140,5 +153,6 @@ class ScheduleFingerprint extends Equatable {
     prayersEnabled,
     azkarEnabled,
     hijriOffset,
+    prayerSoundName,
   ];
 }
