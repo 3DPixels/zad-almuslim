@@ -6,8 +6,12 @@ import 'package:project_azkar/utils/app_colors.dart';
 
 import 'cubits/azkar_cubit.dart';
 
+/// Scrollable list view of azkar filtered between remaining and completed items.
 class AzkarList extends StatelessWidget {
-  const AzkarList({super.key});
+  /// Optional queue forwarded to [DuaCard] so in-flight exit animations commit on pop.
+  final List<VoidCallback>? pendingActions;
+
+  const AzkarList({super.key, this.pendingActions});
 
   @override
   Widget build(BuildContext context) {
@@ -15,36 +19,36 @@ class AzkarList extends StatelessWidget {
       key: const PageStorageKey<String>('list_tab'),
       slivers: [
         // Choice Chips
-        SliverToBoxAdapter(
+        const SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16.0,
-              vertical: 10.0,
-            ),
+            padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
             child: ListChoiceChips(),
           ),
         ),
 
-        // List View Container
-        BlocSelector<AzkarCubit, AzkarState, List<ZekrStateItem>>(
-          selector: (state) =>
-              state.showReadList ? state.readItems : state.unreadItems,
-          builder: (context, displayItems) {
+        // List View Container (only rebuilds when filter mode or item count changes)
+        BlocSelector<AzkarCubit, AzkarState, ({bool showRead, int completed, int total})>(
+          selector: (state) => (
+            showRead: state.showReadList,
+            completed: state.completedZekr,
+            total: state.totalZekr,
+          ),
+          builder: (context, listMeta) {
+            final state = context.read<AzkarCubit>().state;
+            final displayItems = listMeta.showRead ? state.readItems : state.unreadItems;
+
             if (displayItems.isEmpty) {
-              final showRead = context.select(
-                (AzkarCubit c) => c.state.showReadList,
-              );
               return SliverFillRemaining(
-                child: !showRead
-                    ? Row(
+                child: !listMeta.showRead
+                    ? const Row(
                         spacing: 5,
-                        mainAxisAlignment: .center,
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text('تم الانتهاء من الأذكار!'),
                           Icon(Icons.check_circle_outline),
                         ],
                       )
-                    : Center(child: Text('لا توجد أذكار مقروءة')),
+                    : const Center(child: Text('لا توجد أذكار مقروءة')),
               );
             }
 
@@ -53,7 +57,7 @@ class AzkarList extends StatelessWidget {
               itemBuilder: (context, index) {
                 final initialItem = displayItems[index];
                 return BlocSelector<AzkarCubit, AzkarState, ZekrStateItem>(
-                  key: ValueKey(initialItem.supplication.dua),
+                  key: ObjectKey(initialItem.supplication),
                   selector: (state) => state.items.firstWhere(
                     (e) => e.supplication == initialItem.supplication,
                     orElse: () => initialItem,
@@ -70,15 +74,10 @@ class AzkarList extends StatelessWidget {
                         enableCounter: true,
                         currentCount: item.currentCount,
                         targetCount: item.targetCount,
-                        onTap: () => context.read<AzkarCubit>().decrementCount(
-                          item.supplication,
-                        ),
-                        onUndo: () => context.read<AzkarCubit>().undoCount(
-                          item.supplication,
-                        ),
-                        onSkip: () => context.read<AzkarCubit>().skipZekr(
-                          item.supplication,
-                        ),
+                        pendingActions: pendingActions,
+                        onTap: () => context.read<AzkarCubit>().decrementCount(item.supplication),
+                        onUndo: () => context.read<AzkarCubit>().undoCount(item.supplication),
+                        onSkip: () => context.read<AzkarCubit>().skipZekr(item.supplication),
                       ),
                     );
                   },
@@ -92,9 +91,12 @@ class AzkarList extends StatelessWidget {
   }
 }
 
+/// Filter chips (`أذكار باقية` / `تمت قراءتها`) and optional "Restore All" button.
 class ListChoiceChips extends StatelessWidget {
+  /// Creates the filter chip row for [AzkarList].
   const ListChoiceChips({super.key});
 
+  /// Prompts the user for confirmation before restoring all read items back to unread.
   Future<void> _confirmRestoreAll(BuildContext context) async {
     final confirmed = await AppDialog.show<bool>(
       context,
@@ -127,10 +129,8 @@ class ListChoiceChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final data = context.select(
-      (AzkarCubit cubit) => (
-        showReadList: cubit.state.showReadList,
-        hasReadItems: cubit.state.completedZekr > 0,
-      ),
+      (AzkarCubit cubit) =>
+          (showReadList: cubit.state.showReadList, hasReadItems: cubit.state.completedZekr > 0),
     );
 
     return Row(
@@ -162,9 +162,7 @@ class ListChoiceChips extends StatelessWidget {
               foregroundColor: AppColors.primary,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
-                side: BorderSide(
-                  color: AppColors.primary.withValues(alpha: 0.2),
-                ),
+                side: BorderSide(color: AppColors.primary.withValues(alpha: 0.2)),
               ),
             ),
             icon: const Icon(Icons.restart_alt_rounded, size: 20),

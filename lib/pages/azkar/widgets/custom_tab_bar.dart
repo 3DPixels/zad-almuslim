@@ -2,15 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../../utils/app_colors.dart';
 
+/// Animated two-segment tab switcher toggling between List (`0`) and Cards (`1`) views.
 class CustomTabBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onChanged;
 
-  const CustomTabBar({
-    super.key,
-    required this.selectedIndex,
-    required this.onChanged,
-  });
+  const CustomTabBar({super.key, required this.selectedIndex, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
@@ -69,6 +66,7 @@ class CustomTabBar extends StatelessWidget {
   }
 }
 
+/// Individual segment button inside [CustomTabBar] with animated foreground color.
 class _SegmentButton extends StatelessWidget {
   final String label;
   final IconData icon;
@@ -101,9 +99,7 @@ class _SegmentButton extends StatelessWidget {
                 children: [
                   Text(
                     label,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.labelMedium?.copyWith(color: color),
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color),
                   ),
                   Icon(icon, size: 20, color: color),
                 ],

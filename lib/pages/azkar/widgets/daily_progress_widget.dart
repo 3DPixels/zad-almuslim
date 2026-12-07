@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../cubits/azkar_cubit.dart';
 import '../../../utils/app_colors.dart';
 
+/// Displays the category completion counter (`completed/total`) and animated progress bar.
 class DailyProgressWidget extends StatelessWidget {
   const DailyProgressWidget({super.key});
 
@@ -22,10 +23,7 @@ class DailyProgressWidget extends StatelessWidget {
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text('التقدم اليومي'),
-            Text('${data.completed}/${data.total}'),
-          ],
+          children: [const Text('التقدم اليومي'), Text('${data.completed}/${data.total}')],
         ),
         const SizedBox(height: 8),
         TweenAnimationBuilder<double>(

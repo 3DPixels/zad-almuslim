@@ -13,18 +13,17 @@ class CompletionPage extends StatefulWidget {
   /// ReelText roll-up without re-writing cache.
   final int addedInSession;
 
-  const CompletionPage({
-    super.key,
-    required this.totalRead,
-    this.addedInSession = 0,
-  });
+  const CompletionPage({super.key, required this.totalRead, this.addedInSession = 0});
 
   @override
   State<CompletionPage> createState() => _CompletionPageState();
 }
 
 class _CompletionPageState extends State<CompletionPage> {
+  /// Animated lifetime count currently displayed by [ReelText].
   late int globalCount;
+
+  /// Final lifetime total read from cache at page initialization.
   late final int _targetLifetimeTotal;
 
   @override
@@ -34,10 +33,7 @@ class _CompletionPageState extends State<CompletionPage> {
     _targetLifetimeTotal = AzkarCacheService.getLifetimeAzkarCount();
 
     // Start ReelText at the pre-session lifetime count so it animates upward
-    globalCount = (_targetLifetimeTotal - widget.addedInSession).clamp(
-      0,
-      _targetLifetimeTotal,
-    );
+    globalCount = (_targetLifetimeTotal - widget.addedInSession).clamp(0, _targetLifetimeTotal);
 
     if (globalCount < _targetLifetimeTotal) {
       Future.delayed(const Duration(milliseconds: 500), () {
@@ -57,16 +53,9 @@ class _CompletionPageState extends State<CompletionPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(
-              Icons.check_circle_outline,
-              size: 100,
-              color: AppColors.primary,
-            ),
+            const Icon(Icons.check_circle_outline, size: 100, color: AppColors.primary),
             const SizedBox(height: 24),
-            const Text(
-              'تقبل الله!',
-              style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
-            ),
+            const Text('تقبل الله!', style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold)),
             const SizedBox(height: 16),
             Text(
               'أتممت ${widget.totalRead.toArabic()} من الأذكار',
@@ -82,9 +71,7 @@ class _CompletionPageState extends State<CompletionPage> {
                 ),
                 ReelText(
                   globalCount.toArabic(),
-                  options: const ReelTextOptions(
-                    duration: Duration(milliseconds: 500),
-                  ),
+                  options: const ReelTextOptions(duration: Duration(milliseconds: 500)),
                   style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,

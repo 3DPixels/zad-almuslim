@@ -8,10 +8,15 @@ import '../../../utils/app_fonts.dart';
 import '../../../widgets/app_snack_bar.dart';
 import '../../../widgets/dua_details_sheet.dart';
 
+/// Carousel card displaying a single supplication
 class AzkarSingleCard extends StatelessWidget {
   final DuaModel supplication;
   final bool isCompleted;
+
+  /// 1-based position of this card in the category carousel.
   final int cardNumber;
+
+  /// Total number of cards in the category carousel.
   final int totalCards;
 
   const AzkarSingleCard({
@@ -29,6 +34,7 @@ class AzkarSingleCard extends StatelessWidget {
     final duaStyle = Theme.of(
       context,
     ).textTheme.titleLarge?.copyWith(fontFamily: AppFonts.notoSans, height: 1.7);
+    final hasMetadata = !(supplication.benefit.isEmpty && supplication.source.isEmpty);
 
     return Container(
       width: double.infinity,
@@ -52,9 +58,11 @@ class AzkarSingleCard extends StatelessWidget {
                       style: duaStyle ?? const TextStyle(fontSize: 22, height: 1.7),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  Divider(thickness: 1, color: AppColors.primary.withValues(alpha: 0.15)),
-                  const SizedBox(height: 12),
+                  if (hasMetadata) ...[
+                    const SizedBox(height: 16),
+                    Divider(thickness: 1, color: AppColors.primary.withValues(alpha: 0.15)),
+                    const SizedBox(height: 12),
+                  ],
                   if (supplication.benefit.isNotEmpty)
                     Text(
                       supplication.benefit,
@@ -127,7 +135,10 @@ class AzkarSingleCard extends StatelessWidget {
                     IconButton(
                       tooltip: 'مشاركة',
                       onPressed: () {
-                        final textToShare = '\u200F${supplication.dua} - ${supplication.benefit}';
+                        final String originalText = supplication.benefit.isNotEmpty
+                            ? '${supplication.dua} - ${supplication.benefit}'
+                            : supplication.dua;
+                        final String textToShare = '\u200F$originalText';
                         SharePlus.instance.share(
                           ShareParams(title: 'Dua share', text: textToShare),
                         );
@@ -180,10 +191,19 @@ class AzkarSingleCard extends StatelessWidget {
   }
 }
 
+/// Binary-searches font size down to [minFontSize] so long supplications fit without clipping,
+/// falling back to a scrollable container if the text still overflows at [minFontSize].
 class _AutoShrinkText extends StatelessWidget {
+  /// Supplication text to measure and render.
   final String text;
+
+  /// Base text style whose `fontSize` serves as the upper search bound.
   final TextStyle style;
+
+  /// Paragraph alignment applied during both measurement and rendering.
   final TextAlign textAlign;
+
+  /// Smallest allowed font size before enabling vertical scrolling.
   final double minFontSize;
 
   const _AutoShrinkText(this.text, {required this.style})
@@ -198,6 +218,7 @@ class _AutoShrinkText extends StatelessWidget {
         final textDirection = Directionality.of(context);
         final textScaler = MediaQuery.textScalerOf(context);
 
+        // Measures whether [text] fits inside available height at [fontSize].
         bool fits(double fontSize) {
           final painter = TextPainter(
             text: TextSpan(

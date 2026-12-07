@@ -16,15 +16,29 @@ class DuaCard extends StatefulWidget {
   final Color borderColor;
   final Color bottomColor;
   final Color containerBackgroundColor;
+
+  /// Optional 1-based index label shown when [enableCounter] is `false`.
   final int? duaIndex;
 
   // Optional parameters for counting functionality
+  /// Whether tap-to-count, hold-to-skip, and undo controls are active.
   final bool enableCounter;
+
+  /// Remaining repetitions before completion (`0` when completed).
   final int currentCount;
+
+  /// Target repetitions defined by [supplication].
   final int targetCount;
+
   final VoidCallback? onTap;
   final VoidCallback? onUndo;
   final VoidCallback? onSkip;
+
+  /// Optional parent-owned queue of in-flight exit-animation commit closures.
+  ///
+  /// When provided, pending final-tap/skip/undo commits can be flushed
+  /// synchronously if the user navigates back before the exit animation ends.
+  final List<VoidCallback>? pendingActions;
 
   const DuaCard({
     super.key,
@@ -40,6 +54,7 @@ class DuaCard extends StatefulWidget {
     this.onTap,
     this.onUndo,
     this.onSkip,
+    this.pendingActions,
   });
 
   @override
@@ -47,59 +62,93 @@ class DuaCard extends StatefulWidget {
 }
 
 class _DuaCardState extends State<DuaCard> {
-  bool isPlaying = false;
+  // bool isPlaying = false;
+
+  /// True while the card is fading out prior to collapse.
   bool isFading = false;
+
+  /// True once the card height collapses to zero at the end of exit animation.
   bool isCollapsed = false;
 
-  // New variables for the Hold-to-Skip feature
+  /// True while the user is holding the card to trigger hold-to-skip feedback.
   bool isLongPressing = false;
+
+  /// Timer tracking the 600ms hold duration before triggering skip.
   Timer? _holdTimer;
 
   final iconsColor = const Color(0xFF94A3B8);
   final fadeDuration = const Duration(milliseconds: 200);
   final sizeDuration = const Duration(milliseconds: 250);
 
-  // --- Normal Tap Logic (Kept EXACTLY the same) ---
-  void _handleTap() async {
-    if (widget.currentCount == 1) {
-      HapticFeedback.mediumImpact();
-      setState(() {
-        isFading = true;
-      });
-      await Future.delayed(fadeDuration);
-      if (!mounted) return;
-
-      setState(() {
-        isCollapsed = true;
-      });
-      await Future.delayed(sizeDuration);
-      if (!mounted) return;
-
-      widget.onTap?.call();
-    } else {
-      HapticFeedback.selectionClick();
-      widget.onTap?.call();
-    }
+  @override
+  void dispose() {
+    _holdTimer?.cancel();
+    super.dispose();
   }
 
-  void _handleUndo() async {
+  /// Registers [callback] in [DuaCard.pendingActions], animates fade + collapse,
+  /// and invokes [callback] exactly once (either after animation or on early pop).
+  Future<void> _animateExitAndCommit(VoidCallback? callback, {bool resetLongPress = false}) async {
+    // 1. Flag to guarantee `callback` (e.g. cubit.decrementCount) can NEVER run twice.
+    bool committed = false;
+
+    // 2. Wrap `callback` in a safe, one-time-use function called `commit`.
+    late final VoidCallback commit;
+    commit = () {
+      if (committed) return; // Already ran? Do nothing.
+      committed = true; // Mark as ran.
+      widget.pendingActions?.remove(commit); // Remove ourselves from the parent's list.
+      callback?.call(); // Actually notify AzkarCubit!
+    };
+
+    // 3. Register `commit` with AzkarPage so AzkarPage knows "this card is mid-animation".
+    widget.pendingActions?.add(commit);
+
+    // 4. Start fading the card out (200ms).
     setState(() {
+      if (resetLongPress) isLongPressing = false;
       isFading = true;
     });
     await Future.delayed(fadeDuration);
-    if (!mounted) return;
+    if (!mounted) return; // If page already closed, stop animating (commit already ran via flush!).
 
+    // 5. Collapse the card's height to 0 (250ms).
     setState(() {
       isCollapsed = true;
     });
     await Future.delayed(sizeDuration);
     if (!mounted) return;
 
-    widget.onUndo?.call();
+    // 6. Normal path (user stayed on page): animation finished, run `commit()` now.
+    commit();
+  }
+
+  /// Handles card tap: animates exit on final rep (`1 -> 0`) or decrements immediately.
+  void _handleTap() {
+    if (isFading || isCollapsed) return;
+
+    if (widget.currentCount == 1) {
+      _holdTimer?.cancel();
+      HapticFeedback.mediumImpact();
+      _animateExitAndCommit(widget.onTap);
+    } else {
+      HapticFeedback.selectionClick();
+      widget.onTap?.call();
+    }
+  }
+
+  /// Handles Undo button tap on a completed card with fade/collapse animation.
+  void _handleUndo() {
+    if (isFading || isCollapsed) return;
+    _animateExitAndCommit(widget.onUndo);
   }
 
   // --- Hold-to-Skip Logic ---
+
+  /// Starts the hold-to-skip visual shake and 600ms completion timer.
   void _startLongPress() {
+    if (isFading || isCollapsed) return;
+
     // 1. Initial vibration when the half-second hold is registered
     HapticFeedback.selectionClick();
 
@@ -108,9 +157,10 @@ class _DuaCardState extends State<DuaCard> {
       isLongPressing = true;
     });
 
-    // 3. Start a timer matching the animation duration (500ms)
+    // 3. Start a timer matching the animation duration (600ms)
+    _holdTimer?.cancel();
     _holdTimer = Timer(const Duration(milliseconds: 600), () {
-      if (!mounted) return;
+      if (!mounted || isFading || isCollapsed) return;
 
       // 4. If they held it the whole time, trigger heavy vibration and skip!
       HapticFeedback.heavyImpact();
@@ -118,6 +168,7 @@ class _DuaCardState extends State<DuaCard> {
     });
   }
 
+  /// Cancels an active hold-to-skip gesture when the user lifts or moves away early.
   void _cancelLongPress() {
     // If user lets go early, cancel the timer and reset the scale/shake
     _holdTimer?.cancel();
@@ -128,23 +179,10 @@ class _DuaCardState extends State<DuaCard> {
     }
   }
 
-  void _handleSkip() async {
-    // Stop scaling, immediately start fading
-    setState(() {
-      isLongPressing = false;
-      isFading = true;
-    });
-
-    await Future.delayed(fadeDuration);
-    if (!mounted) return;
-
-    setState(() {
-      isCollapsed = true;
-    });
-    await Future.delayed(sizeDuration);
-    if (!mounted) return;
-
-    widget.onSkip?.call(); // Triggers the Cubit to force 0
+  /// Stops the hold shake and animates the card out before committing [DuaCard.onSkip].
+  void _handleSkip() {
+    if (isFading || isCollapsed) return;
+    _animateExitAndCommit(widget.onSkip, resetLongPress: true);
   }
 
   @override
@@ -295,11 +333,13 @@ class _DuaCardState extends State<DuaCard> {
                                       ),
                                       IconButton(
                                         onPressed: () {
-                                          String originalText =
-                                              '${widget.supplication.dua} - ${widget.supplication.benefit}';
+                                          final String originalText =
+                                              widget.supplication.benefit.isNotEmpty
+                                              ? '${widget.supplication.dua} - ${widget.supplication.benefit}'
+                                              : widget.supplication.dua;
                                           // \u200F is the Unicode Right-to-Left Mark
                                           // It forces the receiving app's text editor to treat the string as RTL
-                                          String textToShare = '\u200F$originalText';
+                                          final String textToShare = '\u200F$originalText';
                                           SharePlus.instance.share(
                                             ShareParams(title: 'Dua share', text: textToShare),
                                           );

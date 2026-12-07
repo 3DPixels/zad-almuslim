@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:project_azkar/data/repos/azkar/zekr_repo.dart';
+import 'package:project_azkar/extensions/num_extension.dart';
 import 'package:project_azkar/pages/azkar/azkar_page.dart';
 import 'package:project_azkar/services/azkar_cache_service.dart';
 import 'package:project_azkar/utils/app_icons.dart';
@@ -37,7 +38,7 @@ final List<AzkarCardData> azkarCards = [
       glowColor: Color(0xFF32281F),
       gradientColor: Color(0xFF332F20),
     ),
-    duaTime: DuaTime.day, // Replace with your actual enum value
+    duaTime: DuaTime.day,
   ),
   AzkarCardData(
     title: 'أذكار المساء',
@@ -48,7 +49,7 @@ final List<AzkarCardData> azkarCards = [
       glowColor: Color(0xFF1E202F),
       gradientColor: Color(0xFF222834),
     ),
-    duaTime: DuaTime.night, // Replace with your actual enum value
+    duaTime: DuaTime.night,
   ),
   AzkarCardData(
     title: 'أذكار بعد الصلاة',
@@ -59,7 +60,7 @@ final List<AzkarCardData> azkarCards = [
       glowColor: Color(0xFF15281A),
       gradientColor: Color(0xFF1B3622),
     ),
-    duaTime: DuaTime.afterPrayer, // Replace with your actual enum value
+    duaTime: DuaTime.afterPrayer,
   ),
   AzkarCardData(
     title: 'أذكار قبل النوم',
@@ -70,7 +71,7 @@ final List<AzkarCardData> azkarCards = [
       glowColor: Color(0xFF211D2F),
       gradientColor: Color(0xFF282833),
     ),
-    duaTime: DuaTime.beforeSleep, // Replace with your actual enum value
+    duaTime: DuaTime.beforeSleep,
   ),
 ];
 
@@ -81,14 +82,46 @@ class HomeAzkarGrid extends StatefulWidget {
   State<HomeAzkarGrid> createState() => _HomeAzkarGridState();
 }
 
-class _HomeAzkarGridState extends State<HomeAzkarGrid> {
+/// Tracks daily card progress and refreshes across midnight when the app resumes.
+class _HomeAzkarGridState extends State<HomeAzkarGrid> with WidgetsBindingObserver {
+  /// Cached local date key (`YYYY-M-D`) from the last build/resume check.
+  late String _lastDateKey;
+
+  /// Computes today's local calendar key (`YYYY-M-D`) for midnight rollover detection.
+  String _todayKey() {
+    final now = DateTime.now();
+    return '${now.year}-${now.month}-${now.day}';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _lastDateKey = _todayKey();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      final today = _todayKey();
+      // Rebuild cards after midnight so yesterday's daily counts reset on Home.
+      if (today != _lastDateKey) {
+        _lastDateKey = today;
+        setState(() {});
+      }
+    }
+  }
+
   Widget _buildCard(BuildContext context, AzkarCardData card) {
     final supplications = ZekrRepo.getAzkarByTime(card.duaTime);
     final dailyProgress = AzkarCacheService.getDailyProgress(card.duaTime, supplications.length);
 
-    // You can pass dailyProgress.completedZekr / dailyProgress.totalZekr
-    // (or dailyProgress.totalRepsRead) directly into GradientCard once you add
-    // a progress badge/bar to it. For now, it displays cleanly in the subtitle:
     final progressText = dailyProgress.completedZekr > 0
         ? '${dailyProgress.completedZekr}/${dailyProgress.totalZekr} مكتمل'
         : card.subtitle;
@@ -118,7 +151,7 @@ class _HomeAzkarGridState extends State<HomeAzkarGrid> {
           if (readInSession != null && readInSession > 0) {
             AppSnackBar.show(
               context: this.context,
-              message: 'أحسنت! قرأت $readInSession ذكر وتم حفظ تقدمك',
+              message: 'أحسنت! قرأت ${readInSession.toArabic()} ذكر وتم حفظ تقدمك',
               icon: Icons.bookmark_added_rounded,
               duration: const Duration(seconds: 3),
             );
