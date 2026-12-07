@@ -28,6 +28,7 @@ sealed class CacheService {
   static const _solarToggleKey = 'toggle_solar';
   static const _prayerSoundKey = 'prayer_notification_sound';
   static const _scheduleMetaKey = 'schedule_meta';
+  static const _locationPromptSeenKey = 'location_prompt_seen';
 
   /// Initializes [SharedPreferencesWithCache] and binds the production store before `runApp()`.
   static Future<void> init() async {
@@ -173,4 +174,11 @@ sealed class CacheService {
   static Future<void> clearScheduleFingerprint() async {
     await _store.remove(_scheduleMetaKey);
   }
+
+  // --- First-Launch Location Prompt ---
+
+  static Future<void> cacheLocationPromptSeen(bool val) async =>
+      await _store.setBool(_locationPromptSeenKey, val);
+
+  static bool getLocationPromptSeen() => _store.getBool(_locationPromptSeenKey) ?? false;
 }

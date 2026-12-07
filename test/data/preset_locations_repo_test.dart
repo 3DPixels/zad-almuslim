@@ -58,4 +58,24 @@ void main() {
     final codeMatches = PresetLocationsRepo.search('us');
     expect(codeMatches.any((m) => m.country.code == 'US'), isTrue);
   });
+
+  test('findNearestCity matches nearby coordinates and respects maxDistanceKm', () {
+    // Near Cairo (~5 km)
+    final cairoMatch = PresetLocationsRepo.findNearestCity(30.08, 31.26);
+    expect(cairoMatch, isNotNull);
+    expect(cairoMatch!.city.nameEn, 'Cairo');
+    expect(cairoMatch.country.code, 'EG');
+
+    // Near Alexandria (~6 km)
+    final alexMatch = PresetLocationsRepo.findNearestCity(31.24, 29.96);
+    expect(alexMatch, isNotNull);
+    expect(alexMatch!.city.nameEn, 'Alexandria');
+    expect(alexMatch.country.code, 'EG');
+
+    // Remote ocean coordinates (0, 0) return null
+    expect(PresetLocationsRepo.findNearestCity(0.0, 0.0), isNull);
+
+    // Respects tighter maxDistanceKm cutoff (~13 km from Cairo center)
+    expect(PresetLocationsRepo.findNearestCity(30.15, 31.30, maxDistanceKm: 5.0), isNull);
+  });
 }

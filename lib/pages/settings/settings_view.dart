@@ -13,6 +13,7 @@ import 'package:project_azkar/pages/settings/prayer_sound_dialog.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../services/adhan_service.dart';
+import '../../utils/store_config.dart';
 import '../../utils/url_helper.dart';
 import '../home/cubits/prayer_times_cubit.dart';
 import 'cubits/settings_cubit.dart';
@@ -20,22 +21,23 @@ import 'cubits/settings_cubit.dart';
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
-  static const String _playStoreUrl =
-      'https://play.google.com/store/apps/details?id=com.ammarismail.zad_almuslim';
-
   Future<void> _launchStoreRating() async {
+    final url = StoreConfig.storeUrl;
+    if (url == null) return;
     try {
-      await UrlHelper.launchWebUrl(_playStoreUrl);
+      await UrlHelper.launchWebUrl(url);
     } catch (_) {}
   }
 
   Future<void> _shareApp() async {
+    final url = StoreConfig.storeUrl;
+    if (url == null) return;
     try {
       await SharePlus.instance.share(
         ShareParams(
           title: 'مشاركة تطبيق زاد المسلم',
           text:
-              'تطبيق زاد المسلم - مواقيت الصلاة، الأذكار اليومية، أدعية حسب شعورك، ودليل العبادات:\n$_playStoreUrl',
+              'تطبيق زاد المسلم - مواقيت الصلاة، الأذكار اليومية، أدعية حسب شعورك، ودليل العبادات:\n$url',
         ),
       );
     } catch (_) {}
@@ -58,23 +60,9 @@ class SettingsPage extends StatelessWidget {
           onPressed: () => Navigator.pop(context),
           child: const Text('إلغاء', style: TextStyle(color: AppColors.hint)),
         ),
-        TextButton(
+        TextButton.icon(
           style: TextButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          onPressed: () {
-            Navigator.pop(context);
-            context.read<PrayerTimesCubit>().refreshLocation();
-          },
-          child: const Text('تحديد عبر GPS', style: TextStyle(color: AppColors.primary)),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            foregroundColor: Colors.black,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             minimumSize: Size.zero,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
@@ -84,7 +72,22 @@ class SettingsPage extends StatelessWidget {
               LocationPickerSheet.show(context);
             }
           },
-          child: const Text('اختيار يدوياً'),
+          icon: const Icon(Icons.edit_location_alt_outlined, size: 16, color: AppColors.primary),
+          label: const Text('اختيار يدوياً', style: TextStyle(color: AppColors.primary)),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.black,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          onPressed: () {
+            Navigator.pop(context);
+            context.read<PrayerTimesCubit>().refreshLocation();
+          },
+          child: const Text('تحديد عبر GPS'),
         ),
       ],
     );
@@ -240,21 +243,26 @@ class SettingsPage extends StatelessWidget {
               clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
-                  ListTile(
-                    title: const Text(
-                      'شارك التطبيق',
-                      style: TextStyle(fontWeight: FontWeight.w600),
+                  if (StoreConfig.hasStoreLink) ...[
+                    ListTile(
+                      title: const Text(
+                        'شارك التطبيق',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      leading: const Icon(Icons.share_outlined, color: AppColors.hint),
+                      onTap: _shareApp,
                     ),
-                    leading: const Icon(Icons.share_outlined, color: AppColors.hint),
-                    onTap: _shareApp,
-                  ),
-                  const Divider(color: AppColors.darkBorder, height: 1),
-                  ListTile(
-                    title: const Text('قيم التطبيق', style: TextStyle(fontWeight: FontWeight.w600)),
-                    leading: const Icon(Icons.star_outline, color: AppColors.hint),
-                    onTap: _launchStoreRating,
-                  ),
-                  const Divider(color: AppColors.darkBorder, height: 1),
+                    const Divider(color: AppColors.darkBorder, height: 1),
+                    ListTile(
+                      title: const Text(
+                        'قيم التطبيق',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      leading: const Icon(Icons.star_outline, color: AppColors.hint),
+                      onTap: _launchStoreRating,
+                    ),
+                    const Divider(color: AppColors.darkBorder, height: 1),
+                  ],
 
                   ListTile(
                     title: const Text(

@@ -3,6 +3,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:project_azkar/data/models/user_location.dart';
 import 'package:project_azkar/pages/home/widgets/permission_dialog.dart';
 
+import '../../services/cache_service.dart';
+import '../../utils/app_colors.dart';
+import '../../widgets/app_dialog.dart';
+import '../../widgets/location_picker_sheet.dart';
 import '../settings/cubits/settings_cubit.dart';
 import 'body.dart';
 import 'cubits/prayer_times_cubit.dart';
@@ -16,6 +20,8 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage>
     with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
+  bool _hasShownWelcomeLocationDialog = false;
+
   // Setting this to true tells Flutter not to destroy the widget
   @override
   bool get wantKeepAlive => true;
@@ -33,11 +39,78 @@ class _HomePageState extends State<HomePage>
     }
   }
 
+  /// Shows a friendly one-time setup dialog on first launch before triggering OS permission popups.
+  void _maybeShowWelcomeLocationDialog() {
+    if (!mounted || _hasShownWelcomeLocationDialog || CacheService.getLocationPromptSeen()) {
+      return;
+    }
+    final prayerState = context.read<PrayerTimesCubit>().state;
+    if (prayerState.location != null ||
+        prayerState.locationStatus != LocationStatus.awaitingSetup) {
+      return;
+    }
+
+    _hasShownWelcomeLocationDialog = true;
+    CacheService.cacheLocationPromptSeen(true);
+
+    AppDialog.show(
+      context,
+      icon: Icons.location_on_outlined,
+      iconColor: AppColors.primary,
+      title: 'تحديد موقعك لمواقيت الصلاة',
+      content:
+          'لحساب مواقيت الصلاة بدقة وتفعيل تنبيهات الأذان، يمكنك السماح بتحديد موقعك تلقائياً أو اختيار مدينتك يدوياً.\n\nيُحفظ موقعك على جهازك فقط ولا يُرسل لأي خادم خارجي.',
+      actions: [
+        TextButton(
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          onPressed: () => Navigator.pop(context),
+          child: const Text('لاحقاً', style: TextStyle(color: AppColors.hint)),
+        ),
+        TextButton.icon(
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          onPressed: () {
+            Navigator.pop(context);
+            if (context.mounted) {
+              LocationPickerSheet.show(context);
+            }
+          },
+          icon: const Icon(Icons.edit_location_alt_outlined, size: 16, color: AppColors.primary),
+          label: const Text('اختيار يدوياً', style: TextStyle(color: AppColors.primary)),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.black,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          onPressed: () {
+            Navigator.pop(context);
+            context.read<PrayerTimesCubit>().useGpsLocation();
+          },
+          child: const Text('تحديد عبر GPS'),
+        ),
+      ],
+    );
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _syncNotificationsIfSettled());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncNotificationsIfSettled();
+      _maybeShowWelcomeLocationDialog();
+    });
   }
 
   @override
@@ -65,7 +138,9 @@ class _HomePageState extends State<HomePage>
           listener: (context, state) {
             if (state.location?.source == LocationSource.manual) return;
 
-            if (state.locationStatus == LocationStatus.serviceDisabled) {
+            if (state.locationStatus == LocationStatus.awaitingSetup) {
+              _maybeShowWelcomeLocationDialog();
+            } else if (state.locationStatus == LocationStatus.serviceDisabled) {
               PermissionDialog.show(
                 context,
                 title: 'خدمة الموقع معطلة',
@@ -82,7 +157,8 @@ class _HomePageState extends State<HomePage>
               PermissionDialog.show(
                 context,
                 title: 'صلاحية مرفوضة نهائياً',
-                content: 'التطبيق لا يعمل بدون صلاحية الموقع.',
+                content:
+                    'تم رفض صلاحية الموقع نهائياً. يمكنك تفعيلها من الإعدادات أو اختيار مدينتك يدوياً.',
                 isPermanent: true,
               );
             }

@@ -3,6 +3,7 @@ part of 'prayer_times_cubit.dart';
 /// Represents the lifecycle stage of location acquisition for UI feedback and listeners.
 enum LocationStatus {
   initial,
+  awaitingSetup,
   loading,
   success,
   serviceDisabled,

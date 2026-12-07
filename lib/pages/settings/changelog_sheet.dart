@@ -85,7 +85,7 @@ class _ChangelogSheetContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final newCount = currentRelease.length;
+    final newCount = currentRelease.where((entry) => entry.type == ChangeType.newFeature).length;
     final fixesCount = currentRelease.where((entry) => entry.type == ChangeType.fix).length;
     final tweaksCount = currentRelease.where((entry) => entry.type == ChangeType.tweak).length;
 

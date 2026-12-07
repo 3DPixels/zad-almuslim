@@ -20,6 +20,7 @@ class _FakeLocationService extends LocationService {
 
   Completer<Position?>? pendingPositionCompleter;
   int getCurrentPositionCalls = 0;
+  int requestPermissionCalls = 0;
 
   @override
   Future<bool> isServiceEnabled() async => serviceEnabled;
@@ -28,7 +29,10 @@ class _FakeLocationService extends LocationService {
   Future<LocationPermission> checkPermission() async => checkPermResult;
 
   @override
-  Future<LocationPermission> requestPermission() async => requestPermResult;
+  Future<LocationPermission> requestPermission() async {
+    requestPermissionCalls++;
+    return requestPermResult;
+  }
 
   @override
   Future<Position?> getCurrentPosition() async {
@@ -111,19 +115,31 @@ void main() {
     await cubit.close();
   });
 
-  test('cold start without cache + permission denied / permanent / null keeps location null', () async {
+  test('cold start without cache + permission not granted emits awaitingSetup without prompting OS', () async {
     fakeLoc.checkPermResult = LocationPermission.denied;
     fakeLoc.requestPermResult = LocationPermission.denied;
     final cubit = createCubit();
     await cubit.initialize();
+
+    expect(cubit.state.location, isNull);
+    expect(cubit.state.locationStatus, LocationStatus.awaitingSetup);
+    expect(fakeLoc.requestPermissionCalls, 0);
+
+    // User taps GPS button -> prompts and transitions to permissionDenied
+    await cubit.useGpsLocation();
+    expect(fakeLoc.requestPermissionCalls, 1);
     expect(cubit.state.location, isNull);
     expect(cubit.state.locationStatus, LocationStatus.permissionDenied);
     await cubit.close();
 
+    // Denied forever on cold start also waits quietly until user initiates GPS
+    fakeLoc.requestPermissionCalls = 0;
     fakeLoc.checkPermResult = LocationPermission.deniedForever;
     final cubit2 = createCubit();
     await cubit2.initialize();
-    expect(cubit2.state.location, isNull);
+    expect(cubit2.state.locationStatus, LocationStatus.awaitingSetup);
+    expect(fakeLoc.requestPermissionCalls, 0);
+    await cubit2.useGpsLocation();
     expect(
       cubit2.state.locationStatus,
       LocationStatus.permissionPermanentlyDenied,
@@ -137,6 +153,27 @@ void main() {
     expect(cubit3.state.location, isNull);
     expect(cubit3.state.locationStatus, LocationStatus.error);
     await cubit3.close();
+  });
+
+  test('onAppResumed recovers automatically from awaitingSetup when permission is granted in settings', () async {
+    fakeLoc.checkPermResult = LocationPermission.denied;
+    final cubit = createCubit();
+    await cubit.initialize();
+    expect(cubit.state.locationStatus, LocationStatus.awaitingSetup);
+
+    // User grants permission in OS settings and returns to app
+    fakeLoc.checkPermResult = LocationPermission.whileInUse;
+    fakeLoc.positionResult = _pos(30.0444, 31.2357);
+    fakeLoc.placemarkResult = const Placemark(
+      locality: 'القاهرة',
+      country: 'مصر',
+      isoCountryCode: 'EG',
+    );
+
+    await cubit.onAppResumed();
+    expect(cubit.state.locationStatus, LocationStatus.success);
+    expect(cubit.state.location!.city, 'القاهرة');
+    await cubit.close();
   });
 
   test('cached GPS location loads immediately before live GPS completes and ignores incomplete cache', () async {
@@ -172,7 +209,7 @@ void main() {
     await cubit.close();
   });
 
-  test('offline geocoding within 30km preserves cached names; >30km does not overwrite cache', () async {
+  test('offline geocoding matches near cache, falls back to nearest preset city, and avoids overwriting cache when remote', () async {
     await CacheService.cacheUserLocation(
       const UserLocation(
         latitude: 30.0444,
@@ -193,12 +230,20 @@ void main() {
     expect(cubit.state.location!.countryCode, 'EG');
     expect(CacheService.getUserLocation()!.latitude, 30.0500);
 
-    // 2. >30km away (Alexandria) while offline: uses live coords, keeps Cairo in cache
+    // 2. >30km away near Alexandria while offline: matches nearest preset city & caches it
     fakeLoc.positionResult = _pos(31.2001, 29.9187);
+    await cubit.refreshLocation();
+    expect(cubit.state.location!.city, 'الإسكندرية');
+    expect(cubit.state.location!.country, 'مصر');
+    expect(cubit.state.location!.countryCode, 'EG');
+    expect(CacheService.getUserLocation()!.city, 'الإسكندرية');
+
+    // 3. Far from any preset city (ocean 0,0) while offline: uses live coords, keeps Alexandria in cache
+    fakeLoc.positionResult = _pos(0.0, 0.0);
     await cubit.refreshLocation();
     expect(cubit.state.location!.city, 'موقعك الحالي');
     expect(cubit.state.location!.country, 'غير معروف');
-    expect(CacheService.getUserLocation()!.city, 'القاهرة');
+    expect(CacheService.getUserLocation()!.city, 'الإسكندرية');
     await cubit.close();
   });
 

@@ -5,6 +5,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:project_azkar/utils/app_colors.dart';
 import 'package:project_azkar/utils/app_fonts.dart';
 import 'package:project_azkar/utils/app_images.dart';
+import 'package:project_azkar/utils/store_config.dart';
 import 'package:project_azkar/utils/url_helper.dart';
 import 'package:project_azkar/widgets/app_snack_bar.dart';
 import 'package:reel_text/reel_text.dart';
@@ -21,8 +22,6 @@ class _DeveloperPortfolioPageState extends State<DeveloperPortfolioPage> {
   static const String _linkedInUrl = 'https://www.linkedin.com/in/ammar-ahmad-ismail-24bb24vv';
   static const String _githubUrl = 'https://github.com/3dpixels';
   static const String _repoUrl = 'https://github.com/3dpixels/zad-almuslim';
-  static const String _playStoreUrl =
-      'https://play.google.com/store/apps/details?id=com.ammarismail.zad_almuslim';
 
   static const String _sapStoreUrl =
       'https://www.sap.com/products/technology-platform/partners/the-expert-client-hub.html?countryCode=US';
@@ -504,22 +503,27 @@ class _DeveloperPortfolioPageState extends State<DeveloperPortfolioPage> {
                   label: const Text('GitHub', style: TextStyle(fontSize: 13)),
                 ),
               ),
-              Expanded(
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  onPressed: () => _launchSafely(() => UrlHelper.launchWebUrl(_playStoreUrl)),
-                  icon: const Icon(Icons.shop_rounded, size: 17),
-                  label: const Text(
-                    'Google Play',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+              if (StoreConfig.hasStoreLink)
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: () =>
+                        _launchSafely(() => UrlHelper.launchWebUrl(StoreConfig.storeUrl!)),
+                    icon: Icon(
+                      StoreConfig.isHuawei ? Icons.shopping_bag_rounded : Icons.shop_rounded,
+                      size: 17,
+                    ),
+                    label: Text(
+                      StoreConfig.storeLabel!,
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
           const Padding(

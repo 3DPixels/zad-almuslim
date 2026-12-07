@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Required to fetch the user's city -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Required for Android's native LocationManager fallback on HMS-only devices without GMS -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- Required for Reverse Geocoding to get the city name string -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Required for prayer times notifications -->

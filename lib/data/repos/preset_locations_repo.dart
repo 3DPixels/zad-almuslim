@@ -1,3 +1,5 @@
+import 'package:geolocator/geolocator.dart';
+
 import '../../extensions/string_extensions.dart';
 import '../models/preset_location.dart';
 
@@ -1107,5 +1109,32 @@ sealed class PresetLocationsRepo {
 
     // Return direct city matches first, followed by remaining cities of matched countries.
     return [...cityMatches, ...countryOnlyMatches];
+  }
+
+  /// Finds the nearest preset city to [latitude]/[longitude] within [maxDistanceKm],
+  /// or `null` if no catalog city lies within that radius.
+  static PresetLocationMatch? findNearestCity(
+    double latitude,
+    double longitude, {
+    double maxDistanceKm = 100.0,
+  }) {
+    PresetLocationMatch? bestMatch;
+    double bestDistanceKm = double.infinity;
+
+    for (final country in countries) {
+      for (final city in country.cities) {
+        final distanceKm =
+            Geolocator.distanceBetween(latitude, longitude, city.latitude, city.longitude) / 1000.0;
+        if (distanceKm < bestDistanceKm) {
+          bestDistanceKm = distanceKm;
+          bestMatch = PresetLocationMatch(country: country, city: city);
+        }
+      }
+    }
+
+    if (bestMatch != null && bestDistanceKm <= maxDistanceKm) {
+      return bestMatch;
+    }
+    return null;
   }
 }

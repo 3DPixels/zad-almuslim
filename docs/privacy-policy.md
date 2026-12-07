@@ -6,15 +6,15 @@ This privacy policy applies to the زاد المسلم app for mobile devices, t
 The Service Provider does not collect, store, or transmit personal information, behavioral analytics, or usage statistics (such as pages visited, time spent, or IP addresses). Any data required for the Application to function properly—such as your last known coordinates used to calculate offline prayer times—is cached entirely locally on your device and is never transmitted to the Service Provider.
 
 **Location Information**
-The Application requests access to your device's approximate location solely for the purpose of calculating accurate, localized Islamic prayer times and determining your city name. This process utilizes native device services (such as Google Play Services). The Service Provider does not collect, store, or transmit your location data to any personal external servers or third-party marketing companies.
+The Application requests access to your device's location solely for the purpose of calculating accurate, localized Islamic prayer times and determining your city name. This process utilizes your device's native operating system location services (such as Android OS location services, Google Play Services on GMS devices, or Huawei Mobile Services on HMS devices). You may also choose your city manually without granting location permission. The Service Provider does not collect, store, or transmit your location data to any personal external servers or third-party marketing companies.
 
 **Local Notifications**
 The Application requests permission to schedule exact alarms in order to deliver timely prayer and azkar notifications. These notifications are scheduled, triggered, and managed entirely locally by your device's operating system. No data regarding your notification preferences or schedule is transmitted to the Service Provider.
 
 **Third Party Access**
-The Application does not share, sell, or transmit your data to third-party analytics or advertising networks. The only third-party interaction occurs through your device's native operating system (specifically Google Play Services) solely for the purpose of reverse-geocoding (converting your coordinates into a readable city name). 
+The Application does not share, sell, or transmit your data to third-party analytics or advertising networks. The only third-party interaction occurs through your device's native operating system geocoding services (such as Android's built-in Geocoder, Google Play Services on GMS devices, or Huawei/OS location services on HMS devices) solely for the purpose of reverse-geocoding (converting your coordinates into a readable city name).
 
-Below is the link to the Privacy Policy of the third-party service provider utilized natively by the Application:
+Below is the link to the Privacy Policy of the platform service provider when utilized natively by Android GMS devices:
 *   [Google Play Services](https://policies.google.com/privacy)
 
 **Your Rights & California Privacy Rights (CCPA/CPRA)**

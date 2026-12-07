@@ -275,11 +275,15 @@ class _EmptyLocationContent extends StatelessWidget {
     final bool isFetching =
         state.locationStatus == LocationStatus.initial ||
         state.locationStatus == LocationStatus.loading;
+    final bool isAwaitingSetup = state.locationStatus == LocationStatus.awaitingSetup;
     final double iconSize = 18.0 * textScale;
 
     final String actionLabel;
     final VoidCallback onAction;
-    if (state.locationStatus == LocationStatus.serviceDisabled) {
+    if (isAwaitingSetup) {
+      actionLabel = 'تحديد عبر GPS';
+      onAction = () => context.read<PrayerTimesCubit>().useGpsLocation();
+    } else if (state.locationStatus == LocationStatus.serviceDisabled) {
       actionLabel = 'تفعيل خدمة الموقع';
       onAction = () => Geolocator.openLocationSettings();
     } else if (state.locationStatus ==
@@ -291,6 +295,16 @@ class _EmptyLocationContent extends StatelessWidget {
       onAction = () => context.read<PrayerTimesCubit>().refreshLocation();
     }
 
+    final Color statusColor = (isFetching || isAwaitingSetup) ? AppColors.primary : Colors.orange;
+    final String titleText = isFetching
+        ? 'جاري تحديد الموقع...'
+        : (isAwaitingSetup ? 'حدد موقعك لعرض المواقيت' : 'لم يتم تحديد الموقع');
+    final String subtitleText = isFetching
+        ? 'سيتم عرض مواقيت الصلاة فور تحديد موقعك'
+        : (isAwaitingSetup
+            ? 'اسمح بتحديد موقعك تلقائياً أو اختر مدينتك يدوياً لحساب مواقيت الصلاة بدقة'
+            : 'يرجى تفعيل خدمة الموقع لحساب مواقيت الصلاة بدقة');
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 10,
@@ -300,10 +314,8 @@ class _EmptyLocationContent extends StatelessWidget {
           children: [
             Flexible(
               child: Text(
-                isFetching ? 'جاري تحديد الموقع...' : 'لم يتم تحديد الموقع',
-                style: locationStyle?.copyWith(
-                  color: isFetching ? AppColors.primary : Colors.orange,
-                ),
+                titleText,
+                style: locationStyle?.copyWith(color: statusColor),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -318,9 +330,9 @@ class _EmptyLocationContent extends StatelessWidget {
               )
             else
               Icon(
-                Icons.location_off_outlined,
+                isAwaitingSetup ? Icons.location_on_outlined : Icons.location_off_outlined,
                 size: iconSize,
-                color: Colors.orange,
+                color: statusColor,
               ),
           ],
         ),
@@ -329,9 +341,7 @@ class _EmptyLocationContent extends StatelessWidget {
           style: hijriStyle,
         ),
         Text(
-          isFetching
-              ? 'سيتم عرض مواقيت الصلاة فور تحديد موقعك'
-              : 'يرجى تفعيل خدمة الموقع لحساب مواقيت الصلاة بدقة',
+          subtitleText,
           style: Theme.of(
             context,
           ).textTheme.bodyMedium?.copyWith(color: Colors.white70),

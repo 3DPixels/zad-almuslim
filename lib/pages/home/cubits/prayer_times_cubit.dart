@@ -7,6 +7,7 @@ import 'package:project_azkar/data/models/preset_location.dart';
 import 'package:project_azkar/data/models/user_location.dart';
 import 'package:project_azkar/pages/home/models/prayer_time_model.dart';
 
+import '../../../data/repos/preset_locations_repo.dart';
 import '../../../extensions/date_time_extensions.dart';
 import '../../../services/adhan_service.dart';
 import '../../../services/cache_service.dart';
@@ -68,9 +69,18 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
       if (cached.source == LocationSource.manual) {
         return;
       }
+    } else {
+      // On first launch with no saved location, avoid firing the OS permission popup on cold start.
+      final permission = await _locationService.checkPermission();
+      if (isClosed) return;
+      if (permission != LocationPermission.whileInUse &&
+          permission != LocationPermission.always) {
+        _safeEmit(state.copyWith(locationStatus: LocationStatus.awaitingSetup));
+        return;
+      }
     }
 
-    // Fetch live GPS (either on first launch or to refresh cached GPS in the background).
+    // Fetch live GPS (either on first launch if already permitted, or to refresh cached GPS).
     await _fetchGpsLocation(isManualRefresh: false);
   }
 
@@ -290,7 +300,24 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
       return (location: resolved, shouldCache: true);
     }
 
-    // Case 3: Offline and no nearby cache -> use live coords without overwriting good cache on disk.
+    // Case 2b: Offline / HMS device without Geocoder backend -> match nearest preset city within 100 km.
+    final nearestMatch = PresetLocationsRepo.findNearestCity(
+      position.latitude,
+      position.longitude,
+    );
+    if (nearestMatch != null) {
+      final resolved = UserLocation(
+        latitude: position.latitude,
+        longitude: position.longitude,
+        city: nearestMatch.city.nameAr,
+        country: nearestMatch.country.nameAr,
+        countryCode: nearestMatch.country.code,
+        source: LocationSource.gps,
+      );
+      return (location: resolved, shouldCache: true);
+    }
+
+    // Case 3: Offline and no nearby cache or preset match -> use live coords without overwriting good cache on disk.
     return (
       location: UserLocation(
         latitude: position.latitude,
@@ -502,8 +529,9 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
       return;
     }
 
-    // 4. Silently recover if a previous permission/service error was resolved in OS Settings.
+    // 4. Silently recover if a previous permission/service error (or awaitingSetup) was resolved in OS Settings.
     final isRecoverableError =
+        state.locationStatus == LocationStatus.awaitingSetup ||
         state.locationStatus == LocationStatus.serviceDisabled ||
         state.locationStatus == LocationStatus.permissionDenied ||
         state.locationStatus ==
