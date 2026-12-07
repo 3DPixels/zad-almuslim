@@ -1,6 +1,16 @@
 import 'app_sounds.dart';
 
-enum DuaTime { day, night, afterPrayer, beforeSleep, afterSleep }
+enum DuaTime {
+  day,
+  night,
+  afterPrayer,
+  beforeSleep,
+  afterSleep;
+
+  /// Only morning and evening azkar persist daily progress across sessions
+  /// and display completion progress on the home screen.
+  bool get canPersistDaily => this == DuaTime.day || this == DuaTime.night;
+}
 
 enum DuaType { ayah, dua }
 

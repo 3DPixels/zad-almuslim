@@ -7,97 +7,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/models/schedule_fingerprint.dart';
 import '../data/models/user_location.dart';
 import '../utils/enums.dart';
-
-/// Abstraction over the underlying key-value storage so production uses
-/// [SharedPreferencesWithCache] while unit tests can swap in an in-memory map.
-sealed class _KeyValueStore {
-  double? getDouble(String key);
-  Future<void> setDouble(String key, double value);
-  String? getString(String key);
-  Future<void> setString(String key, String value);
-  int? getInt(String key);
-  Future<void> setInt(String key, int value);
-  bool? getBool(String key);
-  Future<void> setBool(String key, bool value);
-  Future<void> remove(String key);
-}
-
-/// Production [_KeyValueStore] adapter backed by [SharedPreferencesWithCache].
-class _SharedPrefsStore implements _KeyValueStore {
-  final SharedPreferencesWithCache _prefs;
-
-  _SharedPrefsStore(this._prefs);
-
-  @override
-  double? getDouble(String key) => _prefs.getDouble(key);
-
-  @override
-  Future<void> setDouble(String key, double value) => _prefs.setDouble(key, value);
-
-  @override
-  String? getString(String key) => _prefs.getString(key);
-
-  @override
-  Future<void> setString(String key, String value) => _prefs.setString(key, value);
-
-  @override
-  int? getInt(String key) => _prefs.getInt(key);
-
-  @override
-  Future<void> setInt(String key, int value) => _prefs.setInt(key, value);
-
-  @override
-  bool? getBool(String key) => _prefs.getBool(key);
-
-  @override
-  Future<void> setBool(String key, bool value) => _prefs.setBool(key, value);
-
-  @override
-  Future<void> remove(String key) => _prefs.remove(key);
-}
-
-/// Pure-Dart [_KeyValueStore] backed by an in-memory map for unit testing without platform channels.
-class _InMemoryStore implements _KeyValueStore {
-  /// In-memory key-value dictionary simulating disk storage during tests.
-  final Map<String, Object> _data;
-
-  _InMemoryStore([
-    Map<String, Object>? initial, // Optional pre-populated cache entries for test setup.
-  ]) : _data = {...?initial};
-
-  @override
-  double? getDouble(String key) => (_data[key] as num?)?.toDouble();
-
-  @override
-  Future<void> setDouble(String key, double value) async => _data[key] = value;
-
-  @override
-  String? getString(String key) => _data[key] as String?;
-
-  @override
-  Future<void> setString(String key, String value) async => _data[key] = value;
-
-  @override
-  int? getInt(String key) => _data[key] as int?;
-
-  @override
-  Future<void> setInt(String key, int value) async => _data[key] = value;
-
-  @override
-  bool? getBool(String key) => _data[key] as bool?;
-
-  @override
-  Future<void> setBool(String key, bool value) async => _data[key] = value;
-
-  @override
-  Future<void> remove(String key) async => _data.remove(key);
-}
+import 'key_value_store.dart';
 
 sealed class CacheService {
-  static late SharedPreferencesWithCache prefsWithCache;
+  /// Active key-value backend shared across cache services (production prefs or test store).
+  static late KeyValueStore _store;
 
-  /// Active key-value backend (production prefs or test in-memory store).
-  static late _KeyValueStore _store;
+  /// Shared key-value backend initialized by [init] or [initForTesting].
+  static KeyValueStore get store => _store;
 
   static const _latKey = 'user_lat';
   static const _lngKey = 'user_lng';
@@ -114,16 +31,16 @@ sealed class CacheService {
 
   /// Initializes [SharedPreferencesWithCache] and binds the production store before `runApp()`.
   static Future<void> init() async {
-    prefsWithCache = await SharedPreferencesWithCache.create(
+    final prefsWithCache = await SharedPreferencesWithCache.create(
       cacheOptions: const SharedPreferencesWithCacheOptions(),
     );
-    _store = _SharedPrefsStore(prefsWithCache);
+    _store = SharedPrefsStore(prefsWithCache);
   }
 
   /// Initializes an isolated in-memory backing store for unit tests.
   @visibleForTesting
   static void initForTesting([Map<String, Object>? initialValues]) {
-    _store = _InMemoryStore(initialValues);
+    _store = InMemoryStore(initialValues);
   }
 
   // --- Location ---

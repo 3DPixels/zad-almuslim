@@ -120,11 +120,16 @@ class _HomeAzkarGridState extends State<HomeAzkarGrid> with WidgetsBindingObserv
 
   Widget _buildCard(BuildContext context, AzkarCardData card) {
     final supplications = ZekrRepo.getAzkarByTime(card.duaTime);
-    final dailyProgress = AzkarCacheService.getDailyProgress(card.duaTime, supplications.length);
-
-    final progressText = dailyProgress.completedZekr > 0
-        ? '${dailyProgress.completedZekr}/${dailyProgress.totalZekr} مكتمل'
-        : card.subtitle;
+    String progressText = card.subtitle;
+    if (card.duaTime.canPersistDaily) {
+      final dailyProgress = AzkarCacheService.getDailyProgress(
+        card.duaTime,
+        supplications.length,
+      );
+      if (dailyProgress.completedZekr > 0) {
+        progressText = '${dailyProgress.completedZekr}/${dailyProgress.totalZekr} مكتمل';
+      }
+    }
 
     return Expanded(
       child: GradientCard(
@@ -149,9 +154,12 @@ class _HomeAzkarGridState extends State<HomeAzkarGrid> with WidgetsBindingObserv
           setState(() {}); // Refresh cards with today's updated progress
 
           if (readInSession != null && readInSession > 0) {
+            final message = card.duaTime.canPersistDaily
+                ? 'أحسنت! قرأت ${readInSession.toArabic()} ذكر وتم حفظ تقدمك'
+                : 'أحسنت! قرأت ${readInSession.toArabic()} ذكر وتمت إضافتها لمجموعك';
             AppSnackBar.show(
               context: this.context,
-              message: 'أحسنت! قرأت ${readInSession.toArabic()} ذكر وتم حفظ تقدمك',
+              message: message,
               icon: Icons.bookmark_added_rounded,
               duration: const Duration(seconds: 3),
             );

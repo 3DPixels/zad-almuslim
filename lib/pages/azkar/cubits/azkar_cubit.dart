@@ -19,10 +19,12 @@ class AzkarCubit extends Cubit<AzkarState> {
     if (!isClosed) emit(newState);
   }
 
-  /// Builds the initial [AzkarState] from cached daily progress when available.
+  /// Builds the initial [AzkarState] from cached daily progress when supported and available.
   static AzkarState _hydrateInitialState(List<DuaModel> supplications, DuaTime duaTime) {
-    final saved = AzkarCacheService.getDailyProgress(duaTime, supplications.length);
-    final hasMatchingCache = saved.entries.length == supplications.length;
+    final saved = duaTime.canPersistDaily
+        ? AzkarCacheService.getDailyProgress(duaTime, supplications.length)
+        : null;
+    final hasMatchingCache = saved != null && saved.entries.length == supplications.length;
 
     final items = List<ZekrStateItem>.generate(supplications.length, (i) {
       final dua = supplications[i];
@@ -51,16 +53,20 @@ class AzkarCubit extends Cubit<AzkarState> {
     return AzkarState(items: items);
   }
 
-  /// Persists the current [items] snapshot and adds [lifetimeDelta] to the lifetime total.
-  Future<void> _persist(List<ZekrStateItem> items, {int lifetimeDelta = 0}) async {
-    final entries = items
-        .map((e) => SavedZekrEntry(isCompleted: e.isCompleted, readReps: e.readReps))
-        .toList();
-
-    await AzkarCacheService.cacheDailyProgress(duaTime: duaTime, entries: entries);
+  /// Persists daily progress (for morning/night only) and updates the lifetime count.
+  ///
+  /// Invoked before emitting state so the write-through store reflects the new
+  /// totals synchronously before listeners navigate to [CompletionPage] or pop.
+  void _persist(List<ZekrStateItem> items, {int lifetimeDelta = 0}) {
+    if (duaTime.canPersistDaily) {
+      final entries = items
+          .map((e) => SavedZekrEntry(isCompleted: e.isCompleted, readReps: e.readReps))
+          .toList();
+      AzkarCacheService.cacheDailyProgress(duaTime: duaTime, entries: entries);
+    }
 
     if (lifetimeDelta != 0) {
-      await AzkarCacheService.addToLifetimeAzkarCount(lifetimeDelta);
+      AzkarCacheService.addToLifetimeAzkarCount(lifetimeDelta);
     }
   }
 
@@ -83,10 +89,10 @@ class AzkarCubit extends Cubit<AzkarState> {
 
     if (skippedReps == 0) return;
 
+    _persist(updatedItems, lifetimeDelta: skippedReps);
     _safeEmit(
       state.copyWith(items: updatedItems, sessionRepsRead: state.sessionRepsRead + skippedReps),
     );
-    _persist(updatedItems, lifetimeDelta: skippedReps);
   }
 
   /// Decrements [supplication] by 1 tap in List view, persisting once it reaches 0.
@@ -116,14 +122,13 @@ class AzkarCubit extends Cubit<AzkarState> {
 
     if (!didChange) return;
 
-    _safeEmit(
-      state.copyWith(items: updatedItems, sessionRepsRead: state.sessionRepsRead + completedReps),
-    );
-
     // Only persist and add to lifetime total once the whole zekr is finished
     if (completedReps > 0) {
       _persist(updatedItems, lifetimeDelta: completedReps);
     }
+    _safeEmit(
+      state.copyWith(items: updatedItems, sessionRepsRead: state.sessionRepsRead + completedReps),
+    );
   }
 
   /// Decrements the card at [index] in Single view, or cycles `recountRemaining` if already done.
@@ -166,13 +171,12 @@ class AzkarCubit extends Cubit<AzkarState> {
     final updatedItems = List<ZekrStateItem>.from(state.items);
     updatedItems[index] = updatedItem;
 
-    _safeEmit(
-      state.copyWith(items: updatedItems, sessionRepsRead: state.sessionRepsRead + completedReps),
-    );
-
     if (completedReps > 0) {
       _persist(updatedItems, lifetimeDelta: completedReps);
     }
+    _safeEmit(
+      state.copyWith(items: updatedItems, sessionRepsRead: state.sessionRepsRead + completedReps),
+    );
     return hitZero;
   }
 
@@ -205,9 +209,9 @@ class AzkarCubit extends Cubit<AzkarState> {
     }).toList();
 
     if (!didUndo) return;
-    _safeEmit(state.copyWith(items: updatedItems));
     // Persist the uncompleted status in daily progress; lifetimeDelta stays 0
     _persist(updatedItems);
+    _safeEmit(state.copyWith(items: updatedItems));
   }
 
   /// Resets all completed or partially tapped items back to unread while keeping credited reps.
@@ -227,8 +231,8 @@ class AzkarCubit extends Cubit<AzkarState> {
         )
         .toList();
 
-    _safeEmit(state.copyWith(items: updatedItems, showReadList: false));
     _persist(updatedItems); // lifetimeDelta stays 0
+    _safeEmit(state.copyWith(items: updatedItems, showReadList: false));
   }
 
   /// Toggles `AzkarList` between remaining items (`false`) and completed items (`true`).

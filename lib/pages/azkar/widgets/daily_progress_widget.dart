@@ -10,6 +10,8 @@ class DailyProgressWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final canPersistDaily = context.read<AzkarCubit>().duaTime.canPersistDaily;
+
     // Rebuilds ONLY this small widget when any of these 3 values change
     final data = context.select(
       (AzkarCubit cubit) => (
@@ -23,7 +25,10 @@ class DailyProgressWidget extends StatelessWidget {
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [const Text('التقدم اليومي'), Text('${data.completed}/${data.total}')],
+          children: [
+            Text(canPersistDaily ? 'التقدم اليومي' : 'التقدم'),
+            Text('${data.completed}/${data.total}'),
+          ],
         ),
         const SizedBox(height: 8),
         TweenAnimationBuilder<double>(
