@@ -43,6 +43,7 @@ final List<ChangelogItem> currentRelease = [
     text:
         'تطوير شامل لنظام الموقع والإشعارات: منع إشعارات الموقع غير المحدد، دعم التوقيت الصيفي والمناطق الزمنية، وإصلاح تعليق مؤشر التحميل عند العودة للتطبيق.',
   ),
+  ChangelogItem(type: ChangeType.fix, text: 'إصلاح مشكلة تتبع اذكار  الصباح و المساء فقط.'),
 ];
 
 final List<ChangelogItem> upcomingFeatures = [
