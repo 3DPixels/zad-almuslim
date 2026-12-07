@@ -28,9 +28,6 @@ class ZekrStateItem {
     required this.recountRemaining,
   });
 
-  /// Convenience alias indicating whether this zekr is marked as read.
-  bool get isRead => isCompleted;
-
   /// Count displayed on the counter button in `AzkarSingle`.
   int get singleDisplayCount => isCompleted ? recountRemaining : currentCount;
 
@@ -66,10 +63,10 @@ class AzkarState {
   const AzkarState({required this.items, this.showReadList = false, this.sessionRepsRead = 0});
 
   /// Subset of [items] that have not been completed yet.
-  List<ZekrStateItem> get unreadItems => items.where((e) => !e.isRead).toList();
+  List<ZekrStateItem> get unreadItems => items.where((e) => !e.isCompleted).toList();
 
   /// Subset of [items] that have already been completed.
-  List<ZekrStateItem> get readItems => items.where((e) => e.isRead).toList();
+  List<ZekrStateItem> get readItems => items.where((e) => e.isCompleted).toList();
 
   /// Total number of zekr items in this category.
   int get totalZekr => items.length;

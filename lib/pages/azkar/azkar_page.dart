@@ -236,7 +236,7 @@ class _AzkarPageBodyState extends State<_AzkarPageBody> {
                     _AnimatedTabSlot(
                       isActive: _selectedIndex == 1,
                       inactiveOffset: Offset(0.06 * dir, 0),
-                      child: const AzkarSingle(),
+                      child: AzkarSingle(isActive: _selectedIndex == 1),
                     ),
                   ],
                 ),

@@ -128,8 +128,10 @@ class AzkarCubit extends Cubit<AzkarState> {
 
   /// Decrements the card at [index] in Single view, or cycles `recountRemaining` if already done.
   ///
+  /// When [willAutoAdvance] is `false` (e.g., last card), hitting 0 resets `recountRemaining`
+  /// to `targetCount` immediately so the counter never stays stuck at 0.
   /// Returns `true` when the counter reaches `0` (either completing or finishing a recount).
-  bool decrementSingleCount(int index) {
+  bool decrementSingleCount(int index, {bool willAutoAdvance = true}) {
     if (index < 0 || index >= state.items.length) return false;
     final item = state.items[index];
 
@@ -150,14 +152,15 @@ class AzkarCubit extends Cubit<AzkarState> {
         currentCount: nextCount,
         isCompleted: done,
         readReps: done ? item.readReps + item.targetCount : item.readReps,
-        recountRemaining: done ? 0 : item.recountRemaining,
+        recountRemaining: done ? (willAutoAdvance ? 0 : item.targetCount) : item.recountRemaining,
       );
     } else {
       // Already completed: allow recounting in Single without adding reps
       final base = item.recountRemaining == 0 ? item.targetCount : item.recountRemaining;
       final nextRecount = (base - 1).clamp(0, item.targetCount);
       hitZero = nextRecount == 0;
-      updatedItem = item.copyWith(recountRemaining: nextRecount);
+      final effectiveRecount = (hitZero && !willAutoAdvance) ? item.targetCount : nextRecount;
+      updatedItem = item.copyWith(recountRemaining: effectiveRecount);
     }
 
     final updatedItems = List<ZekrStateItem>.from(state.items);
