@@ -74,15 +74,6 @@ class _AzkarSingleState extends State<AzkarSingle> {
     super.dispose();
   }
 
-  void _jumpToPage(int targetIndex) {
-    _advanceToken++;
-    _isAutoAdvancing = false;
-    setState(() => _currentIndex = targetIndex);
-    if (_pageController.hasClients) {
-      _pageController.jumpToPage(targetIndex);
-    }
-  }
-
   void _onPageChanged(int newIndex) {
     final previousIndex = _currentIndex;
     _advanceToken++;
@@ -150,140 +141,132 @@ class _AzkarSingleState extends State<AzkarSingle> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocListener<AzkarCubit, AzkarState>(
-      listenWhen: (previous, current) => previous.completedZekr > 0 && current.completedZekr == 0,
-      listener: (context, state) {
-        if (state.items.isNotEmpty) {
-          _jumpToPage(0);
+    return BlocBuilder<AzkarCubit, AzkarState>(
+      builder: (context, state) {
+        if (state.items.isEmpty) {
+          return const Center(
+            child: Text('لا توجد أذكار', style: TextStyle(fontSize: 18, color: Colors.white70)),
+          );
         }
-      },
-      child: BlocBuilder<AzkarCubit, AzkarState>(
-        builder: (context, state) {
-          if (state.items.isEmpty) {
-            return const Center(
-              child: Text('لا توجد أذكار', style: TextStyle(fontSize: 18, color: Colors.white70)),
-            );
-          }
 
-          final safeIndex = _currentIndex.clamp(0, state.items.length - 1);
-          final currentItem = state.items[safeIndex];
-          final canUndo =
-              currentItem.isCompleted || currentItem.currentCount != currentItem.targetCount;
-          final canSkip = !currentItem.isCompleted;
+        final safeIndex = _currentIndex.clamp(0, state.items.length - 1);
+        final currentItem = state.items[safeIndex];
+        final canUndo =
+            currentItem.isCompleted || currentItem.currentCount != currentItem.targetCount;
+        final canSkip = !currentItem.isCompleted;
 
-          return SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 16.0, bottom: 20.0),
-              child: Column(
-                children: [
-                  // Centered Carousel with Peeking Adjacent Cards
-                  Expanded(
-                    child: PageView.builder(
-                      controller: _pageController,
-                      padEnds: true,
-                      itemCount: state.items.length,
-                      onPageChanged: _onPageChanged,
-                      itemBuilder: (context, index) {
-                        final item = state.items[index];
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 16.0, bottom: 20.0),
+            child: Column(
+              children: [
+                // Centered Carousel with Peeking Adjacent Cards
+                Expanded(
+                  child: PageView.builder(
+                    controller: _pageController,
+                    padEnds: true,
+                    itemCount: state.items.length,
+                    onPageChanged: _onPageChanged,
+                    itemBuilder: (context, index) {
+                      final item = state.items[index];
 
-                        return AnimatedBuilder(
-                          animation: _pageController,
-                          builder: (context, child) {
-                            double page = safeIndex.toDouble();
-                            if (_pageController.position.hasContentDimensions) {
-                              page = _pageController.page ?? safeIndex.toDouble();
-                            }
-                            final distance = (page - index).abs().clamp(0.0, 1.0);
-                            final scale = 1.0 - (distance * 0.06);
-                            final opacity = 1.0 - (distance * 0.45);
+                      return AnimatedBuilder(
+                        animation: _pageController,
+                        builder: (context, child) {
+                          double page = safeIndex.toDouble();
+                          if (_pageController.position.hasContentDimensions) {
+                            page = _pageController.page ?? safeIndex.toDouble();
+                          }
+                          final distance = (page - index).abs().clamp(0.0, 1.0);
+                          final scale = 1.0 - (distance * 0.06);
+                          final opacity = 1.0 - (distance * 0.45);
 
-                            return Transform.scale(
-                              scale: scale,
-                              child: Opacity(opacity: opacity, child: child),
-                            );
-                          },
-                          child: Center(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 6.0),
-                              child: AzkarSingleCard(
-                                supplication: item.supplication,
-                                isCompleted: item.isCompleted,
-                                cardNumber: index + 1,
-                                totalCards: state.items.length,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // Undo, Counter, and Skip Controls
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    spacing: 28,
-                    children: [
-                      _SideActionButton(
-                        icon: Icons.undo_rounded,
-                        label: 'تراجع',
-                        enabled: canUndo,
-                        onTap: () => _onUndoTap(currentItem),
-                      ),
-                      GestureDetector(
-                        onTap: () => _onCounterTap(state.items.length),
-                        child: Container(
-                          width: 90,
-                          height: 90,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: AppColors.primary,
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.primary.withValues(alpha: 0.35),
-                                blurRadius: 18,
-                                spreadRadius: 2,
-                              ),
-                            ],
-                          ),
-                          alignment: Alignment.center,
-                          child: ReelText(
-                            '${currentItem.singleDisplayCount}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 36,
-                              fontWeight: FontWeight.bold,
+                          return Transform.scale(
+                            scale: scale,
+                            child: Opacity(opacity: opacity, child: child),
+                          );
+                        },
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6.0),
+                            child: AzkarSingleCard(
+                              supplication: item.supplication,
+                              isCompleted: item.isCompleted,
+                              cardNumber: index + 1,
+                              totalCards: state.items.length,
                             ),
                           ),
                         ),
-                      ),
-                      _SideActionButton(
-                        icon: Icons.skip_next_rounded,
-                        label: 'تخطي',
-                        enabled: canSkip,
-                        flipIconInRtl: true,
-                        onTap: () => _onSkipTap(currentItem, state.items.length),
-                      ),
-                    ],
+                      );
+                    },
                   ),
+                ),
 
-                  const SizedBox(height: 14),
+                const SizedBox(height: 20),
 
-                  Text(
-                    currentItem.isCompleted ? 'تمت قراءته • اضغط للإعادة' : 'اضغط للعد',
-                    style: TextStyle(
-                      color: currentItem.isCompleted ? AppColors.primary : Colors.white54,
-                      fontSize: 13,
+                // Undo, Counter, and Skip Controls
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: 28,
+                  children: [
+                    _SideActionButton(
+                      icon: Icons.undo_rounded,
+                      label: 'تراجع',
+                      enabled: canUndo,
+                      onTap: () => _onUndoTap(currentItem),
                     ),
+                    GestureDetector(
+                      onTap: () => _onCounterTap(state.items.length),
+                      child: Container(
+                        width: 90,
+                        height: 90,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColors.primary,
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.primary.withValues(alpha: 0.35),
+                              blurRadius: 18,
+                              spreadRadius: 2,
+                            ),
+                          ],
+                        ),
+                        alignment: Alignment.center,
+                        child: ReelText(
+                          '${currentItem.singleDisplayCount}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 36,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                    _SideActionButton(
+                      icon: Icons.skip_next_rounded,
+                      label: 'تخطي',
+                      enabled: canSkip,
+                      flipIconInRtl: true,
+                      onTap: () => _onSkipTap(currentItem, state.items.length),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 14),
+
+                Text(
+                  currentItem.isCompleted ? 'تمت قراءته • اضغط للإعادة' : 'اضغط للعد',
+                  style: TextStyle(
+                    color: currentItem.isCompleted ? AppColors.primary : Colors.white54,
+                    fontSize: 13,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }

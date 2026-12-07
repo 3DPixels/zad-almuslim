@@ -85,7 +85,7 @@ class SettingsPage extends StatelessWidget {
           ),
           onPressed: () {
             Navigator.pop(context);
-            context.read<PrayerTimesCubit>().refreshLocation();
+            context.read<PrayerTimesCubit>().useGpsLocation();
           },
           child: const Text('تحديد عبر GPS'),
         ),
@@ -302,7 +302,7 @@ class SettingsPage extends StatelessWidget {
                               Navigator.pop(context);
                               UrlHelper.launchEmail(
                                 emailAddress: 'ammar.ismail.dev@gmail.com',
-                                subject: 'اقتراحات وشكاوى لتطبيق دليل المسلم',
+                                subject: 'اقتراحات وشكاوى لتطبيق زاد المسلم',
                               );
                             },
                             label: const Text('ارسال ايميل'),

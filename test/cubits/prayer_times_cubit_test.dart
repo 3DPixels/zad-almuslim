@@ -21,12 +21,20 @@ class _FakeLocationService extends LocationService {
   Completer<Position?>? pendingPositionCompleter;
   int getCurrentPositionCalls = 0;
   int requestPermissionCalls = 0;
+  bool throwOnCheckPermission = false;
+  bool throwOnIsServiceEnabled = false;
 
   @override
-  Future<bool> isServiceEnabled() async => serviceEnabled;
+  Future<bool> isServiceEnabled() async {
+    if (throwOnIsServiceEnabled) throw Exception('platform error');
+    return serviceEnabled;
+  }
 
   @override
-  Future<LocationPermission> checkPermission() async => checkPermResult;
+  Future<LocationPermission> checkPermission() async {
+    if (throwOnCheckPermission) throw Exception('platform error');
+    return checkPermResult;
+  }
 
   @override
   Future<LocationPermission> requestPermission() async {
@@ -153,6 +161,21 @@ void main() {
     expect(cubit3.state.location, isNull);
     expect(cubit3.state.locationStatus, LocationStatus.error);
     await cubit3.close();
+  });
+
+  test('cold start without cache falls back to awaitingSetup if checkPermission throws', () async {
+    fakeLoc.throwOnCheckPermission = true;
+    final cubit = createCubit();
+    await cubit.initialize();
+
+    expect(cubit.state.location, isNull);
+    expect(cubit.state.locationStatus, LocationStatus.awaitingSetup);
+
+    // Resume recovery also swallows platform errors safely.
+    fakeLoc.throwOnIsServiceEnabled = true;
+    await expectLater(cubit.onAppResumed(), completes);
+    expect(cubit.state.locationStatus, LocationStatus.awaitingSetup);
+    await cubit.close();
   });
 
   test('onAppResumed recovers automatically from awaitingSetup when permission is granted in settings', () async {

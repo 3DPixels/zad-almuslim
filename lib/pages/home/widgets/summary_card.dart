@@ -292,7 +292,7 @@ class _EmptyLocationContent extends StatelessWidget {
       onAction = () => Geolocator.openAppSettings();
     } else {
       actionLabel = 'إعادة المحاولة';
-      onAction = () => context.read<PrayerTimesCubit>().refreshLocation();
+      onAction = () => context.read<PrayerTimesCubit>().useGpsLocation();
     }
 
     final Color statusColor = (isFetching || isAwaitingSetup) ? AppColors.primary : Colors.orange;
@@ -301,9 +301,14 @@ class _EmptyLocationContent extends StatelessWidget {
         : (isAwaitingSetup ? 'حدد موقعك لعرض المواقيت' : 'لم يتم تحديد الموقع');
     final String subtitleText = isFetching
         ? 'سيتم عرض مواقيت الصلاة فور تحديد موقعك'
-        : (isAwaitingSetup
-            ? 'اسمح بتحديد موقعك تلقائياً أو اختر مدينتك يدوياً لحساب مواقيت الصلاة بدقة'
-            : 'يرجى تفعيل خدمة الموقع لحساب مواقيت الصلاة بدقة');
+        : switch (state.locationStatus) {
+            LocationStatus.awaitingSetup =>
+              'اسمح بتحديد موقعك تلقائياً أو اختر مدينتك يدوياً لحساب مواقيت الصلاة بدقة',
+            LocationStatus.serviceDisabled => 'يرجى تفعيل خدمة الموقع لحساب مواقيت الصلاة بدقة',
+            LocationStatus.permissionDenied || LocationStatus.permissionPermanentlyDenied =>
+              'يرجى السماح بصلاحية الموقع لحساب مواقيت الصلاة بدقة',
+            _ => 'تعذر تحديد موقعك تلقائياً، يمكنك إعادة المحاولة أو اختيار مدينتك يدوياً',
+          };
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

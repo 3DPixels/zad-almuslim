@@ -21,10 +21,19 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage>
     with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
   bool _hasShownWelcomeLocationDialog = false;
+  BuildContext? _welcomeDialogContext;
 
   // Setting this to true tells Flutter not to destroy the widget
   @override
   bool get wantKeepAlive => true;
+
+  void _dismissWelcomeDialogIfOpen() {
+    final dialogContext = _welcomeDialogContext;
+    if (dialogContext != null && dialogContext.mounted) {
+      _welcomeDialogContext = null;
+      Navigator.of(dialogContext).pop();
+    }
+  }
 
   /// We call this function because the home bloc listener might not
   /// be yet attached before the location is resolved, so we need to
@@ -53,54 +62,65 @@ class _HomePageState extends State<HomePage>
     _hasShownWelcomeLocationDialog = true;
     CacheService.cacheLocationPromptSeen(true);
 
-    AppDialog.show(
-      context,
-      icon: Icons.location_on_outlined,
-      iconColor: AppColors.primary,
-      title: 'تحديد موقعك لمواقيت الصلاة',
-      content:
-          'لحساب مواقيت الصلاة بدقة وتفعيل تنبيهات الأذان، يمكنك السماح بتحديد موقعك تلقائياً أو اختيار مدينتك يدوياً.\n\nيُحفظ موقعك على جهازك فقط ولا يُرسل لأي خادم خارجي.',
-      actions: [
-        TextButton(
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          onPressed: () => Navigator.pop(context),
-          child: const Text('لاحقاً', style: TextStyle(color: AppColors.hint)),
-        ),
-        TextButton.icon(
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          onPressed: () {
-            Navigator.pop(context);
-            if (context.mounted) {
-              LocationPickerSheet.show(context);
-            }
-          },
-          icon: const Icon(Icons.edit_location_alt_outlined, size: 16, color: AppColors.primary),
-          label: const Text('اختيار يدوياً', style: TextStyle(color: AppColors.primary)),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            foregroundColor: Colors.black,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          onPressed: () {
-            Navigator.pop(context);
-            context.read<PrayerTimesCubit>().useGpsLocation();
-          },
-          child: const Text('تحديد عبر GPS'),
-        ),
-      ],
-    );
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        _welcomeDialogContext = dialogContext;
+        return AppDialog(
+          icon: Icons.location_on_outlined,
+          iconColor: AppColors.primary,
+          title: 'تحديد موقعك لمواقيت الصلاة',
+          content:
+              'لحساب مواقيت الصلاة بدقة وتفعيل تنبيهات الأذان، يمكنك السماح بتحديد موقعك تلقائياً أو اختيار مدينتك يدوياً.\n\nيُحفظ موقعك على جهازك فقط ولا يُرسل لأي خادم خارجي.',
+          actions: [
+            TextButton(
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('لاحقاً', style: TextStyle(color: AppColors.hint)),
+            ),
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                if (mounted) {
+                  LocationPickerSheet.show(context);
+                }
+              },
+              icon: const Icon(
+                Icons.edit_location_alt_outlined,
+                size: 16,
+                color: AppColors.primary,
+              ),
+              label: const Text('اختيار يدوياً', style: TextStyle(color: AppColors.primary)),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.black,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                if (mounted) {
+                  context.read<PrayerTimesCubit>().useGpsLocation();
+                }
+              },
+              child: const Text('تحديد عبر GPS'),
+            ),
+          ],
+        );
+      },
+    ).whenComplete(() => _welcomeDialogContext = null);
   }
 
   @override
@@ -136,6 +156,10 @@ class _HomePageState extends State<HomePage>
         BlocListener<PrayerTimesCubit, PrayerTimesState>(
           listenWhen: (previous, current) => previous.locationStatus != current.locationStatus,
           listener: (context, state) {
+            if (state.locationStatus != LocationStatus.awaitingSetup) {
+              _dismissWelcomeDialogIfOpen();
+            }
+
             if (state.location?.source == LocationSource.manual) return;
 
             if (state.locationStatus == LocationStatus.awaitingSetup) {

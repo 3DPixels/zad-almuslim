@@ -71,11 +71,18 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
       }
     } else {
       // On first launch with no saved location, avoid firing the OS permission popup on cold start.
-      final permission = await _locationService.checkPermission();
-      if (isClosed) return;
-      if (permission != LocationPermission.whileInUse &&
-          permission != LocationPermission.always) {
-        _safeEmit(state.copyWith(locationStatus: LocationStatus.awaitingSetup));
+      try {
+        final permission = await _locationService.checkPermission();
+        if (isClosed) return;
+        if (permission != LocationPermission.whileInUse &&
+            permission != LocationPermission.always) {
+          _safeEmit(state.copyWith(locationStatus: LocationStatus.awaitingSetup));
+          return;
+        }
+      } catch (_) {
+        if (!isClosed) {
+          _safeEmit(state.copyWith(locationStatus: LocationStatus.awaitingSetup));
+        }
         return;
       }
     }
@@ -539,17 +546,19 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
                 .permissionPermanentlyDenied; // True when user may have fixed GPS in Settings.
 
     if (!_isFetching && state.location?.source != LocationSource.manual && isRecoverableError) {
-      final enabled = await _locationService
-          .isServiceEnabled(); // Re-check OS location toggle silently.
-      final permission = await _locationService
-          .checkPermission(); // Re-check permission silently (no dialog).
-      if (isClosed) return;
+      try {
+        final enabled = await _locationService
+            .isServiceEnabled(); // Re-check OS location toggle silently.
+        final permission = await _locationService
+            .checkPermission(); // Re-check permission silently (no dialog).
+        if (isClosed) return;
 
-      if (enabled &&
-          (permission == LocationPermission.whileInUse ||
-              permission == LocationPermission.always)) {
-        await _fetchGpsLocation(isManualRefresh: false);
-      }
+        if (enabled &&
+            (permission == LocationPermission.whileInUse ||
+                permission == LocationPermission.always)) {
+          await _fetchGpsLocation(isManualRefresh: false);
+        }
+      } catch (_) {}
     }
   }
 }
