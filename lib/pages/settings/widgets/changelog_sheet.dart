@@ -35,6 +35,10 @@ final List<ChangelogItem> currentRelease = [
   ChangelogItem(type: ChangeType.tweak, text: 'تحسين نظام البطاقات في الأذكار.'),
   ChangelogItem(
     type: ChangeType.tweak,
+    text: 'تحسين كفائة حفظ الموقع و تسجيل الاشعارات و كفائة الصفحات.',
+  ),
+  ChangelogItem(
+    type: ChangeType.tweak,
     text:
         'توحيد وتحسين تصميم جميع النوافذ المنبثقة وإضافة أيقونة مميزة للموقع اليدوي مع إخفاء تنبيه تعذر الموقع عند اختياره.',
   ),
@@ -44,6 +48,7 @@ final List<ChangelogItem> currentRelease = [
         'تطوير شامل لنظام الموقع والإشعارات: منع إشعارات الموقع غير المحدد، دعم التوقيت الصيفي والمناطق الزمنية، وإصلاح تعليق مؤشر التحميل عند العودة للتطبيق.',
   ),
   ChangelogItem(type: ChangeType.fix, text: 'إصلاح مشكلة تتبع اذكار  الصباح و المساء فقط.'),
+  ChangelogItem(type: ChangeType.fix, text: 'إصلاح بعض المشاكل في واجهة الأذكار.'),
 ];
 
 final List<ChangelogItem> upcomingFeatures = [

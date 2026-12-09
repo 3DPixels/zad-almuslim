@@ -1,3 +1,4 @@
+import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:project_azkar/utils/app_colors.dart';
@@ -7,42 +8,43 @@ import '../../../data/models/dua_model.dart';
 import 'azkar_list.dart';
 import 'azkar_single.dart';
 import 'completion_page.dart';
+import 'controllers/pending_actions_controller.dart';
 import 'cubits/azkar_cubit.dart';
 import 'widgets/custom_tab_bar.dart';
 import 'widgets/daily_progress_widget.dart';
 
 /// Main screen hosting an azkar category's daily progress, List tab, and Single carousel tab.
 class AzkarPage extends StatelessWidget {
+  /// Display title shown in the collapsible header (e.g., `أذكار الصباح`).
   final String title;
-  final List<DuaModel> allSupplications;
-  final DuaTime duaTime;
 
-  /// true: title expands as soon as you scroll up.
-  /// false: title expands only when you return to the top of AzkarList.
-  final bool expandOnScrollUp;
+  /// Ordered supplications belonging to this azkar category.
+  final List<DuaModel> allSupplications;
+
+  /// Time slot identifying the category and whether daily progress persists.
+  final DuaTime duaTime;
 
   const AzkarPage({
     super.key,
     required this.allSupplications,
     required this.title,
     required this.duaTime,
-    this.expandOnScrollUp = true,
   });
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (context) => AzkarCubit(initialSupplications: allSupplications, duaTime: duaTime),
-      child: _AzkarPageBody(title: title, expandOnScrollUp: expandOnScrollUp),
+      child: _AzkarPageBody(title: title),
     );
   }
 }
 
 class _AzkarPageBody extends StatefulWidget {
+  /// Display title shown in the collapsible header.
   final String title;
-  final bool expandOnScrollUp;
 
-  const _AzkarPageBody({required this.title, required this.expandOnScrollUp});
+  const _AzkarPageBody({required this.title});
 
   @override
   State<_AzkarPageBody> createState() => _AzkarPageBodyState();
@@ -52,39 +54,42 @@ class _AzkarPageBodyState extends State<_AzkarPageBody> {
   /// Active tab index (`0` = List view, `1` = Single carousel view).
   int _selectedIndex = 0;
 
-  /// Whether the title row in the header is currently collapsed.
+  /// Last focused card index in `AzkarSingle`, preserved when toggling back and forth.
+  int? _savedSingleIndex;
+
+  /// Whether the title row in the header is currently collapsed during list scroll.
   bool _isTitleCollapsed = false;
 
-  /// Set to `true` during an explicit back pop so flushing pending card actions
-  /// does not trigger a competing [CompletionPage] replacement route.
+  /// Guard preventing both double-pop and a competing `CompletionPage` replacement
+  /// while flushing pending card actions during an explicit back navigation.
   bool _isPopping = false;
 
-  /// Pending exit-animation commit closures registered by animating [DuaCard]s.
-  final List<VoidCallback> _pendingCardActions = [];
+  /// Coordinates in-flight `DuaCard` exit animations so they commit before tab/filter/back transitions.
+  final PendingActionsController _pendingActions = PendingActionsController();
 
-  /// Commits any in-flight [DuaCard] animations synchronously before leaving the page.
-  void _flushPendingCardActions() {
-    if (_pendingCardActions.isEmpty) return;
-    final actions = List<VoidCallback>.of(_pendingCardActions);
-    _pendingCardActions.clear();
-    for (final fn in actions) {
-      fn();
-    }
-  }
-
-  /// Switches between List (`0`) and Single (`1`) tabs, expanding the title when entering Single.
+  /// Switches between List (`0`) and Single (`1`) tabs, syncing state before transitioning.
   void _onTabSelected(int index) {
     if (_selectedIndex == index) return;
+
+    if (_selectedIndex == 0) {
+      // Leaving List tab: commit any mid-exit DuaCard animations so Single sees up-to-date state.
+      _pendingActions.flushAll();
+    } else if (_savedSingleIndex != null) {
+      // Leaving Single tab: reset any temporary recount counter on the card being viewed.
+      context.read<AzkarCubit>().resetRecount(_savedSingleIndex!);
+    }
+
     setState(() {
       _selectedIndex = index;
-      // Immediately expand on the exact same frame when entering AzkarSingle
+      // Immediately expand the title on the same frame when entering Single carousel view.
       if (index == 1) {
         _isTitleCollapsed = false;
       }
     });
   }
 
-  /// Adjusts [_isTitleCollapsed] based on scroll position, delta, and shrinking list metrics.
+  /// Collapses the header title when scrolling down in List view and expands on scroll up
+  /// or when completing items shrinks the list below the scroll threshold.
   bool _onListScroll(ScrollNotification notification) {
     if (_selectedIndex != 0 || notification.metrics.axis != Axis.vertical) {
       return false;
@@ -105,35 +110,26 @@ class _AzkarPageBodyState extends State<_AzkarPageBody> {
 
     final delta = notification.scrollDelta ?? 0;
 
-    if (widget.expandOnScrollUp) {
-      if (!_isTitleCollapsed && delta > 4 && pixels > 24 && maxExtent > 80) {
-        setState(() => _isTitleCollapsed = true);
-      } else if (_isTitleCollapsed && (delta < -4 || pixels <= 8)) {
-        setState(() => _isTitleCollapsed = false);
-      }
-    } else {
-      if (!_isTitleCollapsed && pixels > 30 && maxExtent > 80) {
-        setState(() => _isTitleCollapsed = true);
-      } else if (_isTitleCollapsed && pixels <= 8) {
-        setState(() => _isTitleCollapsed = false);
-      }
+    if (!_isTitleCollapsed && delta > 4 && pixels > 24 && maxExtent > 80) {
+      setState(() => _isTitleCollapsed = true);
+    } else if (_isTitleCollapsed && (delta < -4 || pixels <= 8)) {
+      setState(() => _isTitleCollapsed = false);
     }
     return false;
   }
 
   @override
   Widget build(BuildContext context) {
-    final isRtl = Directionality.of(context) == TextDirection.rtl;
-    final dir = isRtl ? -1.0 : 1.0;
-
     return BlocListener<AzkarCubit, AzkarState>(
+      // O(1) check with zero list allocations: trigger CompletionPage when the last unread item finishes.
       listenWhen: (previous, current) =>
-          !_isPopping && previous.unreadItems.isNotEmpty && current.unreadItems.isEmpty,
+          !_isPopping && previous.hasUnreadItems && !current.hasUnreadItems,
       listener: (context, state) {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
             builder: (context) => CompletionPage(
+              categoryTitle: widget.title,
               totalRead: state.totalCategoryReps,
               addedInSession: state.sessionRepsRead,
             ),
@@ -143,9 +139,9 @@ class _AzkarPageBodyState extends State<_AzkarPageBody> {
       child: PopScope(
         canPop: false,
         onPopInvokedWithResult: (didPop, result) {
-          if (didPop) return;
+          if (didPop || _isPopping) return;
           _isPopping = true;
-          _flushPendingCardActions();
+          _pendingActions.flushAll();
           final sessionReps = context.read<AzkarCubit>().state.sessionRepsRead;
           Navigator.of(context).pop(sessionReps);
         },
@@ -153,7 +149,7 @@ class _AzkarPageBodyState extends State<_AzkarPageBody> {
           backgroundColor: AppColors.darkGreenPageBG,
           body: Column(
             children: [
-              // Shared Header (Title collapses; Progress & TabBar always stay visible)
+              // Shared Header (Title collapses on scroll; Progress & TabBar always stay visible)
               Container(
                 decoration: BoxDecoration(
                   color: AppColors.darkGreenPageBG,
@@ -219,65 +215,41 @@ class _AzkarPageBodyState extends State<_AzkarPageBody> {
                 ),
               ),
 
-              // Body: keeps both views mounted (preserves scroll + carousel index)
-              // while animating smoothly on switch
+              // Body: mounts only the active tab with a Material horizontal shared-axis transition.
+              // AzkarList preserves scroll via PageStorageKey; AzkarSingle restores via _savedSingleIndex.
               Expanded(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    _AnimatedTabSlot(
-                      isActive: _selectedIndex == 0,
-                      inactiveOffset: Offset(-0.06 * dir, 0),
-                      child: NotificationListener<ScrollNotification>(
-                        onNotification: _onListScroll,
-                        child: AzkarList(pendingActions: _pendingCardActions),
-                      ),
-                    ),
-                    _AnimatedTabSlot(
-                      isActive: _selectedIndex == 1,
-                      inactiveOffset: Offset(0.06 * dir, 0),
-                      child: AzkarSingle(isActive: _selectedIndex == 1),
-                    ),
-                  ],
+                child: PageTransitionSwitcher(
+                  duration: const Duration(milliseconds: 260),
+                  reverse: _selectedIndex == 0,
+                  transitionBuilder: (child, primaryAnimation, secondaryAnimation) {
+                    return SharedAxisTransition(
+                      animation: primaryAnimation,
+                      secondaryAnimation: secondaryAnimation,
+                      transitionType: SharedAxisTransitionType.horizontal,
+                      fillColor: Colors.transparent,
+                      child: child,
+                    );
+                  },
+                  child: _selectedIndex == 0
+                      ? NotificationListener<ScrollNotification>(
+                          onNotification: _onListScroll,
+                          child: AzkarList(
+                            pendingActions: _pendingActions,
+                            onFilterChanged: () {
+                              if (_isTitleCollapsed) {
+                                setState(() => _isTitleCollapsed = false);
+                              }
+                            },
+                          ),
+                        )
+                      : AzkarSingle(
+                          initialIndex: _savedSingleIndex,
+                          onIndexChanged: (index) => _savedSingleIndex = index,
+                        ),
                 ),
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _AnimatedTabSlot extends StatelessWidget {
-  /// Whether this tab is currently selected and interactive.
-  final bool isActive;
-
-  /// Slide offset applied while this tab is hidden.
-  final Offset inactiveOffset;
-
-  /// Tab body widget kept mounted across tab switches.
-  final Widget child;
-
-  const _AnimatedTabSlot({
-    required this.isActive,
-    required this.inactiveOffset,
-    required this.child,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      ignoring: !isActive,
-      child: AnimatedSlide(
-        duration: const Duration(milliseconds: 260),
-        curve: Curves.easeOutCubic,
-        offset: isActive ? Offset.zero : inactiveOffset,
-        child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOut,
-          opacity: isActive ? 1.0 : 0.0,
-          child: TickerMode(enabled: isActive, child: child),
         ),
       ),
     );

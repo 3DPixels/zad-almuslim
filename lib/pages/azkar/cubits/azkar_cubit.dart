@@ -1,12 +1,17 @@
+import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:project_azkar/data/models/dua_model.dart';
 import 'package:project_azkar/utils/enums.dart';
 
 import '../../../services/azkar_cache_service.dart';
-import '../../azkar/models/saved_zekr_entry.dart';
+import '../models/zekr_item.dart';
+
+// Re-export ZekrItem because it is part of AzkarState's public API.
+export '../models/zekr_item.dart';
 
 part 'azkar_state.dart';
 
+/// Manages counting, skipping, undoing, filtering, and persistence for one azkar category.
 class AzkarCubit extends Cubit<AzkarState> {
   /// Category time slot represented by this cubit instance.
   final DuaTime duaTime;
@@ -15,54 +20,57 @@ class AzkarCubit extends Cubit<AzkarState> {
   AzkarCubit({required List<DuaModel> initialSupplications, required this.duaTime})
     : super(_hydrateInitialState(initialSupplications, duaTime));
 
+  /// Emits [newState] only if this cubit has not already been closed.
   void _safeEmit(AzkarState newState) {
     if (!isClosed) emit(newState);
   }
 
-  /// Builds the initial [AzkarState] from cached daily progress when supported and available.
+  /// Builds the initial [AzkarState] from cached daily progress when available.
   static AzkarState _hydrateInitialState(List<DuaModel> supplications, DuaTime duaTime) {
-    final saved = duaTime.canPersistDaily
-        ? AzkarCacheService.getDailyProgress(duaTime, supplications.length)
-        : null;
-    final hasMatchingCache = saved != null && saved.entries.length == supplications.length;
+    final saved = AzkarCacheService.getDailyProgress(duaTime, supplications.length);
+    final hasCache = saved.completedFlags.isNotEmpty;
 
-    final items = List<ZekrStateItem>.generate(supplications.length, (i) {
+    var completedCount = 0;
+    var totalReps = 0;
+
+    final items = List<ZekrItem>.generate(supplications.length, (i) {
       final dua = supplications[i];
-      if (hasMatchingCache) {
-        final entry = saved.entries[i];
-        return ZekrStateItem(
-          supplication: dua,
-          targetCount: dua.reps,
-          // Uncompleted zekrs always start fresh at full count
-          currentCount: entry.isCompleted ? 0 : dua.reps,
-          isCompleted: entry.isCompleted,
-          readReps: entry.readReps,
-          recountRemaining: dua.reps,
-        );
-      }
-      return ZekrStateItem(
+      // Clamp to at least 1 so a malformed 0-rep entry can never get stuck unread.
+      final targetCount = dua.reps < 1 ? 1 : dua.reps;
+      final isCompleted = hasCache && saved.completedFlags[i];
+
+      totalReps += targetCount;
+      if (isCompleted) completedCount++;
+
+      return ZekrItem(
+        index: i,
         supplication: dua,
-        targetCount: dua.reps,
-        currentCount: dua.reps,
-        isCompleted: false,
-        readReps: 0,
-        recountRemaining: dua.reps,
+        targetCount: targetCount,
+        // Uncompleted zekrs always start fresh at full count.
+        currentCount: isCompleted ? 0 : targetCount,
+        isCompleted: isCompleted,
+        recountRemaining: targetCount,
       );
     });
 
-    return AzkarState(items: items);
+    return AzkarState(
+      items: items,
+      completedZekr: completedCount,
+      totalCategoryReps: totalReps,
+    );
   }
 
-  /// Persists daily progress (for morning/night only) and updates the lifetime count.
+  /// Checks whether [index] is within bounds of [AzkarState.items].
+  bool _isValidIndex(int index) => index >= 0 && index < state.items.length;
+
+  /// Persists daily completion flags (for morning/night only) and updates the lifetime total.
   ///
-  /// Invoked before emitting state so the write-through store reflects the new
-  /// totals synchronously before listeners navigate to [CompletionPage] or pop.
-  void _persist(List<ZekrStateItem> items, {int lifetimeDelta = 0}) {
+  /// Invoked before emitting state so the write-through store reflects the new totals
+  /// synchronously before listeners navigate to `CompletionPage` or pop back to Home.
+  void _persist(List<ZekrItem> items, {int lifetimeDelta = 0}) {
     if (duaTime.canPersistDaily) {
-      final entries = items
-          .map((e) => SavedZekrEntry(isCompleted: e.isCompleted, readReps: e.readReps))
-          .toList();
-      AzkarCacheService.cacheDailyProgress(duaTime: duaTime, entries: entries);
+      final flags = items.map((e) => e.isCompleted).toList();
+      AzkarCacheService.cacheDailyProgress(duaTime: duaTime, completedFlags: flags);
     }
 
     if (lifetimeDelta != 0) {
@@ -70,64 +78,75 @@ class AzkarCubit extends Cubit<AzkarState> {
     }
   }
 
-  /// Marks an unread [supplication] as completed immediately and credits its full target reps.
-  void skipZekr(DuaModel supplication) {
-    int skippedReps = 0;
+  /// Replaces the item at [index], optionally persisting changes, then emits updated state.
+  void _applyItemUpdate(
+    int index,
+    ZekrItem updated, {
+    bool persist = false,
+    int lifetimeDelta = 0,
+  }) {
+    if (isClosed) return;
+    final previous = state.items[index];
+    final completedDelta = (updated.isCompleted ? 1 : 0) - (previous.isCompleted ? 1 : 0);
 
-    final updatedItems = state.items.map((item) {
-      if (item.supplication == supplication && !item.isCompleted) {
-        skippedReps = item.targetCount;
-        return item.copyWith(
-          currentCount: 0,
-          isCompleted: true,
-          readReps: item.readReps + item.targetCount,
-          recountRemaining: item.targetCount,
-        );
-      }
-      return item;
-    }).toList();
+    final updatedItems = List<ZekrItem>.of(state.items);
+    updatedItems[index] = updated;
 
-    if (skippedReps == 0) return;
+    if (persist || lifetimeDelta != 0) {
+      _persist(updatedItems, lifetimeDelta: lifetimeDelta);
+    }
 
-    _persist(updatedItems, lifetimeDelta: skippedReps);
     _safeEmit(
-      state.copyWith(items: updatedItems, sessionRepsRead: state.sessionRepsRead + skippedReps),
+      state.copyWith(
+        items: updatedItems,
+        completedZekr: state.completedZekr + completedDelta,
+        sessionRepsRead: state.sessionRepsRead + lifetimeDelta,
+      ),
     );
   }
 
-  /// Decrements [supplication] by 1 tap in List view, persisting once it reaches 0.
-  void decrementCount(DuaModel supplication) {
-    bool didChange = false;
-    int completedReps = 0;
+  /// Decrements an uncompleted [item] by 1 tap and marks it completed when it reaches 0.
+  ZekrItem _decrementUnreadItem(ZekrItem item, {required int completedRecountValue}) {
+    final nextCount = (item.currentCount - 1).clamp(0, item.targetCount);
+    final done = nextCount == 0;
+    return item.copyWith(
+      currentCount: nextCount,
+      isCompleted: done,
+      recountRemaining: done ? completedRecountValue : item.recountRemaining,
+    );
+  }
 
-    final updatedItems = state.items.map((item) {
-      if (item.supplication == supplication && !item.isCompleted && item.currentCount > 0) {
-        didChange = true;
-        final nextCount = item.currentCount - 1;
-        final done = nextCount == 0;
+  // --- Public Actions ---
 
-        if (done) {
-          completedReps = item.targetCount;
-        }
+  /// Marks the unread zekr at [index] as completed immediately and credits its full target reps.
+  void skipZekr(int index) {
+    if (!_isValidIndex(index)) return;
+    final item = state.items[index];
+    if (item.isCompleted) return;
 
-        return item.copyWith(
-          currentCount: nextCount,
-          isCompleted: done,
-          readReps: done ? item.readReps + item.targetCount : item.readReps,
-          recountRemaining: done ? item.targetCount : item.recountRemaining,
-        );
-      }
-      return item;
-    }).toList();
+    _applyItemUpdate(
+      index,
+      item.copyWith(currentCount: 0, isCompleted: true, recountRemaining: item.targetCount),
+      persist: true,
+      lifetimeDelta: item.targetCount,
+    );
+  }
 
-    if (!didChange) return;
+  /// Decrements the unread zekr at [index] by 1 tap in List view, persisting once it hits 0.
+  void decrementCount(int index) {
+    if (!_isValidIndex(index)) return;
+    final item = state.items[index];
+    if (item.isCompleted || item.currentCount <= 0) return;
 
-    // Only persist and add to lifetime total once the whole zekr is finished
-    if (completedReps > 0) {
-      _persist(updatedItems, lifetimeDelta: completedReps);
-    }
-    _safeEmit(
-      state.copyWith(items: updatedItems, sessionRepsRead: state.sessionRepsRead + completedReps),
+    final updated = _decrementUnreadItem(item, completedRecountValue: item.targetCount);
+    final completedReps = updated.isCompleted ? item.targetCount : 0;
+
+    // Only persist and credit lifetime reps once the entire zekr is completed.
+    _applyItemUpdate(
+      index,
+      updated,
+      persist: updated.isCompleted,
+      lifetimeDelta: completedReps,
     );
   }
 
@@ -137,106 +156,82 @@ class AzkarCubit extends Cubit<AzkarState> {
   /// to `targetCount` immediately so the counter never stays stuck at 0.
   /// Returns `true` when the counter reaches `0` (either completing or finishing a recount).
   bool decrementSingleCount(int index, {bool willAutoAdvance = true}) {
-    if (index < 0 || index >= state.items.length) return false;
+    if (!_isValidIndex(index)) return false;
     final item = state.items[index];
 
-    bool hitZero = false;
-    int completedReps = 0;
-    late final ZekrStateItem updatedItem;
-
     if (!item.isCompleted) {
-      final nextCount = (item.currentCount - 1).clamp(0, item.targetCount);
-      final done = nextCount == 0;
-      hitZero = done;
-
-      if (done) {
-        completedReps = item.targetCount;
-      }
-
-      updatedItem = item.copyWith(
-        currentCount: nextCount,
-        isCompleted: done,
-        readReps: done ? item.readReps + item.targetCount : item.readReps,
-        recountRemaining: done ? (willAutoAdvance ? 0 : item.targetCount) : item.recountRemaining,
+      final updated = _decrementUnreadItem(
+        item,
+        completedRecountValue: willAutoAdvance ? 0 : item.targetCount,
       );
-    } else {
-      // Already completed: allow recounting in Single without adding reps
-      final base = item.recountRemaining == 0 ? item.targetCount : item.recountRemaining;
-      final nextRecount = (base - 1).clamp(0, item.targetCount);
-      hitZero = nextRecount == 0;
-      final effectiveRecount = (hitZero && !willAutoAdvance) ? item.targetCount : nextRecount;
-      updatedItem = item.copyWith(recountRemaining: effectiveRecount);
+      final completedReps = updated.isCompleted ? item.targetCount : 0;
+      _applyItemUpdate(
+        index,
+        updated,
+        persist: updated.isCompleted,
+        lifetimeDelta: completedReps,
+      );
+      return updated.isCompleted;
     }
 
-    final updatedItems = List<ZekrStateItem>.from(state.items);
-    updatedItems[index] = updatedItem;
+    // Already completed: allow recounting in Single view without adding extra lifetime reps.
+    final base = item.recountRemaining == 0 ? item.targetCount : item.recountRemaining;
+    final nextRecount = (base - 1).clamp(0, item.targetCount);
+    final hitZero = nextRecount == 0;
+    final effectiveRecount = (hitZero && !willAutoAdvance) ? item.targetCount : nextRecount;
 
-    if (completedReps > 0) {
-      _persist(updatedItems, lifetimeDelta: completedReps);
-    }
-    _safeEmit(
-      state.copyWith(items: updatedItems, sessionRepsRead: state.sessionRepsRead + completedReps),
-    );
+    _applyItemUpdate(index, item.copyWith(recountRemaining: effectiveRecount));
     return hitZero;
   }
 
-  /// Resets the temporary recount counter on a completed card at [index] after swiping away.
+  /// Resets the temporary recount counter on a completed card at [index] after leaving it.
   void resetRecount(int index) {
-    if (index < 0 || index >= state.items.length) return;
+    if (!_isValidIndex(index)) return;
     final item = state.items[index];
     if (!item.isCompleted || item.recountRemaining == item.targetCount) return;
 
-    final updatedItems = List<ZekrStateItem>.from(state.items);
-    updatedItems[index] = item.copyWith(recountRemaining: item.targetCount);
-    _safeEmit(state.copyWith(items: updatedItems));
+    _applyItemUpdate(index, item.copyWith(recountRemaining: item.targetCount));
   }
 
-  /// Reverts [supplication] back to unread at full count while preserving credited reps.
-  void undoCount(DuaModel supplication) {
-    bool didUndo = false;
+  /// Reverts the zekr at [index] back to unread at full count while preserving lifetime reps.
+  void undoCount(int index) {
+    if (!_isValidIndex(index)) return;
+    final item = state.items[index];
+    if (!item.canUndo) return;
+
+    // Persist the uncompleted status in daily progress; lifetime total stays untouched.
+    _applyItemUpdate(
+      index,
+      item.copyWith(
+        currentCount: item.targetCount,
+        isCompleted: false,
+        recountRemaining: item.targetCount,
+      ),
+      persist: true,
+    );
+  }
+
+  /// Moves all completed items back to the remaining list while keeping lifetime reps
+  /// and leaving any partially-tapped unread items untouched.
+  void restoreAllRead() {
+    if (isClosed || state.completedZekr == 0) return;
+
     final updatedItems = state.items.map((item) {
-      if (item.supplication == supplication &&
-          (item.isCompleted || item.currentCount != item.targetCount)) {
-        didUndo = true;
-        return item.copyWith(
-          currentCount: item.targetCount,
-          isCompleted: false,
-          recountRemaining: item.targetCount,
-          // Keep readReps intact (do not decrement counted or lifetime reps)
-        );
-      }
-      return item;
+      if (!item.isCompleted) return item;
+      return item.copyWith(
+        currentCount: item.targetCount,
+        isCompleted: false,
+        recountRemaining: item.targetCount,
+      );
     }).toList();
 
-    if (!didUndo) return;
-    // Persist the uncompleted status in daily progress; lifetimeDelta stays 0
     _persist(updatedItems);
-    _safeEmit(state.copyWith(items: updatedItems));
-  }
-
-  /// Resets all completed or partially tapped items back to unread while keeping credited reps.
-  void restoreAllRead() {
-    final hasAnythingToReset = state.items.any(
-      (item) => item.isCompleted || item.currentCount != item.targetCount,
-    );
-    if (!hasAnythingToReset) return;
-
-    final updatedItems = state.items
-        .map(
-          (item) => item.copyWith(
-            currentCount: item.targetCount,
-            isCompleted: false,
-            recountRemaining: item.targetCount,
-          ),
-        )
-        .toList();
-
-    _persist(updatedItems); // lifetimeDelta stays 0
-    _safeEmit(state.copyWith(items: updatedItems, showReadList: false));
+    _safeEmit(state.copyWith(items: updatedItems, completedZekr: 0, showReadList: false));
   }
 
   /// Toggles `AzkarList` between remaining items (`false`) and completed items (`true`).
   void toggleList(bool showRead) {
+    if (state.showReadList == showRead) return;
     _safeEmit(state.copyWith(showReadList: showRead));
   }
 }

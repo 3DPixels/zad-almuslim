@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../home/cubits/prayer_times_cubit.dart';
-import 'cubits/settings_cubit.dart';
-import '../../services/audio_service.dart';
-import '../../utils/app_colors.dart';
-import '../../utils/enums.dart';
-import '../../widgets/audio_visualizer_bars.dart';
+import '../../home/cubits/prayer_times_cubit.dart';
+import '../cubits/settings_cubit.dart';
+import '../../../services/audio_service.dart';
+import '../../../utils/app_colors.dart';
+import '../../../utils/enums.dart';
+import '../../../widgets/audio_visualizer_bars.dart';
 
 class PrayerSoundDialog extends StatefulWidget {
   const PrayerSoundDialog({super.key});

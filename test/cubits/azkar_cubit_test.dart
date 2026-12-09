@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:project_azkar/data/models/dua_model.dart';
 import 'package:project_azkar/pages/azkar/cubits/azkar_cubit.dart';
-import 'package:project_azkar/pages/azkar/models/saved_zekr_entry.dart';
 import 'package:project_azkar/services/azkar_cache_service.dart';
 import 'package:project_azkar/services/cache_service.dart';
 import 'package:project_azkar/utils/enums.dart';
@@ -27,31 +26,35 @@ void main() {
   test('DuaTime.day hydrates completed items at 0 and uncompleted at full targetCount', () async {
     await AzkarCacheService.cacheDailyProgress(
       duaTime: DuaTime.day,
-      entries: const [
-        SavedZekrEntry(isCompleted: true, readReps: 1),
-        SavedZekrEntry(isCompleted: false, readReps: 0),
-      ],
+      completedFlags: const [true, false],
     );
 
     final cubit = AzkarCubit(initialSupplications: _sampleDuas(), duaTime: DuaTime.day);
     addTearDown(cubit.close);
 
+    expect(cubit.state.completedZekr, 1);
+    expect(cubit.state.totalCategoryReps, 4);
+    expect(cubit.state.hasUnreadItems, true);
+    expect(cubit.state.items[0].index, 0);
     expect(cubit.state.items[0].isCompleted, true);
     expect(cubit.state.items[0].currentCount, 0);
+    expect(cubit.state.items[1].index, 1);
     expect(cubit.state.items[1].isCompleted, false);
     expect(cubit.state.items[1].currentCount, 3);
   });
 
   test('non-daily categories start fresh without daily cache while updating lifetime total', () async {
-    final duas = _sampleDuas();
-    final firstSession = AzkarCubit(initialSupplications: duas, duaTime: DuaTime.afterPrayer);
-    firstSession.skipZekr(duas[0]);
+    final firstSession = AzkarCubit(
+      initialSupplications: _sampleDuas(),
+      duaTime: DuaTime.afterPrayer,
+    );
+    firstSession.skipZekr(0);
     expect(firstSession.state.completedZekr, 1);
     expect(AzkarCacheService.getLifetimeAzkarCount(), 1);
     expect(AzkarCacheService.getDailyProgress(DuaTime.afterPrayer, 2).completedZekr, 0);
     await firstSession.close();
 
-    // Re-opening afterPrayer resets session progress while keeping lifetime total.
+    // Re-opening non-daily categories resets session progress while keeping lifetime total.
     final secondSession = AzkarCubit(
       initialSupplications: _sampleDuas(),
       duaTime: DuaTime.beforeSleep,
@@ -62,71 +65,80 @@ void main() {
   });
 
   test('partial taps on multi-rep zekr do not persist daily progress or lifetime count', () {
-    final duas = _sampleDuas();
-    final cubit = AzkarCubit(initialSupplications: duas, duaTime: DuaTime.day);
+    final cubit = AzkarCubit(initialSupplications: _sampleDuas(), duaTime: DuaTime.day);
     addTearDown(cubit.close);
 
-    cubit.decrementCount(duas[1]); // 3 -> 2
-    cubit.decrementCount(duas[1]); // 2 -> 1
+    cubit.decrementCount(1); // 3 -> 2
+    cubit.decrementCount(1); // 2 -> 1
 
     expect(cubit.state.items[1].currentCount, 1);
     expect(cubit.state.items[1].isCompleted, false);
+    expect(cubit.state.items[1].canUndo, true);
     expect(cubit.state.sessionRepsRead, 0);
     expect(AzkarCacheService.getLifetimeAzkarCount(), 0);
     expect(AzkarCacheService.getDailyProgress(DuaTime.day, 2).completedZekr, 0);
   });
 
-  test('completing last zekr updates lifetime count before emitting unreadItems.isEmpty', () async {
-    final duas = _sampleDuas();
-    final cubit = AzkarCubit(initialSupplications: duas, duaTime: DuaTime.day);
+  test('completing last zekr updates lifetime count before emitting hasUnreadItems == false', () async {
+    final cubit = AzkarCubit(initialSupplications: _sampleDuas(), duaTime: DuaTime.day);
     addTearDown(cubit.close);
 
     int? lifetimeAtCompletionEmit;
     final sub = cubit.stream.listen((state) {
-      if (state.unreadItems.isEmpty) {
+      if (!state.hasUnreadItems) {
         lifetimeAtCompletionEmit = AzkarCacheService.getLifetimeAzkarCount();
       }
     });
     addTearDown(sub.cancel);
 
-    cubit.decrementCount(duas[0]); // +1
-    cubit.decrementCount(duas[1]); // 3 -> 2
-    cubit.decrementCount(duas[1]); // 2 -> 1
-    cubit.decrementCount(duas[1]); // 1 -> 0 (+3, total = 4)
+    cubit.decrementCount(0); // +1
+    cubit.decrementCount(1); // 3 -> 2
+    cubit.decrementCount(1); // 2 -> 1
+    cubit.decrementCount(1); // 1 -> 0 (+3, total = 4)
 
     await pumpEventQueue();
     expect(lifetimeAtCompletionEmit, 4);
+    expect(cubit.state.completedZekr, 2);
+    expect(cubit.state.unreadItems, isEmpty);
   });
 
   test('skipZekr, undoCount, and restoreAllRead preserve lifetime reps and update daily state', () {
-    final duas = _sampleDuas();
-    final cubit = AzkarCubit(initialSupplications: duas, duaTime: DuaTime.day);
+    final cubit = AzkarCubit(initialSupplications: _sampleDuas(), duaTime: DuaTime.day);
     addTearDown(cubit.close);
 
-    cubit.skipZekr(duas[1]);
+    cubit.skipZekr(1);
     expect(cubit.state.items[1].isCompleted, true);
+    expect(cubit.state.completedZekr, 1);
     expect(cubit.state.sessionRepsRead, 3);
     expect(AzkarCacheService.getLifetimeAzkarCount(), 3);
     expect(AzkarCacheService.getDailyProgress(DuaTime.day, 2).completedZekr, 1);
 
-    cubit.undoCount(duas[1]);
+    cubit.undoCount(1);
     expect(cubit.state.items[1].isCompleted, false);
     expect(cubit.state.items[1].currentCount, 3);
+    expect(cubit.state.completedZekr, 0);
     expect(AzkarCacheService.getLifetimeAzkarCount(), 3);
     expect(AzkarCacheService.getDailyProgress(DuaTime.day, 2).completedZekr, 0);
 
-    cubit.skipZekr(duas[0]);
+    cubit.skipZekr(0);
+    // Partially tap item 1 (3 -> 2) before restoring all completed items.
+    cubit.decrementCount(1);
+    expect(cubit.state.items[1].currentCount, 2);
     expect(AzkarCacheService.getLifetimeAzkarCount(), 4);
+
     cubit.restoreAllRead();
+    // Completed item 0 resets to unread, while partially-tapped item 1 stays at 2.
     expect(cubit.state.completedZekr, 0);
+    expect(cubit.state.items[0].isCompleted, false);
+    expect(cubit.state.items[0].currentCount, 1);
+    expect(cubit.state.items[1].currentCount, 2);
     expect(cubit.state.showReadList, false);
     expect(AzkarCacheService.getLifetimeAzkarCount(), 4);
     expect(AzkarCacheService.getDailyProgress(DuaTime.day, 2).completedZekr, 0);
   });
 
   test('decrementSingleCount handles recount without adding reps and handles last-card reset', () {
-    final duas = _sampleDuas();
-    final cubit = AzkarCubit(initialSupplications: duas, duaTime: DuaTime.day);
+    final cubit = AzkarCubit(initialSupplications: _sampleDuas(), duaTime: DuaTime.day);
     addTearDown(cubit.close);
 
     // Complete card 0 (1 rep) with willAutoAdvance: true -> recountRemaining becomes 0 briefly.
@@ -152,5 +164,61 @@ void main() {
     expect(cubit.state.items[1].isCompleted, true);
     expect(cubit.state.items[1].singleDisplayCount, 3);
     expect(AzkarCacheService.getLifetimeAzkarCount(), 4);
+  });
+
+  test('toggleList skips redundant emits and AzkarState supports value equality', () async {
+    final cubit = AzkarCubit(initialSupplications: _sampleDuas(), duaTime: DuaTime.day);
+    addTearDown(cubit.close);
+
+    final emitted = <AzkarState>[];
+    final sub = cubit.stream.listen(emitted.add);
+    addTearDown(sub.cancel);
+
+    cubit.toggleList(false); // Already false -> no emit
+    cubit.toggleList(true); // Changes to true -> 1 emit
+    cubit.toggleList(true); // Already true -> no emit
+
+    await pumpEventQueue();
+    expect(emitted.length, 1);
+    expect(emitted.first.showReadList, true);
+  });
+
+  test('index-based actions ignore out-of-range indices and clamp reps < 1', () {
+    final cubit = AzkarCubit(
+      initialSupplications: [DuaModel(reps: 0, dua: 'ذكر', source: 'سنة', benefit: '')],
+      duaTime: DuaTime.day,
+    );
+    addTearDown(cubit.close);
+
+    // Clamped reps: 0 -> 1 so item is completable.
+    expect(cubit.state.items[0].targetCount, 1);
+    expect(cubit.state.items[0].currentCount, 1);
+
+    // Out-of-bounds indices are safely ignored.
+    cubit.decrementCount(-1);
+    cubit.skipZekr(99);
+    cubit.undoCount(99);
+    expect(cubit.state.completedZekr, 0);
+
+    cubit.decrementCount(0);
+    expect(cubit.state.completedZekr, 1);
+
+    cubit.undoCount(0);
+    expect(cubit.state.completedZekr, 0);
+
+    cubit.skipZekr(0);
+    expect(cubit.state.completedZekr, 1);
+  });
+
+  test('closed cubit ignores late mutations without writing to cache', () async {
+    final cubit = AzkarCubit(initialSupplications: _sampleDuas(), duaTime: DuaTime.day);
+    await cubit.close();
+
+    cubit.decrementCount(0);
+    cubit.skipZekr(1);
+    cubit.restoreAllRead();
+
+    expect(AzkarCacheService.getLifetimeAzkarCount(), 0);
+    expect(AzkarCacheService.getDailyProgress(DuaTime.day, 2).completedZekr, 0);
   });
 }

@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:project_azkar/data/models/user_location.dart';
 import 'package:project_azkar/extensions/date_time_extensions.dart';
-import 'package:project_azkar/pages/settings/changelog_sheet.dart';
+import 'package:project_azkar/pages/settings/widgets/changelog_sheet.dart';
 import 'package:project_azkar/pages/settings/developer_portfolio_page.dart';
 import 'package:project_azkar/utils/app_colors.dart';
 import 'package:project_azkar/widgets/app_dialog.dart';
 import 'package:project_azkar/widgets/calculation_method_dialog.dart';
 import 'package:project_azkar/widgets/hijri_offset_dialog.dart';
 import 'package:project_azkar/widgets/location_picker_sheet.dart';
-import 'package:project_azkar/pages/settings/prayer_sound_dialog.dart';
+import 'package:project_azkar/pages/settings/widgets/prayer_sound_dialog.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../services/adhan_service.dart';
@@ -125,6 +125,7 @@ class SettingsPage extends StatelessWidget {
               clipBehavior: Clip.antiAlias, // So splash doesn't bleed outside the rounded corners
               child: Column(
                 children: [
+                  // Prayer Notifications
                   SwitchListTile.adaptive(
                     activeThumbColor: Colors.white,
                     activeTrackColor: AppColors.secondary,
@@ -146,6 +147,7 @@ class SettingsPage extends StatelessWidget {
                     },
                   ),
                   const Divider(color: AppColors.darkBorder, height: 1),
+                  // Prayer Notification Sound Dialog
                   ListTile(
                     title: const Text(
                       'صوت إشعارات الصلاة',
@@ -159,6 +161,7 @@ class SettingsPage extends StatelessWidget {
                     onTap: () => PrayerSoundDialog.show(context),
                   ),
                   const Divider(color: AppColors.darkBorder, height: 1),
+                  // Morning & Night Azkar Notifications
                   SwitchListTile(
                     activeThumbColor: Colors.white,
                     activeTrackColor: AppColors.secondary,
@@ -184,6 +187,7 @@ class SettingsPage extends StatelessWidget {
                     },
                   ),
                   const Divider(color: AppColors.darkBorder, height: 1),
+                  // Location Picker
                   ListTile(
                     title: const Text('الموقع', style: TextStyle(fontWeight: FontWeight.w600)),
                     subtitle: Text(
@@ -196,6 +200,7 @@ class SettingsPage extends StatelessWidget {
                     onTap: () => LocationPickerSheet.show(context),
                   ),
                   const Divider(color: AppColors.darkBorder, height: 1),
+                  // Calculation Method
                   ListTile(
                     title: const Text(
                       'طريقة الحساب',
@@ -209,6 +214,7 @@ class SettingsPage extends StatelessWidget {
                     onTap: () => CalculationMethodDialog.show(context),
                   ),
                   const Divider(color: AppColors.darkBorder, height: 1),
+                  // Hijri Offset
                   ListTile(
                     title: const Text(
                       'تعديل التاريخ الهجري',
@@ -243,6 +249,7 @@ class SettingsPage extends StatelessWidget {
               clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
+                  // Share & Rate the App
                   if (StoreConfig.hasStoreLink) ...[
                     ListTile(
                       title: const Text(
@@ -263,7 +270,7 @@ class SettingsPage extends StatelessWidget {
                     ),
                     const Divider(color: AppColors.darkBorder, height: 1),
                   ],
-
+                  // Privacy Policy
                   ListTile(
                     title: const Text(
                       'سياسة الخصوصية',
@@ -275,6 +282,7 @@ class SettingsPage extends StatelessWidget {
                     ),
                   ),
                   const Divider(color: AppColors.darkBorder, height: 1),
+                  // Suggestions & Complaints
                   ListTile(
                     title: const Text(
                       'اقتراحات وشكاوى',
@@ -313,6 +321,7 @@ class SettingsPage extends StatelessWidget {
                     },
                   ),
                   const Divider(color: AppColors.darkBorder, height: 1),
+                  // Changelog Sheet
                   ListTile(
                     title: const Text(
                       'اضافات قادمة',
@@ -322,6 +331,7 @@ class SettingsPage extends StatelessWidget {
                     onTap: () => showChangelogSheet(context),
                   ),
                   const Divider(color: AppColors.darkBorder, height: 1),
+                  // Developer Portfolio
                   ListTile(
                     title: const Text('حول المطور', style: TextStyle(fontWeight: FontWeight.w600)),
                     leading: const Icon(Icons.badge_outlined, color: AppColors.hint),

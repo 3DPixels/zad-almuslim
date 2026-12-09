@@ -20,6 +20,7 @@ class Body extends StatelessWidget {
     return CustomScrollView(
       physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       slivers: [
+        // Refresh control
         CupertinoSliverRefreshControl(
           onRefresh: () async {
             final cubit = context.read<PrayerTimesCubit>();
@@ -83,6 +84,7 @@ class Body extends StatelessWidget {
                 );
               },
         ),
+        // Offline banner (in case of cached location and not manually selected)
         SliverToBoxAdapter(
           child: BlocBuilder<PrayerTimesCubit, PrayerTimesState>(
             buildWhen: (previous, current) =>

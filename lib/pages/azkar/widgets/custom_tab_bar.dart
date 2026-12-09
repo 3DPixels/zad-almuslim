@@ -91,7 +91,8 @@ class _SegmentButton extends StatelessWidget {
         child: Center(
           child: TweenAnimationBuilder<Color?>(
             duration: const Duration(milliseconds: 200),
-            tween: ColorTween(end: targetColor),
+            // Pass `begin: targetColor` so initial mount renders at full color without fading from transparent.
+            tween: ColorTween(begin: targetColor, end: targetColor),
             builder: (context, color, _) {
               return Row(
                 mainAxisAlignment: MainAxisAlignment.center,

@@ -9,63 +9,58 @@ import 'widgets/azkar_single_card.dart';
 
 /// Swipeable card-by-card azkar view with central tap counter and flanking Undo/Skip controls.
 class AzkarSingle extends StatefulWidget {
-  /// Whether this tab is currently visible in the parent tab switcher.
-  final bool isActive;
+  /// Previously viewed card index passed by `AzkarPage` to restore position across tab switches.
+  final int? initialIndex;
 
-  const AzkarSingle({super.key, this.isActive = true});
+  /// Notifies `AzkarPage` whenever the centered card index changes so it can be restored later.
+  final ValueChanged<int>? onIndexChanged;
+
+  const AzkarSingle({super.key, this.initialIndex, this.onIndexChanged});
 
   @override
   State<AzkarSingle> createState() => _AzkarSingleState();
 }
 
 class _AzkarSingleState extends State<AzkarSingle> {
+  /// Controls horizontal carousel swiping and deterministic auto-advance transitions.
   late final PageController _pageController;
+
+  /// Currently centered card index in [PageView].
   int _currentIndex = 0;
+
+  /// True while an auto-advance page animation is in progress (blocks extra taps).
   bool _isAutoAdvancing = false;
 
-  /// Generation token invalidating stale `nextPage` animations on swipe or tab switch.
+  /// Generation token invalidating stale `animateToPage` callbacks after manual swipes.
   int _advanceToken = 0;
 
   @override
   void initState() {
     super.initState();
     final items = context.read<AzkarCubit>().state.items;
-    final firstUnread = items.indexWhere((e) => !e.isCompleted);
-    _currentIndex = firstUnread != -1 ? firstUnread : 0;
+    _currentIndex = _resolveStartingIndex(items);
+    widget.onIndexChanged?.call(_currentIndex);
 
     _pageController = PageController(initialPage: _currentIndex, viewportFraction: 0.88);
   }
 
-  @override
-  void didUpdateWidget(covariant AzkarSingle oldWidget) {
-    super.didUpdateWidget(oldWidget);
+  /// Picks the starting card when mounting `AzkarSingle`:
+  /// - Restores [AzkarSingle.initialIndex] if it is still unread.
+  /// - Otherwise jumps to the first unread card (e.g., if the saved card was completed in List).
+  /// - If all cards are completed, restores [AzkarSingle.initialIndex] (or `0` on first visit).
+  int _resolveStartingIndex(List<ZekrItem> items) {
+    if (items.isEmpty) return 0;
 
-    if (oldWidget.isActive && !widget.isActive) {
-      // Clear auto-advance lock when TickerMode pauses animations on tab exit.
-      _advanceToken++;
-      _isAutoAdvancing = false;
-      return;
+    final saved = widget.initialIndex;
+    final hasValidSaved = saved != null && saved >= 0 && saved < items.length;
+    if (hasValidSaved && !items[saved].isCompleted) {
+      return saved;
     }
 
-    if (!oldWidget.isActive && widget.isActive) {
-      final items = context.read<AzkarCubit>().state.items;
-      if (items.isEmpty) return;
+    final firstUnread = items.indexWhere((e) => !e.isCompleted);
+    if (firstUnread != -1) return firstUnread;
 
-      final safeIndex = _currentIndex.clamp(0, items.length - 1);
-      if (items[safeIndex].isCompleted) {
-        final firstUnread = items.indexWhere((e) => !e.isCompleted);
-        if (firstUnread != -1 && firstUnread != safeIndex) {
-          _advanceToken++;
-          _isAutoAdvancing = false;
-          _currentIndex = firstUnread;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _pageController.hasClients) {
-              _pageController.jumpToPage(firstUnread);
-            }
-          });
-        }
-      }
-    }
+    return hasValidSaved ? saved : 0;
   }
 
   @override
@@ -74,22 +69,30 @@ class _AzkarSingleState extends State<AzkarSingle> {
     super.dispose();
   }
 
+  /// Syncs [_currentIndex] when the user swipes or auto-advance settles, resetting recount on the left card.
   void _onPageChanged(int newIndex) {
+    if (newIndex == _currentIndex) {
+      _isAutoAdvancing = false;
+      return;
+    }
     final previousIndex = _currentIndex;
     _advanceToken++;
     setState(() {
       _currentIndex = newIndex;
       _isAutoAdvancing = false;
     });
+    widget.onIndexChanged?.call(newIndex);
     // Reset recount counter on the card we just left so revisiting starts fresh.
     context.read<AzkarCubit>().resetRecount(previousIndex);
   }
 
+  /// Deterministically animates the carousel from [fromIndex] to the next card.
   Future<void> _advanceToNextCard(int fromIndex, int totalCount) async {
     if (fromIndex >= totalCount - 1 || !_pageController.hasClients) return;
     final token = ++_advanceToken;
     _isAutoAdvancing = true;
-    await _pageController.nextPage(
+    await _pageController.animateToPage(
+      fromIndex + 1,
       duration: const Duration(milliseconds: 340),
       curve: Curves.easeOutCubic,
     );
@@ -98,13 +101,19 @@ class _AzkarSingleState extends State<AzkarSingle> {
     }
   }
 
+  /// Handles central counter button taps, decrementing or recounting and auto-advancing when hitting 0.
   Future<void> _onCounterTap(int totalCount) async {
     if (_isAutoAdvancing) return;
 
     final cubit = context.read<AzkarCubit>();
-    final index = _currentIndex;
+    final index = _currentIndex.clamp(0, totalCount - 1);
+    final hadUnreadBefore = cubit.state.hasUnreadItems;
     final willAutoAdvance = index < totalCount - 1;
+
     final hitZero = cubit.decrementSingleCount(index, willAutoAdvance: willAutoAdvance);
+    // Only suppress auto-advance when this tap just finished the final unread zekr
+    // (which triggers CompletionPage). Recounting an already-completed deck still advances.
+    final justFinishedAll = hadUnreadBefore && !cubit.state.hasUnreadItems;
 
     if (hitZero) {
       HapticFeedback.mediumImpact();
@@ -112,161 +121,199 @@ class _AzkarSingleState extends State<AzkarSingle> {
       HapticFeedback.selectionClick();
     }
 
-    // Auto-advance immediately unless this is the last card or all azkar just completed.
-    if (hitZero && cubit.state.unreadItems.isNotEmpty && willAutoAdvance) {
+    if (hitZero && !justFinishedAll && willAutoAdvance) {
       await _advanceToNextCard(index, totalCount);
     }
   }
 
-  Future<void> _onSkipTap(ZekrStateItem item, int totalCount) async {
-    if (_isAutoAdvancing || item.isCompleted) return;
-    HapticFeedback.mediumImpact();
-
-    final cubit = context.read<AzkarCubit>();
-    final index = _currentIndex;
-    cubit.skipZekr(item.supplication);
-
-    if (cubit.state.unreadItems.isNotEmpty && index < totalCount - 1) {
-      await _advanceToNextCard(index, totalCount);
-    }
-  }
-
-  void _onUndoTap(ZekrStateItem item) {
+  /// Skips the currently focused unread card and advances if more cards remain.
+  Future<void> _onSkipTap(int index, int totalCount) async {
     if (_isAutoAdvancing) return;
-    if (!item.isCompleted && item.currentCount == item.targetCount) return;
+    final cubit = context.read<AzkarCubit>();
+    if (cubit.state.items[index].isCompleted) return;
+
+    HapticFeedback.mediumImpact();
+    cubit.skipZekr(index);
+
+    if (cubit.state.hasUnreadItems && index < totalCount - 1) {
+      await _advanceToNextCard(index, totalCount);
+    }
+  }
+
+  /// Reverts progress on the currently focused card back to its full repetition count.
+  void _onUndoTap(int index) {
+    if (_isAutoAdvancing) return;
+    final cubit = context.read<AzkarCubit>();
+    if (!cubit.state.items[index].canUndo) return;
 
     HapticFeedback.selectionClick();
-    context.read<AzkarCubit>().undoCount(item.supplication);
+    cubit.undoCount(index);
   }
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<AzkarCubit, AzkarState>(
-      builder: (context, state) {
-        if (state.items.isEmpty) {
-          return const Center(
-            child: Text('لا توجد أذكار', style: TextStyle(fontSize: 18, color: Colors.white70)),
-          );
-        }
+    // Only read the immutable category length here; per-card completion and active controls
+    // subscribe narrowly so taps never rebuild the entire PageView or auto-shrink text.
+    final totalCount = context.select((AzkarCubit cubit) => cubit.state.totalZekr);
 
-        final safeIndex = _currentIndex.clamp(0, state.items.length - 1);
-        final currentItem = state.items[safeIndex];
-        final canUndo =
-            currentItem.isCompleted || currentItem.currentCount != currentItem.targetCount;
-        final canSkip = !currentItem.isCompleted;
+    if (totalCount == 0) {
+      return const Center(
+        child: Text('لا توجد أذكار', style: TextStyle(fontSize: 18, color: Colors.white70)),
+      );
+    }
 
-        return SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 16.0, bottom: 20.0),
-            child: Column(
-              children: [
-                // Centered Carousel with Peeking Adjacent Cards
-                Expanded(
-                  child: PageView.builder(
-                    controller: _pageController,
-                    padEnds: true,
-                    itemCount: state.items.length,
-                    onPageChanged: _onPageChanged,
-                    itemBuilder: (context, index) {
-                      final item = state.items[index];
+    final safeIndex = _currentIndex.clamp(0, totalCount - 1);
 
-                      return AnimatedBuilder(
-                        animation: _pageController,
-                        builder: (context, child) {
-                          double page = safeIndex.toDouble();
-                          if (_pageController.position.hasContentDimensions) {
-                            page = _pageController.page ?? safeIndex.toDouble();
-                          }
-                          final distance = (page - index).abs().clamp(0.0, 1.0);
-                          final scale = 1.0 - (distance * 0.06);
-                          final opacity = 1.0 - (distance * 0.45);
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 16.0, bottom: 20.0),
+        child: Column(
+          children: [
+            // Centered Carousel with Peeking Adjacent Cards
+            Expanded(
+              child: PageView.builder(
+                controller: _pageController,
+                padEnds: true,
+                itemCount: totalCount,
+                onPageChanged: _onPageChanged,
+                itemBuilder: (context, index) {
+                  final supplication = context.read<AzkarCubit>().state.items[index].supplication;
 
-                          return Transform.scale(
-                            scale: scale,
-                            child: Opacity(opacity: opacity, child: child),
-                          );
-                        },
-                        child: Center(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6.0),
-                            child: AzkarSingleCard(
-                              supplication: item.supplication,
-                              isCompleted: item.isCompleted,
-                              cardNumber: index + 1,
-                              totalCards: state.items.length,
-                            ),
-                          ),
-                        ),
+                  return AnimatedBuilder(
+                    animation: _pageController,
+                    builder: (context, child) {
+                      var page = safeIndex.toDouble();
+                      if (_pageController.hasClients &&
+                          _pageController.position.hasContentDimensions) {
+                        page = _pageController.page ?? safeIndex.toDouble();
+                      }
+                      final distance = (page - index).abs().clamp(0.0, 1.0);
+                      final scale = 1.0 - (distance * 0.06);
+                      final opacity = 1.0 - (distance * 0.45);
+
+                      return Transform.scale(
+                        scale: scale,
+                        child: Opacity(opacity: opacity, child: child),
                       );
                     },
-                  ),
-                ),
-
-                const SizedBox(height: 20),
-
-                // Undo, Counter, and Skip Controls
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  spacing: 28,
-                  children: [
-                    _SideActionButton(
-                      icon: Icons.undo_rounded,
-                      label: 'تراجع',
-                      enabled: canUndo,
-                      onTap: () => _onUndoTap(currentItem),
-                    ),
-                    GestureDetector(
-                      onTap: () => _onCounterTap(state.items.length),
-                      child: Container(
-                        width: 90,
-                        height: 90,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: AppColors.primary,
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.primary.withValues(alpha: 0.35),
-                              blurRadius: 18,
-                              spreadRadius: 2,
-                            ),
-                          ],
-                        ),
-                        alignment: Alignment.center,
-                        child: ReelText(
-                          '${currentItem.singleDisplayCount}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 36,
-                            fontWeight: FontWeight.bold,
-                          ),
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6.0),
+                        // Rebuilds this card ONLY when its own `isCompleted` badge/border flips.
+                        child: BlocSelector<AzkarCubit, AzkarState, bool>(
+                          selector: (state) => state.items[index].isCompleted,
+                          builder: (context, isCompleted) {
+                            return AzkarSingleCard(
+                              supplication: supplication,
+                              isCompleted: isCompleted,
+                              cardNumber: index + 1,
+                              totalCards: totalCount,
+                            );
+                          },
                         ),
                       ),
                     ),
-                    _SideActionButton(
-                      icon: Icons.skip_next_rounded,
-                      label: 'تخطي',
-                      enabled: canSkip,
-                      flipIconInRtl: true,
-                      onTap: () => _onSkipTap(currentItem, state.items.length),
+                  );
+                },
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
+            // Bottom Counter, Undo, Skip, and Status Hint (rebuilds only for the active card)
+            _AzkarSingleControls(
+              index: safeIndex,
+              onCounterTap: () => _onCounterTap(totalCount),
+              onUndoTap: () => _onUndoTap(safeIndex),
+              onSkipTap: () => _onSkipTap(safeIndex, totalCount),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Bottom action cluster (Undo, central ReelText counter, Skip, and status hint)
+/// scoped strictly to the currently centered card at [index].
+class _AzkarSingleControls extends StatelessWidget {
+  /// Index of the currently focused zekr item in `AzkarState.items`.
+  final int index;
+
+  final VoidCallback onCounterTap;
+  final VoidCallback onUndoTap;
+  final VoidCallback onSkipTap;
+
+  const _AzkarSingleControls({
+    required this.index,
+    required this.onCounterTap,
+    required this.onUndoTap,
+    required this.onSkipTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final currentItem = context.select((AzkarCubit cubit) => cubit.state.items[index]);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: 28,
+          children: [
+            _SideActionButton(
+              icon: Icons.undo_rounded,
+              label: 'تراجع',
+              enabled: currentItem.canUndo,
+              onTap: onUndoTap,
+            ),
+            GestureDetector(
+              onTap: onCounterTap,
+              child: Container(
+                width: 90,
+                height: 90,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.primary,
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primary.withValues(alpha: 0.35),
+                      blurRadius: 18,
+                      spreadRadius: 2,
                     ),
                   ],
                 ),
-
-                const SizedBox(height: 14),
-
-                Text(
-                  currentItem.isCompleted ? 'تمت قراءته • اضغط للإعادة' : 'اضغط للعد',
-                  style: TextStyle(
-                    color: currentItem.isCompleted ? AppColors.primary : Colors.white54,
-                    fontSize: 13,
+                alignment: Alignment.center,
+                child: ReelText(
+                  '${currentItem.singleDisplayCount}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 36,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
-              ],
+              ),
             ),
+            _SideActionButton(
+              icon: Icons.skip_next_rounded,
+              label: 'تخطي',
+              enabled: !currentItem.isCompleted,
+              flipIconInRtl: true,
+              onTap: onSkipTap,
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Text(
+          currentItem.isCompleted ? 'تمت قراءته • اضغط للإعادة' : 'اضغط للعد',
+          style: TextStyle(
+            color: currentItem.isCompleted ? AppColors.primary : Colors.white54,
+            fontSize: 13,
           ),
-        );
-      },
+        ),
+      ],
     );
   }
 }

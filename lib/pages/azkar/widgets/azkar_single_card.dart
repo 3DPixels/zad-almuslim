@@ -1,16 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../data/models/dua_model.dart';
 import '../../../utils/app_colors.dart';
 import '../../../utils/app_fonts.dart';
-import '../../../widgets/app_snack_bar.dart';
-import '../../../widgets/dua_details_sheet.dart';
+import '../../../widgets/dua_card_actions.dart';
 
-/// Carousel card displaying a single supplication
+/// Carousel card displaying a single supplication, metadata, and Copy/Share/status bar.
 class AzkarSingleCard extends StatelessWidget {
   final DuaModel supplication;
+
+  /// Whether this zekr is completed (highlights border and displays the `مقروء` badge).
   final bool isCompleted;
 
   /// 1-based position of this card in the category carousel.
@@ -27,14 +26,12 @@ class AzkarSingleCard extends StatelessWidget {
     required this.totalCards,
   });
 
-  static const _iconsColor = Color(0xFF94A3B8);
-
   @override
   Widget build(BuildContext context) {
     final duaStyle = Theme.of(
       context,
     ).textTheme.titleLarge?.copyWith(fontFamily: AppFonts.notoSans, height: 1.7);
-    final hasMetadata = !(supplication.benefit.isEmpty && supplication.source.isEmpty);
+    final hasMetadata = supplication.benefit.isNotEmpty || supplication.source.isNotEmpty;
 
     return Container(
       width: double.infinity,
@@ -71,39 +68,21 @@ class AzkarSingleCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(
                         context,
-                      ).textTheme.bodyLarge?.copyWith(color: _iconsColor, height: 1.6),
+                      ).textTheme.bodyLarge?.copyWith(color: duaCardIconsColor, height: 1.6),
                     ),
                   if (supplication.source.isNotEmpty)
-                    TextButton.icon(
-                      onPressed: () {
-                        showModalBottomSheet(
-                          context: context,
-                          backgroundColor: AppColors.darkGreenSurface,
-                          showDragHandle: true,
-                          isScrollControlled: true,
-                          builder: (context) => DuaDetailsSheet(
-                            source: supplication.source,
-                            benefit: supplication.benefitSource ?? supplication.benefit,
-                            buttonsColor: AppColors.primary,
-                          ),
-                        );
-                      },
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.primary,
-                        textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontFamily: AppFonts.notoSans,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      label: Text(supplication.source),
-                      icon: const Icon(Icons.menu_book, size: 18),
+                    DuaSourceButton(
+                      supplication: supplication,
+                      color: AppColors.primary,
+                      sheetBackgroundColor: AppColors.darkGreenSurface,
+                      iconSize: 18,
                     ),
                 ],
               ),
             ),
           ),
 
-          // Bottom Toolbar (Copy, Share + Status / Card Number)
+          // Bottom Toolbar (Copy, Share + Completed Badge / Card Number)
           Container(
             decoration: BoxDecoration(
               color: AppColors.darkGreenNavBarBG,
@@ -116,38 +95,7 @@ class AzkarSingleCard extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'نسخ',
-                      onPressed: () async {
-                        await Clipboard.setData(ClipboardData(text: supplication.dua));
-                        if (!context.mounted) return;
-                        AppSnackBar.show(
-                          context: context,
-                          message: 'تم نسخ الدعاء',
-                          icon: Icons.copy_rounded,
-                        );
-                      },
-                      icon: const Icon(Icons.copy_rounded),
-                      color: _iconsColor,
-                    ),
-                    IconButton(
-                      tooltip: 'مشاركة',
-                      onPressed: () {
-                        final String originalText = supplication.benefit.isNotEmpty
-                            ? '${supplication.dua} - ${supplication.benefit}'
-                            : supplication.dua;
-                        final String textToShare = '\u200F$originalText';
-                        SharePlus.instance.share(
-                          ShareParams(title: 'Dua share', text: textToShare),
-                        );
-                      },
-                      icon: const Icon(Icons.share),
-                      color: _iconsColor,
-                    ),
-                  ],
-                ),
+                DuaCopyShareButtons(supplication: supplication),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8.0),
                   child: Row(
@@ -177,7 +125,9 @@ class AzkarSingleCard extends StatelessWidget {
                         ),
                       Text(
                         '$cardNumber / $totalCards',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: _iconsColor),
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodySmall?.copyWith(color: duaCardIconsColor),
                       ),
                     ],
                   ),
@@ -191,76 +141,141 @@ class AzkarSingleCard extends StatelessWidget {
   }
 }
 
-/// Binary-searches font size down to [minFontSize] so long supplications fit without clipping,
-/// falling back to a scrollable container if the text still overflows at [minFontSize].
-class _AutoShrinkText extends StatelessWidget {
-  /// Supplication text to measure and render.
+/// Bundles all 6 inputs that can change how tall the text wraps.
+/// Because Dart records support value equality (`==`), comparing two keys tells us
+/// instantly whether we can reuse the cached font size or need to re-measure.
+typedef _AutoShrinkCacheKey = ({
+  String text,
+  TextStyle style,
+  double maxWidth,
+  double maxHeight,
+  TextDirection textDirection,
+  TextScaler textScaler,
+});
+
+/// Finds the largest font size (down to [_minFontSize]) that fits inside the card's
+/// available height without clipping, caches the result, and falls back to scrolling
+/// only if the text still overflows at [_minFontSize].
+class _AutoShrinkText extends StatefulWidget {
+  /// Supplication text to measure and display.
   final String text;
 
-  /// Base text style whose `fontSize` serves as the upper search bound.
+  /// Starting (maximum) text style before any shrinking is applied.
   final TextStyle style;
 
-  /// Paragraph alignment applied during both measurement and rendering.
-  final TextAlign textAlign;
-
-  /// Smallest allowed font size before enabling vertical scrolling.
-  final double minFontSize;
-
-  const _AutoShrinkText(this.text, {required this.style})
-    : minFontSize = 12,
-      textAlign = TextAlign.center;
+  const _AutoShrinkText(this.text, {required this.style});
 
   @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final baseFontSize = style.fontSize ?? 22.0;
-        final textDirection = Directionality.of(context);
-        final textScaler = MediaQuery.textScalerOf(context);
+  State<_AutoShrinkText> createState() => _AutoShrinkTextState();
+}
 
-        // Measures whether [text] fits inside available height at [fontSize].
-        bool fits(double fontSize) {
-          final painter = TextPainter(
-            text: TextSpan(
-              text: text,
-              style: style.copyWith(fontSize: fontSize),
-            ),
-            textAlign: textAlign,
-            textDirection: textDirection,
-            textScaler: textScaler,
-          )..layout(maxWidth: constraints.maxWidth);
-          return painter.height <= constraints.maxHeight;
-        }
+class _AutoShrinkTextState extends State<_AutoShrinkText> {
+  /// Smallest readable font size before giving up on shrinking and enabling scrolling.
+  static const double _minFontSize = 12.0;
 
-        double chosenSize = baseFontSize;
-        bool stillOverflows = false;
+  /// Snapshot of the inputs from the last measurement (null until the first layout).
+  _AutoShrinkCacheKey? _cachedKey;
 
-        if (constraints.maxHeight.isFinite && !fits(baseFontSize)) {
-          if (!fits(minFontSize)) {
-            chosenSize = minFontSize;
+  /// Best font size found for [_cachedKey].
+  double _cachedFontSize = 22.0;
+
+  /// True if the text still exceeded `maxHeight` even at [_minFontSize] (needs scrolling).
+  bool _cachedOverflows = false;
+
+  /// Computes and caches the fitting font size whenever any input in [key] changes.
+  void _measureIfNeeded(_AutoShrinkCacheKey key) {
+    // Cache hit: nothing affecting text wrapping changed, so skip all measurement work.
+    if (_cachedKey == key) return;
+
+    final baseFontSize = key.style.fontSize ?? 22.0;
+    // Never shrink "upward" if the theme's starting font is already smaller than 12.
+    final effectiveMin = _minFontSize < baseFontSize ? _minFontSize : baseFontSize;
+
+    double chosenSize = baseFontSize;
+    bool stillOverflows = false;
+
+    // Only measure when the parent gave us real, finite box dimensions to fit inside.
+    if (key.maxHeight.isFinite && key.maxWidth > 0 && key.maxHeight > 0) {
+      // Reuse ONE TextPainter across all binary-search probes instead of creating ~6 of them.
+      final painter = TextPainter(
+        textAlign: TextAlign.center,
+        textDirection: key.textDirection,
+        textScaler: key.textScaler,
+      );
+
+      // Returns true if the text wraps within `maxHeight` at the candidate `fontSize`.
+      bool fits(double fontSize) {
+        painter
+          // Give the engine the text + candidate font size to shape and wrap.
+          ..text = TextSpan(
+            text: key.text,
+            style: key.style.copyWith(fontSize: fontSize),
+          )
+          // Ask Flutter's text engine to wrap lines inside `maxWidth` so `painter.height` updates.
+          ..layout(maxWidth: key.maxWidth);
+        return painter.height <= key.maxHeight;
+      }
+
+      try {
+        // Fast path: if the full baseFontSize already fits, no binary search needed!
+        if (!fits(baseFontSize)) {
+          if (!fits(effectiveMin)) {
+            // Even the smallest allowed font is too tall -> keep min size and turn on scrolling.
+            chosenSize = effectiveMin;
             stillOverflows = true;
           } else {
-            double low = minFontSize;
+            // Binary search between `effectiveMin` (fits) and `baseFontSize` (too tall)
+            // until the gap is <= 0.5px (~5 probes instead of ~20).
+            double low = effectiveMin;
             double high = baseFontSize;
             while ((high - low) > 0.5) {
               final mid = (low + high) / 2;
               if (fits(mid)) {
-                low = mid;
+                low = mid; // `mid` fits, so try slightly larger sizes.
               } else {
-                high = mid;
+                high = mid; // `mid` overflows, so try smaller sizes.
               }
             }
             chosenSize = low;
           }
         }
+      } finally {
+        // Always release the native Skia/Impeller paragraph object allocated by TextPainter.
+        painter.dispose();
+      }
+    }
+
+    // Save inputs + results so future rebuilds with the same bounds are instant.
+    _cachedKey = key;
+    _cachedFontSize = chosenSize;
+    _cachedOverflows = stillOverflows;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Read RTL/LTR direction and the user's OS Accessibility font-size multiplier.
+    final textDirection = Directionality.of(context);
+    final textScaler = MediaQuery.textScalerOf(context);
+
+    // LayoutBuilder tells us the exact pixel box (maxWidth, maxHeight) available inside this card.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _measureIfNeeded((
+          text: widget.text,
+          style: widget.style,
+          maxWidth: constraints.maxWidth,
+          maxHeight: constraints.maxHeight,
+          textDirection: textDirection,
+          textScaler: textScaler,
+        ));
 
         final textWidget = Text(
-          text,
-          textAlign: textAlign,
-          style: style.copyWith(fontSize: chosenSize),
+          widget.text,
+          textAlign: TextAlign.center,
+          style: widget.style.copyWith(fontSize: _cachedFontSize),
         );
 
-        return stillOverflows ? SingleChildScrollView(child: textWidget) : textWidget;
+        return _cachedOverflows ? SingleChildScrollView(child: textWidget) : textWidget;
       },
     );
   }
