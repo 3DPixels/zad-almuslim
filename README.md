@@ -163,7 +163,7 @@ Tracked alongside [`lib/pages/settings/changelog_sheet.dart`](lib/pages/settings
 - [ ] Audio playback for Azkar with auto-repeat & speed control
 - [ ] Additional languages (multi-language localization)
 - [ ] Interactive digital Tasbih (سبحة إلكترونية)
-- [ ] Custom Adhan notification sound selection
+- [x] Custom Adhan notification sound selection
 - [ ] Additional Sunnah reminders (e.g., Salawat on Friday)
 - [ ] Islamic events & white-days (الأيام القمرية) / Ramadan calendar view
 

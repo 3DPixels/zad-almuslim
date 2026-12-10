@@ -3,6 +3,12 @@ import 'package:geolocator/geolocator.dart';
 import '../../extensions/string_extensions.dart';
 import '../models/preset_location.dart';
 
+/// Pre-normalized city entry cached lazily once on the first search call.
+typedef _IndexedCity = ({PresetLocationMatch match, String terms});
+
+/// Pre-normalized country entry with its indexed cities.
+typedef _IndexedCountry = ({String terms, List<_IndexedCity> cities});
+
 /// Curated offline worldwide catalog of countries and major cities for manual
 /// location selection when GPS is unavailable or when the user prefers manual mode.
 sealed class PresetLocationsRepo {
@@ -14,24 +20,44 @@ sealed class PresetLocationsRepo {
       nameAr: 'مصر',
       nameEn: 'Egypt',
       cities: [
-        PresetCity(nameAr: 'القاهرة', nameEn: 'Cairo', latitude: 30.0444, longitude: 31.2357),
+        PresetCity(nameAr: 'القاهرة', nameEn: 'Cairo', latitude: 30.0444, longitude: 31.2357, aliases: ['القاهرة الجديدة', 'شبرا الخيمة', 'حلوان', 'New Cairo', 'Helwan']),
         PresetCity(nameAr: 'الإسكندرية', nameEn: 'Alexandria', latitude: 31.2001, longitude: 29.9187),
-        PresetCity(nameAr: 'الجيزة', nameEn: 'Giza', latitude: 30.0131, longitude: 31.2089),
-        PresetCity(nameAr: 'المنصورة', nameEn: 'Mansoura', latitude: 31.0409, longitude: 31.3785),
-        PresetCity(nameAr: 'طنطا', nameEn: 'Tanta', latitude: 30.7865, longitude: 31.0004),
-        PresetCity(nameAr: 'الزقازيق', nameEn: 'Zagazig', latitude: 30.5877, longitude: 31.5020),
+        PresetCity(nameAr: 'الجيزة', nameEn: 'Giza', latitude: 30.0131, longitude: 31.2089, aliases: ['السادس من أكتوبر', '6 أكتوبر', '6th of October']),
+        PresetCity(nameAr: 'المنصورة', nameEn: 'Mansoura', latitude: 31.0409, longitude: 31.3785, aliases: ['الدقهلية', 'Dakahlia', 'ميت غمر']),
+        PresetCity(nameAr: 'طنطا', nameEn: 'Tanta', latitude: 30.7865, longitude: 31.0004, aliases: ['الغربية', 'Gharbia', 'المحلة الكبرى', 'El Mahalla El Kubra']),
+        PresetCity(nameAr: 'الزقازيق', nameEn: 'Zagazig', latitude: 30.5877, longitude: 31.5020, aliases: ['الشرقية', 'Sharqia', 'بلبيس']),
         PresetCity(nameAr: 'بورسعيد', nameEn: 'Port Said', latitude: 31.2653, longitude: 32.3019),
         PresetCity(nameAr: 'السويس', nameEn: 'Suez', latitude: 29.9668, longitude: 32.5498),
         PresetCity(nameAr: 'الإسماعيلية', nameEn: 'Ismailia', latitude: 30.5965, longitude: 32.2715),
         PresetCity(nameAr: 'أسيوط', nameEn: 'Asyut', latitude: 27.1783, longitude: 31.1859),
         PresetCity(nameAr: 'الأقصر', nameEn: 'Luxor', latitude: 25.6872, longitude: 32.6396),
-        PresetCity(nameAr: 'أسوان', nameEn: 'Aswan', latitude: 24.0889, longitude: 32.8998),
-        PresetCity(nameAr: 'شرم الشيخ', nameEn: 'Sharm El Sheikh', latitude: 27.9158, longitude: 34.3300),
-        PresetCity(nameAr: 'الغردقة', nameEn: 'Hurghada', latitude: 27.2579, longitude: 33.8116),
+        PresetCity(nameAr: 'أسوان', nameEn: 'Aswan', latitude: 24.0889, longitude: 32.8998, aliases: ['كوم أمبو']),
+        PresetCity(nameAr: 'شرم الشيخ', nameEn: 'Sharm El Sheikh', latitude: 27.9158, longitude: 34.3300, aliases: ['جنوب سيناء', 'South Sinai']),
+        PresetCity(nameAr: 'الغردقة', nameEn: 'Hurghada', latitude: 27.2579, longitude: 33.8116, aliases: ['البحر الأحمر', 'Red Sea']),
         PresetCity(nameAr: 'دمياط', nameEn: 'Damietta', latitude: 31.4175, longitude: 31.8144),
-        PresetCity(nameAr: 'الفيوم', nameEn: 'Faiyum', latitude: 29.3084, longitude: 30.8428),
+        PresetCity(nameAr: 'الفيوم', nameEn: 'Faiyum', latitude: 29.3084, longitude: 30.8428, aliases: ['Fayoum']),
         PresetCity(nameAr: 'سوهاج', nameEn: 'Sohag', latitude: 26.5570, longitude: 31.6948),
-        PresetCity(nameAr: 'المنيا', nameEn: 'Minya', latitude: 28.1099, longitude: 30.7503),
+        PresetCity(nameAr: 'المنيا', nameEn: 'Minya', latitude: 28.1099, longitude: 30.7503, aliases: ['ملوي']),
+        PresetCity(nameAr: 'بني سويف', nameEn: 'Beni Suef', latitude: 29.0761, longitude: 31.0969),
+        PresetCity(nameAr: 'دمنهور', nameEn: 'Damanhur', latitude: 31.0406, longitude: 30.4700, aliases: ['البحيرة', 'Beheira', 'كفر الدوار']),
+        PresetCity(nameAr: 'قنا', nameEn: 'Qena', latitude: 26.1642, longitude: 32.7267),
+        PresetCity(nameAr: 'بنها', nameEn: 'Benha', latitude: 30.4608, longitude: 31.1875, aliases: ['القليوبية', 'Qalyubia']),
+        PresetCity(nameAr: 'شبين الكوم', nameEn: 'Shibin El Kom', latitude: 30.5586, longitude: 31.0100, aliases: ['المنوفية', 'Monufia']),
+        PresetCity(nameAr: 'كفر الشيخ', nameEn: 'Kafr El Sheikh', latitude: 31.1117, longitude: 30.9458, aliases: ['دسوق']),
+        PresetCity(nameAr: 'مرسى مطروح', nameEn: 'Mersa Matrouh', latitude: 31.3528, longitude: 27.2361, aliases: ['مطروح', 'Matrouh', 'Marsa Matrouh']),
+        PresetCity(nameAr: 'العريش', nameEn: 'Arish', latitude: 31.1321, longitude: 33.8034, aliases: ['شمال سيناء', 'North Sinai', 'El Arish']),
+        PresetCity(nameAr: 'الخارجة', nameEn: 'Kharga', latitude: 25.4390, longitude: 30.5586, aliases: ['الوادي الجديد', 'New Valley']),
+        PresetCity(nameAr: 'الطور', nameEn: 'El Tor', latitude: 28.2417, longitude: 33.6222, aliases: ['جنوب سيناء', 'South Sinai', 'Al Tur']),
+        PresetCity(nameAr: 'العاشر من رمضان', nameEn: '10th of Ramadan', latitude: 30.3022, longitude: 31.7456, aliases: ['10 رمضان', '10 Ramadan', 'العاصمة الإدارية الجديدة']),
+        PresetCity(nameAr: 'مدينة السادات', nameEn: 'Sadat City', latitude: 30.3811, longitude: 30.5266),
+        PresetCity(nameAr: 'نجع حمادي', nameEn: 'Nag Hammadi', latitude: 26.0488, longitude: 32.2403),
+        PresetCity(nameAr: 'إدفو', nameEn: 'Edfu', latitude: 24.9778, longitude: 32.8733),
+        PresetCity(nameAr: 'دهب', nameEn: 'Dahab', latitude: 28.4931, longitude: 34.5047),
+        PresetCity(nameAr: 'سفاجا', nameEn: 'Safaga', latitude: 26.7575, longitude: 33.9367),
+        PresetCity(nameAr: 'مرسى علم', nameEn: 'Marsa Alam', latitude: 25.0631, longitude: 34.8901),
+        PresetCity(nameAr: 'سيوة', nameEn: 'Siwa', latitude: 29.2053, longitude: 25.5194),
+        PresetCity(nameAr: 'العلمين', nameEn: 'El Alamein', latitude: 30.8301, longitude: 28.9550),
+        PresetCity(nameAr: 'الداخلة', nameEn: 'Dakhla', latitude: 25.4895, longitude: 28.9866),
       ],
     ),
     PresetCountry(
@@ -40,20 +66,43 @@ sealed class PresetLocationsRepo {
       nameEn: 'Saudi Arabia',
       cities: [
         PresetCity(nameAr: 'الرياض', nameEn: 'Riyadh', latitude: 24.7136, longitude: 46.6753),
-        PresetCity(nameAr: 'مكة المكرمة', nameEn: 'Makkah', latitude: 21.4225, longitude: 39.8262),
-        PresetCity(nameAr: 'المدينة المنورة', nameEn: 'Madinah', latitude: 24.4672, longitude: 39.6112),
+        PresetCity(nameAr: 'مكة المكرمة', nameEn: 'Makkah', latitude: 21.4225, longitude: 39.8262, aliases: ['Mecca']),
+        PresetCity(nameAr: 'المدينة المنورة', nameEn: 'Madinah', latitude: 24.4672, longitude: 39.6112, aliases: ['Medina']),
         PresetCity(nameAr: 'جدة', nameEn: 'Jeddah', latitude: 21.4858, longitude: 39.1925),
-        PresetCity(nameAr: 'الدمام', nameEn: 'Dammam', latitude: 26.4207, longitude: 50.0888),
-        PresetCity(nameAr: 'الخبر', nameEn: 'Khobar', latitude: 26.2172, longitude: 50.1971),
+        PresetCity(nameAr: 'الدمام', nameEn: 'Dammam', latitude: 26.4207, longitude: 50.0888, aliases: ['القطيف', 'Al Qatif']),
+        PresetCity(nameAr: 'الخبر', nameEn: 'Al Khobar', latitude: 26.2794, longitude: 50.2083, aliases: ['الظهران', 'Dhahran']),
         PresetCity(nameAr: 'الطائف', nameEn: 'Taif', latitude: 21.2703, longitude: 40.4158),
-        PresetCity(nameAr: 'أبها', nameEn: 'Abha', latitude: 18.2164, longitude: 42.5053),
+        PresetCity(nameAr: 'أبها', nameEn: 'Abha', latitude: 18.2164, longitude: 42.5053, aliases: ['خميس مشيط', 'Khamis Mushait']),
         PresetCity(nameAr: 'تبوك', nameEn: 'Tabuk', latitude: 28.3835, longitude: 36.5662),
-        PresetCity(nameAr: 'بريدة', nameEn: 'Buraidah', latitude: 26.3260, longitude: 43.9750),
+        PresetCity(nameAr: 'بريدة', nameEn: 'Buraidah', latitude: 26.3260, longitude: 43.9750, aliases: ['عنيزة', 'Unaizah']),
         PresetCity(nameAr: 'حائل', nameEn: 'Hail', latitude: 27.5114, longitude: 41.7208),
         PresetCity(nameAr: 'نجران', nameEn: 'Najran', latitude: 17.4924, longitude: 44.1277),
         PresetCity(nameAr: 'جازان', nameEn: 'Jazan', latitude: 16.8894, longitude: 42.5706),
-        PresetCity(nameAr: 'ينبع', nameEn: 'Yanbu', latitude: 24.0232, longitude: 38.1900),
-        PresetCity(nameAr: 'الأحساء', nameEn: 'Al Ahsa', latitude: 25.3833, longitude: 49.5833),
+        PresetCity(nameAr: 'ينبع', nameEn: 'Yanbu', latitude: 24.0894, longitude: 38.0619),
+        PresetCity(nameAr: 'الأحساء (الهفوف)', nameEn: 'Al Ahsa (Hofuf)', latitude: 25.3833, longitude: 49.5833),
+        PresetCity(nameAr: 'سكاكا', nameEn: 'Sakaka', latitude: 29.9697, longitude: 40.2064, aliases: ['الجوف', 'Al Jouf', 'Al Jawf']),
+        PresetCity(nameAr: 'عرعر', nameEn: 'Arar', latitude: 30.9753, longitude: 41.0231, aliases: ['الحدود الشمالية', 'Northern Borders']),
+        PresetCity(nameAr: 'الباحة', nameEn: 'Al Bahah', latitude: 20.0125, longitude: 41.4653),
+        PresetCity(nameAr: 'الجبيل', nameEn: 'Al Jubail', latitude: 27.0112, longitude: 49.6583),
+        PresetCity(nameAr: 'حفر الباطن', nameEn: 'Hafar Al-Batin', latitude: 28.4342, longitude: 45.9636),
+        PresetCity(nameAr: 'الخرج', nameEn: 'Al Kharj', latitude: 24.1483, longitude: 47.3050),
+        PresetCity(nameAr: 'القريات', nameEn: 'Al Qurayyat', latitude: 31.3318, longitude: 37.3428),
+        PresetCity(nameAr: 'بيشة', nameEn: 'Bisha', latitude: 19.9843, longitude: 42.6209),
+        PresetCity(nameAr: 'الرس', nameEn: 'Ar Rass', latitude: 25.8694, longitude: 43.4973),
+        PresetCity(nameAr: 'محايل عسير', nameEn: 'Muhayil Asir', latitude: 18.5464, longitude: 42.0489),
+        PresetCity(nameAr: 'رفحاء', nameEn: 'Rafha', latitude: 29.6386, longitude: 43.5014),
+        PresetCity(nameAr: 'طريف', nameEn: 'Turaif', latitude: 31.6775, longitude: 38.6531),
+        PresetCity(nameAr: 'وادي الدواسر', nameEn: 'Wadi Al-Dawasir', latitude: 20.4644, longitude: 44.7872),
+        PresetCity(nameAr: 'الدوادمي', nameEn: 'Al Dawadmi', latitude: 24.5077, longitude: 44.3924),
+        PresetCity(nameAr: 'المجمعة', nameEn: 'Al Majmaah', latitude: 25.9039, longitude: 45.3456),
+        PresetCity(nameAr: 'الزلفي', nameEn: 'Al Zulfi', latitude: 26.2995, longitude: 44.8154),
+        PresetCity(nameAr: 'القنفذة', nameEn: 'Al Qunfudhah', latitude: 19.1264, longitude: 41.0789),
+        PresetCity(nameAr: 'رابغ', nameEn: 'Rabigh', latitude: 22.7986, longitude: 39.0349),
+        PresetCity(nameAr: 'العلا', nameEn: 'Al Ula', latitude: 26.6089, longitude: 37.9253),
+        PresetCity(nameAr: 'ضباء', nameEn: 'Duba', latitude: 27.3492, longitude: 35.6961),
+        PresetCity(nameAr: 'الوجه', nameEn: 'Al Wajh', latitude: 26.2456, longitude: 36.4525),
+        PresetCity(nameAr: 'شرورة', nameEn: 'Sharurah', latitude: 17.4912, longitude: 47.1126),
+        PresetCity(nameAr: 'الخفجي', nameEn: 'Al Khafji', latitude: 28.4211, longitude: 48.4956),
       ],
     ),
     PresetCountry(
@@ -62,12 +111,17 @@ sealed class PresetLocationsRepo {
       nameEn: 'United Arab Emirates',
       cities: [
         PresetCity(nameAr: 'دبي', nameEn: 'Dubai', latitude: 25.2048, longitude: 55.2708),
-        PresetCity(nameAr: 'أبو ظبي', nameEn: 'Abu Dhabi', latitude: 24.4539, longitude: 54.3773),
+        PresetCity(nameAr: 'أبوظبي', nameEn: 'Abu Dhabi', latitude: 24.4539, longitude: 54.3773, aliases: ['أبو ظبي']),
         PresetCity(nameAr: 'الشارقة', nameEn: 'Sharjah', latitude: 25.3463, longitude: 55.4209),
-        PresetCity(nameAr: 'عجمان', nameEn: 'Ajman', latitude: 25.4052, longitude: 55.5136),
-        PresetCity(nameAr: 'العين', nameEn: 'Al Ain', latitude: 24.1302, longitude: 55.8023),
+        PresetCity(nameAr: 'عجمان', nameEn: 'Ajman', latitude: 25.4136, longitude: 55.4456),
+        PresetCity(nameAr: 'العين', nameEn: 'Al Ain', latitude: 24.2075, longitude: 55.7447),
         PresetCity(nameAr: 'رأس الخيمة', nameEn: 'Ras Al Khaimah', latitude: 25.7895, longitude: 55.9432),
-        PresetCity(nameAr: 'الفجيرة', nameEn: 'Fujairah', latitude: 25.1288, longitude: 56.3265),
+        PresetCity(nameAr: 'الفجيرة', nameEn: 'Fujairah', latitude: 25.1288, longitude: 56.3265, aliases: ['خورفكان', 'كلباء', 'Khor Fakkan', 'Kalba']),
+        PresetCity(nameAr: 'أم القيوين', nameEn: 'Umm Al Quwain', latitude: 25.5533, longitude: 55.5475),
+        PresetCity(nameAr: 'مدينة زايد', nameEn: 'Madinat Zayed', latitude: 23.6522, longitude: 53.6536),
+        PresetCity(nameAr: 'الرويس (الظنة)', nameEn: 'Al Ruwais (Al Dhannah)', latitude: 24.1049, longitude: 52.7242),
+        PresetCity(nameAr: 'ليوا', nameEn: 'Liwa', latitude: 23.1323, longitude: 53.7966),
+        PresetCity(nameAr: 'السلع', nameEn: 'Al Sila', latitude: 24.0772, longitude: 51.7631),
       ],
     ),
     PresetCountry(
@@ -75,11 +129,12 @@ sealed class PresetLocationsRepo {
       nameAr: 'الكويت',
       nameEn: 'Kuwait',
       cities: [
-        PresetCity(nameAr: 'مدينة الكويت', nameEn: 'Kuwait City', latitude: 29.3759, longitude: 47.9774),
+        PresetCity(nameAr: 'مدينة الكويت', nameEn: 'Kuwait City', latitude: 29.3759, longitude: 47.9774, aliases: ['الفروانية', 'Al Farwaniya']),
         PresetCity(nameAr: 'حولي', nameEn: 'Hawalli', latitude: 29.3330, longitude: 48.0286),
         PresetCity(nameAr: 'السالمية', nameEn: 'Salmiya', latitude: 29.3340, longitude: 48.0760),
         PresetCity(nameAr: 'الجهراء', nameEn: 'Al Jahra', latitude: 29.3375, longitude: 47.6581),
-        PresetCity(nameAr: 'الأحمدي', nameEn: 'Al Ahmadi', latitude: 29.0769, longitude: 48.0838),
+        PresetCity(nameAr: 'الأحمدي', nameEn: 'Al Ahmadi', latitude: 29.0769, longitude: 48.0838, aliases: ['مبارك الكبير', 'الفحيحيل', 'Mubarak Al-Kabeer', 'Al Fahaheel']),
+        PresetCity(nameAr: 'الوفرة', nameEn: 'Al Wafra', latitude: 28.6392, longitude: 47.9306),
       ],
     ),
     PresetCountry(
@@ -87,10 +142,12 @@ sealed class PresetLocationsRepo {
       nameAr: 'قطر',
       nameEn: 'Qatar',
       cities: [
-        PresetCity(nameAr: 'الدوحة', nameEn: 'Doha', latitude: 25.2854, longitude: 51.5310),
+        PresetCity(nameAr: 'الدوحة', nameEn: 'Doha', latitude: 25.2854, longitude: 51.5310, aliases: ['لوسيل', 'Lusail']),
         PresetCity(nameAr: 'الوكرة', nameEn: 'Al Wakrah', latitude: 25.1715, longitude: 51.6034),
         PresetCity(nameAr: 'الخور', nameEn: 'Al Khor', latitude: 25.6804, longitude: 51.4969),
         PresetCity(nameAr: 'الريان', nameEn: 'Al Rayyan', latitude: 25.2919, longitude: 51.4244),
+        PresetCity(nameAr: 'مدينة الشمال', nameEn: 'Madinat Ash Shamal', latitude: 26.1293, longitude: 51.2009),
+        PresetCity(nameAr: 'دخان', nameEn: 'Dukhan', latitude: 25.4194, longitude: 50.7922),
       ],
     ),
     PresetCountry(
@@ -100,7 +157,7 @@ sealed class PresetLocationsRepo {
       cities: [
         PresetCity(nameAr: 'المنامة', nameEn: 'Manama', latitude: 26.2285, longitude: 50.5860),
         PresetCity(nameAr: 'المحرق', nameEn: 'Muharraq', latitude: 26.2572, longitude: 50.6119),
-        PresetCity(nameAr: 'الرفاع', nameEn: 'Riffa', latitude: 26.1300, longitude: 50.5550),
+        PresetCity(nameAr: 'الرفاع', nameEn: 'Riffa', latitude: 26.1300, longitude: 50.5550, aliases: ['مدينة حمد', 'مدينة عيسى', 'Hamad Town', 'Isa Town']),
       ],
     ),
     PresetCountry(
@@ -108,10 +165,21 @@ sealed class PresetLocationsRepo {
       nameAr: 'عُمان',
       nameEn: 'Oman',
       cities: [
-        PresetCity(nameAr: 'مسقط', nameEn: 'Muscat', latitude: 23.5880, longitude: 58.3829),
+        PresetCity(nameAr: 'مسقط', nameEn: 'Muscat', latitude: 23.5880, longitude: 58.3829, aliases: ['السيب', 'Seeb']),
         PresetCity(nameAr: 'صلالة', nameEn: 'Salalah', latitude: 17.0151, longitude: 54.0924),
         PresetCity(nameAr: 'صحار', nameEn: 'Sohar', latitude: 24.3461, longitude: 56.7075),
         PresetCity(nameAr: 'نزوى', nameEn: 'Nizwa', latitude: 22.9333, longitude: 57.5333),
+        PresetCity(nameAr: 'صور', nameEn: 'Sur', latitude: 22.5667, longitude: 59.5289),
+        PresetCity(nameAr: 'البريمي', nameEn: 'Al Buraimi', latitude: 24.2509, longitude: 55.7931),
+        PresetCity(nameAr: 'عبري', nameEn: 'Ibri', latitude: 23.2364, longitude: 56.5044),
+        PresetCity(nameAr: 'الرستاق', nameEn: 'Rustaq', latitude: 23.3908, longitude: 57.4244),
+        PresetCity(nameAr: 'إبراء', nameEn: 'Ibra', latitude: 22.6906, longitude: 58.5334),
+        PresetCity(nameAr: 'خصب', nameEn: 'Khasab', latitude: 26.1799, longitude: 56.2477),
+        PresetCity(nameAr: 'هيماء', nameEn: 'Haima', latitude: 19.9569, longitude: 56.2758),
+        PresetCity(nameAr: 'بركاء', nameEn: 'Barka', latitude: 23.6964, longitude: 57.8878),
+        PresetCity(nameAr: 'الدقم', nameEn: 'Duqm', latitude: 19.6617, longitude: 57.7047),
+        PresetCity(nameAr: 'جعلان بني بو علي', nameEn: 'Jaalan Bani Bu Ali', latitude: 22.0114, longitude: 59.3200),
+        PresetCity(nameAr: 'مصيرة', nameEn: 'Masirah', latitude: 20.6618, longitude: 58.8741),
       ],
     ),
     PresetCountry(
@@ -119,11 +187,13 @@ sealed class PresetLocationsRepo {
       nameAr: 'الأردن',
       nameEn: 'Jordan',
       cities: [
-        PresetCity(nameAr: 'عمّان', nameEn: 'Amman', latitude: 31.9454, longitude: 35.9284),
-        PresetCity(nameAr: 'إربد', nameEn: 'Irbid', latitude: 32.5568, longitude: 35.8469),
-        PresetCity(nameAr: 'الزرقاء', nameEn: 'Zarqa', latitude: 32.0728, longitude: 36.0880),
+        PresetCity(nameAr: 'عمّان', nameEn: 'Amman', latitude: 31.9454, longitude: 35.9284, aliases: ['مادبا']),
+        PresetCity(nameAr: 'إربد', nameEn: 'Irbid', latitude: 32.5568, longitude: 35.8469, aliases: ['الرمثا', 'جرش', 'عجلون']),
+        PresetCity(nameAr: 'الزرقاء', nameEn: 'Zarqa', latitude: 32.0728, longitude: 36.0880, aliases: ['الرصيفة', 'Russeifa']),
         PresetCity(nameAr: 'العقبة', nameEn: 'Aqaba', latitude: 29.5321, longitude: 35.0063),
         PresetCity(nameAr: 'السلط', nameEn: 'Salt', latitude: 32.0392, longitude: 35.7272),
+        PresetCity(nameAr: 'الكرك', nameEn: 'Karak', latitude: 31.1803, longitude: 35.7015),
+        PresetCity(nameAr: 'معان', nameEn: 'Maan', latitude: 30.1962, longitude: 35.7341),
       ],
     ),
     PresetCountry(
@@ -131,13 +201,15 @@ sealed class PresetLocationsRepo {
       nameAr: 'فلسطين',
       nameEn: 'Palestine',
       cities: [
-        PresetCity(nameAr: 'القدس', nameEn: 'Jerusalem', latitude: 31.7683, longitude: 35.2137),
-        PresetCity(nameAr: 'غزة', nameEn: 'Gaza', latitude: 31.5017, longitude: 34.4668),
+        PresetCity(nameAr: 'القدس', nameEn: 'Jerusalem', latitude: 31.7683, longitude: 35.2137, aliases: ['Al-Quds', 'القدس الشريف', 'بيت لحم', 'Bethlehem']),
+        PresetCity(nameAr: 'غزة', nameEn: 'Gaza', latitude: 31.5017, longitude: 34.4668, aliases: ['خان يونس', 'رفح', 'دير البلح', 'جباليا', 'Khan Yunis', 'Rafah']),
         PresetCity(nameAr: 'رام الله', nameEn: 'Ramallah', latitude: 31.9038, longitude: 35.2034),
-        PresetCity(nameAr: 'نابلس', nameEn: 'Nablus', latitude: 32.2211, longitude: 35.2544),
+        PresetCity(nameAr: 'نابلس', nameEn: 'Nablus', latitude: 32.2211, longitude: 35.2544, aliases: ['جنين', 'طولكرم', 'قلقيلية', 'Jenin', 'Tulkarm']),
         PresetCity(nameAr: 'الخليل', nameEn: 'Hebron', latitude: 31.5326, longitude: 35.0998),
-        PresetCity(nameAr: 'حيفا', nameEn: 'Haifa', latitude: 32.7940, longitude: 34.9896),
+        PresetCity(nameAr: 'حيفا', nameEn: 'Haifa', latitude: 32.7940, longitude: 34.9896, aliases: ['عكا', 'الناصرة', 'Acre', 'Nazareth']),
         PresetCity(nameAr: 'يافا', nameEn: 'Jaffa', latitude: 32.0504, longitude: 34.7522),
+        PresetCity(nameAr: 'بئر السبع', nameEn: 'Beersheba', latitude: 31.2518, longitude: 34.7913),
+        PresetCity(nameAr: 'طبريا', nameEn: 'Tiberias', latitude: 32.7940, longitude: 35.5315),
       ],
     ),
     PresetCountry(
@@ -145,10 +217,12 @@ sealed class PresetLocationsRepo {
       nameAr: 'لبنان',
       nameEn: 'Lebanon',
       cities: [
-        PresetCity(nameAr: 'بيروت', nameEn: 'Beirut', latitude: 33.8938, longitude: 35.5018),
+        PresetCity(nameAr: 'بيروت', nameEn: 'Beirut', latitude: 33.8938, longitude: 35.5018, aliases: ['جونية', 'بعبدا', 'زحلة', 'Jounieh', 'Zahle']),
         PresetCity(nameAr: 'طرابلس', nameEn: 'Tripoli', latitude: 34.4367, longitude: 35.8497),
         PresetCity(nameAr: 'صيدا', nameEn: 'Sidon', latitude: 33.5571, longitude: 35.3729),
         PresetCity(nameAr: 'صور', nameEn: 'Tyre', latitude: 33.2705, longitude: 35.2038),
+        PresetCity(nameAr: 'بعلبك', nameEn: 'Baalbek', latitude: 34.0058, longitude: 36.2181),
+        PresetCity(nameAr: 'الهرمل', nameEn: 'Hermel', latitude: 34.3914, longitude: 36.3958),
       ],
     ),
     PresetCountry(
@@ -161,6 +235,17 @@ sealed class PresetLocationsRepo {
         PresetCity(nameAr: 'حمص', nameEn: 'Homs', latitude: 34.7324, longitude: 36.7137),
         PresetCity(nameAr: 'حماة', nameEn: 'Hama', latitude: 35.1318, longitude: 36.7578),
         PresetCity(nameAr: 'اللاذقية', nameEn: 'Latakia', latitude: 35.5317, longitude: 35.7901),
+        PresetCity(nameAr: 'طرطوس', nameEn: 'Tartus', latitude: 34.8890, longitude: 35.8866),
+        PresetCity(nameAr: 'إدلب', nameEn: 'Idlib', latitude: 35.9306, longitude: 36.6339),
+        PresetCity(nameAr: 'درعا', nameEn: 'Daraa', latitude: 32.6189, longitude: 36.1021),
+        PresetCity(nameAr: 'دير الزور', nameEn: 'Deir ez-Zor', latitude: 35.3359, longitude: 40.1408),
+        PresetCity(nameAr: 'الرقة', nameEn: 'Raqqa', latitude: 35.9528, longitude: 39.0079),
+        PresetCity(nameAr: 'الحسكة', nameEn: 'Al-Hasakah', latitude: 36.5117, longitude: 40.7422),
+        PresetCity(nameAr: 'السويداء', nameEn: 'As-Suwayda', latitude: 32.7063, longitude: 36.5661),
+        PresetCity(nameAr: 'القنيطرة', nameEn: 'Quneitra', latitude: 33.1256, longitude: 35.8239),
+        PresetCity(nameAr: 'القامشلي', nameEn: 'Qamishli', latitude: 37.0522, longitude: 41.2314),
+        PresetCity(nameAr: 'منبج', nameEn: 'Manbij', latitude: 36.5281, longitude: 37.9547),
+        PresetCity(nameAr: 'تدمر', nameEn: 'Palmyra', latitude: 34.5600, longitude: 38.2672),
       ],
     ),
     PresetCountry(
@@ -175,6 +260,22 @@ sealed class PresetLocationsRepo {
         PresetCity(nameAr: 'النجف', nameEn: 'Najaf', latitude: 32.0000, longitude: 44.3360),
         PresetCity(nameAr: 'كربلاء', nameEn: 'Karbala', latitude: 32.6160, longitude: 44.0249),
         PresetCity(nameAr: 'السليمانية', nameEn: 'Sulaymaniyah', latitude: 35.5650, longitude: 45.4329),
+        PresetCity(nameAr: 'كركوك', nameEn: 'Kirkuk', latitude: 35.4681, longitude: 44.3922),
+        PresetCity(nameAr: 'الحلة', nameEn: 'Hillah', latitude: 32.4775, longitude: 44.4314),
+        PresetCity(nameAr: 'الناصرية', nameEn: 'Nasiriyah', latitude: 31.0439, longitude: 46.2575),
+        PresetCity(nameAr: 'الرمادي', nameEn: 'Ramadi', latitude: 33.4258, longitude: 43.2992),
+        PresetCity(nameAr: 'بعقوبة', nameEn: 'Baqubah', latitude: 33.7540, longitude: 44.6052),
+        PresetCity(nameAr: 'العمارة', nameEn: 'Amarah', latitude: 31.8356, longitude: 47.1448),
+        PresetCity(nameAr: 'الكوت', nameEn: 'Kut', latitude: 32.5128, longitude: 45.8182),
+        PresetCity(nameAr: 'الديوانية', nameEn: 'Diwaniyah', latitude: 31.9929, longitude: 44.9255),
+        PresetCity(nameAr: 'دهوك', nameEn: 'Duhok', latitude: 36.8661, longitude: 42.9879),
+        PresetCity(nameAr: 'تكريت', nameEn: 'Tikrit', latitude: 34.6158, longitude: 43.6786),
+        PresetCity(nameAr: 'السماوة', nameEn: 'Samawah', latitude: 31.3320, longitude: 45.2944),
+        PresetCity(nameAr: 'حلبجة', nameEn: 'Halabja', latitude: 35.1778, longitude: 45.9861),
+        PresetCity(nameAr: 'الفلوجة', nameEn: 'Fallujah', latitude: 33.3536, longitude: 43.7794),
+        PresetCity(nameAr: 'سامراء', nameEn: 'Samarra', latitude: 34.1983, longitude: 43.8742),
+        PresetCity(nameAr: 'زاخو', nameEn: 'Zakho', latitude: 37.1436, longitude: 42.6819),
+        PresetCity(nameAr: 'الرطبة', nameEn: 'Rutba', latitude: 33.0381, longitude: 40.2844),
       ],
     ),
     PresetCountry(
@@ -182,11 +283,25 @@ sealed class PresetLocationsRepo {
       nameAr: 'اليمن',
       nameEn: 'Yemen',
       cities: [
-        PresetCity(nameAr: 'صنعاء', nameEn: 'Sanaa', latitude: 15.3694, longitude: 44.1910),
+        PresetCity(nameAr: 'صنعاء', nameEn: 'Sanaa', latitude: 15.3694, longitude: 44.1910, aliases: ['Sana\'a']),
         PresetCity(nameAr: 'عدن', nameEn: 'Aden', latitude: 12.7855, longitude: 45.0187),
-        PresetCity(nameAr: 'تعز', nameEn: 'Taiz', latitude: 13.5795, longitude: 44.0209),
-        PresetCity(nameAr: 'الحديدة', nameEn: 'Al Hudaydah', latitude: 14.7978, longitude: 42.9545),
-        PresetCity(nameAr: 'المكلا', nameEn: 'Mukalla', latitude: 14.5425, longitude: 49.1242),
+        PresetCity(nameAr: 'تعز', nameEn: 'Taiz', latitude: 13.5795, longitude: 44.0209, aliases: ['إب', 'Ibb']),
+        PresetCity(nameAr: 'الحديدة', nameEn: 'Al Hudaydah', latitude: 14.7978, longitude: 42.9545, aliases: ['Hodeidah']),
+        PresetCity(nameAr: 'المكلا', nameEn: 'Al Mukalla', latitude: 14.5425, longitude: 49.1242),
+        PresetCity(nameAr: 'ذمار', nameEn: 'Dhamar', latitude: 14.5500, longitude: 44.4017),
+        PresetCity(nameAr: 'مأرب', nameEn: 'Marib', latitude: 15.4606, longitude: 45.3261),
+        PresetCity(nameAr: 'سيئون', nameEn: 'Seiyun', latitude: 15.9433, longitude: 48.7933),
+        PresetCity(nameAr: 'صعدة', nameEn: 'Saada', latitude: 16.9400, longitude: 43.7592),
+        PresetCity(nameAr: 'حجة', nameEn: 'Hajjah', latitude: 15.6950, longitude: 43.5975),
+        PresetCity(nameAr: 'زنجبار', nameEn: 'Zinjibar', latitude: 13.1283, longitude: 45.3803),
+        PresetCity(nameAr: 'البيضاء', nameEn: 'Al Bayda', latitude: 13.9764, longitude: 45.5708),
+        PresetCity(nameAr: 'عتق', nameEn: 'Ataq', latitude: 14.5364, longitude: 46.8331),
+        PresetCity(nameAr: 'الغيضة', nameEn: 'Al Ghaydah', latitude: 16.2106, longitude: 52.1711),
+        PresetCity(nameAr: 'الضالع', nameEn: 'Ad Dali', latitude: 13.6967, longitude: 44.7308),
+        PresetCity(nameAr: 'حديبو (سقطرى)', nameEn: 'Hadibu (Socotra)', latitude: 12.6488, longitude: 54.0190),
+        PresetCity(nameAr: 'الحزم', nameEn: 'Al Hazm', latitude: 16.1642, longitude: 44.7767),
+        PresetCity(nameAr: 'الجبين', nameEn: 'Al Jabin', latitude: 14.7039, longitude: 43.5992),
+        PresetCity(nameAr: 'رداع', nameEn: 'Radaa', latitude: 14.4144, longitude: 44.8403),
       ],
     ),
     PresetCountry(
@@ -198,6 +313,19 @@ sealed class PresetLocationsRepo {
         PresetCity(nameAr: 'بنغازي', nameEn: 'Benghazi', latitude: 32.1194, longitude: 20.0868),
         PresetCity(nameAr: 'مصراتة', nameEn: 'Misrata', latitude: 32.3754, longitude: 15.0925),
         PresetCity(nameAr: 'سبها', nameEn: 'Sabha', latitude: 27.0377, longitude: 14.4283),
+        PresetCity(nameAr: 'البيضاء', nameEn: 'Al Bayda', latitude: 32.7627, longitude: 21.7551),
+        PresetCity(nameAr: 'الزاوية', nameEn: 'Zawiya', latitude: 32.7522, longitude: 12.7278),
+        PresetCity(nameAr: 'طبرق', nameEn: 'Tobruk', latitude: 32.0761, longitude: 23.9614),
+        PresetCity(nameAr: 'سرت', nameEn: 'Sirte', latitude: 31.2089, longitude: 16.5887),
+        PresetCity(nameAr: 'أجدابيا', nameEn: 'Ajdabiya', latitude: 30.7555, longitude: 20.2263),
+        PresetCity(nameAr: 'درنة', nameEn: 'Derna', latitude: 32.7636, longitude: 22.6361),
+        PresetCity(nameAr: 'زليتن', nameEn: 'Zliten', latitude: 32.4674, longitude: 14.5687),
+        PresetCity(nameAr: 'الخمس', nameEn: 'Al-Khums', latitude: 32.6486, longitude: 14.2636),
+        PresetCity(nameAr: 'غريان', nameEn: 'Gharyan', latitude: 32.1722, longitude: 13.0203),
+        PresetCity(nameAr: 'الكفرة', nameEn: 'Kufra', latitude: 24.1989, longitude: 23.2909),
+        PresetCity(nameAr: 'زوارة', nameEn: 'Zuwarah', latitude: 32.9312, longitude: 12.0820),
+        PresetCity(nameAr: 'غدامس', nameEn: 'Ghadames', latitude: 30.1337, longitude: 9.5007),
+        PresetCity(nameAr: 'أوباري', nameEn: 'Ubari', latitude: 26.5903, longitude: 12.7751),
       ],
     ),
     PresetCountry(
@@ -205,10 +333,27 @@ sealed class PresetLocationsRepo {
       nameAr: 'تونس',
       nameEn: 'Tunisia',
       cities: [
-        PresetCity(nameAr: 'تونس', nameEn: 'Tunis', latitude: 36.8065, longitude: 10.1815),
+        PresetCity(nameAr: 'تونس العاصمة', nameEn: 'Tunis', latitude: 36.8065, longitude: 10.1815, aliases: ['أريانة', 'بن عروس', 'منوبة']),
         PresetCity(nameAr: 'صفاقس', nameEn: 'Sfax', latitude: 34.7406, longitude: 10.7603),
-        PresetCity(nameAr: 'سوسة', nameEn: 'Sousse', latitude: 35.8256, longitude: 10.6411),
+        PresetCity(nameAr: 'سوسة', nameEn: 'Sousse', latitude: 35.8256, longitude: 10.6411, aliases: ['المنستير', 'Monastir']),
         PresetCity(nameAr: 'القيروان', nameEn: 'Kairouan', latitude: 35.6781, longitude: 10.0963),
+        PresetCity(nameAr: 'بنزرت', nameEn: 'Bizerte', latitude: 37.2744, longitude: 9.8739),
+        PresetCity(nameAr: 'قابس', nameEn: 'Gabes', latitude: 33.8881, longitude: 10.0975),
+        PresetCity(nameAr: 'قفصة', nameEn: 'Gafsa', latitude: 34.4250, longitude: 8.7842),
+        PresetCity(nameAr: 'نابل', nameEn: 'Nabeul', latitude: 36.4561, longitude: 10.7376),
+        PresetCity(nameAr: 'المهدية', nameEn: 'Mahdia', latitude: 35.5047, longitude: 11.0622),
+        PresetCity(nameAr: 'مدنين', nameEn: 'Medenine', latitude: 33.3550, longitude: 10.5055),
+        PresetCity(nameAr: 'القصرين', nameEn: 'Kasserine', latitude: 35.1675, longitude: 8.8306),
+        PresetCity(nameAr: 'باجة', nameEn: 'Beja', latitude: 36.7256, longitude: 9.1817),
+        PresetCity(nameAr: 'جندوبة', nameEn: 'Jendouba', latitude: 36.5011, longitude: 8.7802),
+        PresetCity(nameAr: 'سيدي بوزيد', nameEn: 'Sidi Bouzid', latitude: 35.0382, longitude: 9.4849),
+        PresetCity(nameAr: 'توزر', nameEn: 'Tozeur', latitude: 33.9197, longitude: 8.1335),
+        PresetCity(nameAr: 'تطاوين', nameEn: 'Tataouine', latitude: 32.9297, longitude: 10.4518),
+        PresetCity(nameAr: 'الكاف', nameEn: 'El Kef', latitude: 36.1822, longitude: 8.7147),
+        PresetCity(nameAr: 'قبلي', nameEn: 'Kebili', latitude: 33.7044, longitude: 8.9690),
+        PresetCity(nameAr: 'سليانة', nameEn: 'Siliana', latitude: 36.0819, longitude: 9.3747),
+        PresetCity(nameAr: 'زغوان', nameEn: 'Zaghouan', latitude: 36.4029, longitude: 10.1429),
+        PresetCity(nameAr: 'جربة', nameEn: 'Djerba', latitude: 33.8760, longitude: 10.8572),
       ],
     ),
     PresetCountry(
@@ -216,11 +361,40 @@ sealed class PresetLocationsRepo {
       nameAr: 'الجزائر',
       nameEn: 'Algeria',
       cities: [
-        PresetCity(nameAr: 'الجزائر', nameEn: 'Algiers', latitude: 36.7538, longitude: 3.0588),
+        PresetCity(nameAr: 'الجزائر العاصمة', nameEn: 'Algiers', latitude: 36.7538, longitude: 3.0588),
         PresetCity(nameAr: 'وهران', nameEn: 'Oran', latitude: 35.6969, longitude: -0.6331),
         PresetCity(nameAr: 'قسنطينة', nameEn: 'Constantine', latitude: 36.3650, longitude: 6.6147),
         PresetCity(nameAr: 'عنابة', nameEn: 'Annaba', latitude: 36.9000, longitude: 7.7667),
         PresetCity(nameAr: 'تلمسان', nameEn: 'Tlemcen', latitude: 34.8783, longitude: -1.3150),
+        PresetCity(nameAr: 'سطيف', nameEn: 'Setif', latitude: 36.1911, longitude: 5.4137),
+        PresetCity(nameAr: 'باتنة', nameEn: 'Batna', latitude: 35.5560, longitude: 6.1741),
+        PresetCity(nameAr: 'الجلفة', nameEn: 'Djelfa', latitude: 34.6728, longitude: 3.2630),
+        PresetCity(nameAr: 'سيدي بلعباس', nameEn: 'Sidi Bel Abbes', latitude: 35.1939, longitude: -0.6414),
+        PresetCity(nameAr: 'بسكرة', nameEn: 'Biskra', latitude: 34.8504, longitude: 5.7280),
+        PresetCity(nameAr: 'بجاية', nameEn: 'Bejaia', latitude: 36.7559, longitude: 5.0843),
+        PresetCity(nameAr: 'تيزي وزو', nameEn: 'Tizi Ouzou', latitude: 36.7118, longitude: 4.0459),
+        PresetCity(nameAr: 'تبسة', nameEn: 'Tebessa', latitude: 35.4042, longitude: 8.1242),
+        PresetCity(nameAr: 'سكيكدة', nameEn: 'Skikda', latitude: 36.8762, longitude: 6.9092),
+        PresetCity(nameAr: 'تيارت', nameEn: 'Tiaret', latitude: 35.3710, longitude: 1.3170),
+        PresetCity(nameAr: 'ورقلة', nameEn: 'Ouargla', latitude: 31.9493, longitude: 5.3250),
+        PresetCity(nameAr: 'غرداية', nameEn: 'Ghardaia', latitude: 32.4909, longitude: 3.6735),
+        PresetCity(nameAr: 'بشار', nameEn: 'Bechar', latitude: 31.6082, longitude: -2.2200),
+        PresetCity(nameAr: 'تمنراست', nameEn: 'Tamanrasset', latitude: 22.7850, longitude: 5.5228),
+        PresetCity(nameAr: 'أدرار', nameEn: 'Adrar', latitude: 27.8743, longitude: -0.2939),
+        PresetCity(nameAr: 'الوادي', nameEn: 'El Oued', latitude: 33.3561, longitude: 6.8632),
+        PresetCity(nameAr: 'مستغانم', nameEn: 'Mostaganem', latitude: 35.9312, longitude: 0.0892),
+        PresetCity(nameAr: 'الشلف', nameEn: 'Chlef', latitude: 36.1653, longitude: 1.3345),
+        PresetCity(nameAr: 'برج بوعريريج', nameEn: 'Bordj Bou Arreridj', latitude: 36.0739, longitude: 4.7614),
+        PresetCity(nameAr: 'المدية', nameEn: 'Medea', latitude: 36.2642, longitude: 2.7539),
+        PresetCity(nameAr: 'المسيلة', nameEn: 'M\'Sila', latitude: 35.7019, longitude: 4.5469),
+        PresetCity(nameAr: 'جيجل', nameEn: 'Jijel', latitude: 36.8219, longitude: 5.7661),
+        PresetCity(nameAr: 'الأغواط', nameEn: 'Laghouat', latitude: 33.8000, longitude: 2.8651),
+        PresetCity(nameAr: 'معسكر', nameEn: 'Mascara', latitude: 35.3966, longitude: 0.1403),
+        PresetCity(nameAr: 'سوق أهراس', nameEn: 'Souk Ahras', latitude: 36.2864, longitude: 7.9511),
+        PresetCity(nameAr: 'قالمة', nameEn: 'Guelma', latitude: 36.4621, longitude: 7.4261),
+        PresetCity(nameAr: 'خنشلة', nameEn: 'Khenchela', latitude: 35.4358, longitude: 7.1433),
+        PresetCity(nameAr: 'تندوف', nameEn: 'Tindouf', latitude: 27.6711, longitude: -8.1474),
+        PresetCity(nameAr: 'إليزي', nameEn: 'Illizi', latitude: 26.5050, longitude: 8.4822),
       ],
     ),
     PresetCountry(
@@ -228,12 +402,29 @@ sealed class PresetLocationsRepo {
       nameAr: 'المغرب',
       nameEn: 'Morocco',
       cities: [
-        PresetCity(nameAr: 'الرباط', nameEn: 'Rabat', latitude: 34.0209, longitude: -6.8416),
+        PresetCity(nameAr: 'الرباط', nameEn: 'Rabat', latitude: 34.0209, longitude: -6.8416, aliases: ['سلا', 'Sale']),
         PresetCity(nameAr: 'الدار البيضاء', nameEn: 'Casablanca', latitude: 33.5731, longitude: -7.5898),
-        PresetCity(nameAr: 'مراكش', nameEn: 'Marrakesh', latitude: 31.6295, longitude: -7.9811),
-        PresetCity(nameAr: 'فاس', nameEn: 'Fes', latitude: 34.0181, longitude: -5.0078),
+        PresetCity(nameAr: 'مراكش', nameEn: 'Marrakesh', latitude: 31.6295, longitude: -7.9811, aliases: ['Marrakech']),
+        PresetCity(nameAr: 'فاس', nameEn: 'Fes', latitude: 34.0181, longitude: -5.0078, aliases: ['Fez']),
         PresetCity(nameAr: 'طنجة', nameEn: 'Tangier', latitude: 35.7595, longitude: -5.8340),
-        PresetCity(nameAr: 'أكادير', nameEn: 'Agadir', latitude: 30.4278, longitude: -9.5981),
+        PresetCity(nameAr: 'أكادير', nameEn: 'Agadir', latitude: 30.4278, longitude: -9.5981, aliases: ['أغادير']),
+        PresetCity(nameAr: 'وجدة', nameEn: 'Oujda', latitude: 34.6814, longitude: -1.9086),
+        PresetCity(nameAr: 'مكناس', nameEn: 'Meknes', latitude: 33.8935, longitude: -5.5473),
+        PresetCity(nameAr: 'القنيطرة', nameEn: 'Kenitra', latitude: 34.2610, longitude: -6.5802),
+        PresetCity(nameAr: 'تطوان', nameEn: 'Tetouan', latitude: 35.5784, longitude: -5.3684),
+        PresetCity(nameAr: 'بني ملال', nameEn: 'Beni Mellal', latitude: 32.3373, longitude: -6.3498),
+        PresetCity(nameAr: 'الرشيدية', nameEn: 'Errachidia', latitude: 31.9314, longitude: -4.4266),
+        PresetCity(nameAr: 'العيون', nameEn: 'Laayoune', latitude: 27.1418, longitude: -13.1880),
+        PresetCity(nameAr: 'الداخلة', nameEn: 'Dakhla', latitude: 23.7081, longitude: -15.9456),
+        PresetCity(nameAr: 'كلميم', nameEn: 'Guelmim', latitude: 28.9870, longitude: -10.0574),
+        PresetCity(nameAr: 'آسفي', nameEn: 'Safi', latitude: 32.2994, longitude: -9.2372),
+        PresetCity(nameAr: 'الناظور', nameEn: 'Nador', latitude: 35.1681, longitude: -2.9335),
+        PresetCity(nameAr: 'الجديدة', nameEn: 'El Jadida', latitude: 33.2568, longitude: -8.5088),
+        PresetCity(nameAr: 'ورزازات', nameEn: 'Ouarzazate', latitude: 30.9322, longitude: -6.9257),
+        PresetCity(nameAr: 'الصويرة', nameEn: 'Essaouira', latitude: 31.5131, longitude: -9.7697),
+        PresetCity(nameAr: 'الحسيمة', nameEn: 'Al Hoceima', latitude: 35.2517, longitude: -3.9372),
+        PresetCity(nameAr: 'خريبكة', nameEn: 'Khouribga', latitude: 32.8868, longitude: -6.9136),
+        PresetCity(nameAr: 'تازة', nameEn: 'Taza', latitude: 34.2144, longitude: -4.0088),
       ],
     ),
     PresetCountry(
@@ -241,10 +432,26 @@ sealed class PresetLocationsRepo {
       nameAr: 'السودان',
       nameEn: 'Sudan',
       cities: [
-        PresetCity(nameAr: 'الخرطوم', nameEn: 'Khartoum', latitude: 15.5007, longitude: 32.5599),
+        PresetCity(nameAr: 'الخرطوم', nameEn: 'Khartoum', latitude: 15.6031, longitude: 32.5267, aliases: ['الخرطوم بحري', 'Khartoum North']),
         PresetCity(nameAr: 'أم درمان', nameEn: 'Omdurman', latitude: 15.6445, longitude: 32.4777),
         PresetCity(nameAr: 'بورتسودان', nameEn: 'Port Sudan', latitude: 19.6158, longitude: 37.2164),
         PresetCity(nameAr: 'ود مدني', nameEn: 'Wad Madani', latitude: 14.4012, longitude: 33.5199),
+        PresetCity(nameAr: 'كسلا', nameEn: 'Kassala', latitude: 15.4510, longitude: 36.4000),
+        PresetCity(nameAr: 'الأبيض', nameEn: 'El Obeid', latitude: 13.1842, longitude: 30.2167),
+        PresetCity(nameAr: 'نيالا', nameEn: 'Nyala', latitude: 12.0489, longitude: 24.8807),
+        PresetCity(nameAr: 'الفاشر', nameEn: 'El Fasher', latitude: 13.6279, longitude: 25.3494),
+        PresetCity(nameAr: 'القضارف', nameEn: 'Gedaref', latitude: 14.0349, longitude: 35.3834),
+        PresetCity(nameAr: 'كوستي', nameEn: 'Kosti', latitude: 13.1629, longitude: 32.6635, aliases: ['ربك', 'Rabak']),
+        PresetCity(nameAr: 'عطبرة', nameEn: 'Atbara', latitude: 17.7022, longitude: 33.9864, aliases: ['الدامر', 'Ed Damer']),
+        PresetCity(nameAr: 'دنقلا', nameEn: 'Dongola', latitude: 19.1816, longitude: 30.4769),
+        PresetCity(nameAr: 'الدمازين', nameEn: 'Ed Damazin', latitude: 11.7891, longitude: 34.3592),
+        PresetCity(nameAr: 'الجنينة', nameEn: 'El Geneina', latitude: 13.4526, longitude: 22.4473),
+        PresetCity(nameAr: 'سنجة', nameEn: 'Singa', latitude: 13.1483, longitude: 33.9312),
+        PresetCity(nameAr: 'كادقلي', nameEn: 'Kadugli', latitude: 11.0111, longitude: 29.7183),
+        PresetCity(nameAr: 'الفولة', nameEn: 'Al-Fulah', latitude: 11.7172, longitude: 28.3433),
+        PresetCity(nameAr: 'زالنجي', nameEn: 'Zalingei', latitude: 12.9092, longitude: 23.4706),
+        PresetCity(nameAr: 'الضعين', nameEn: 'Ed Daein', latitude: 11.4619, longitude: 26.1258),
+        PresetCity(nameAr: 'وادي حلفا', nameEn: 'Wadi Halfa', latitude: 21.7958, longitude: 31.3713),
       ],
     ),
     PresetCountry(
@@ -254,6 +461,16 @@ sealed class PresetLocationsRepo {
       cities: [
         PresetCity(nameAr: 'نواكشوط', nameEn: 'Nouakchott', latitude: 18.0735, longitude: -15.9582),
         PresetCity(nameAr: 'نواذيبو', nameEn: 'Nouadhibou', latitude: 20.9333, longitude: -17.0333),
+        PresetCity(nameAr: 'كيفة', nameEn: 'Kiffa', latitude: 16.6207, longitude: -11.4021),
+        PresetCity(nameAr: 'كيهيدي', nameEn: 'Kaedi', latitude: 16.1507, longitude: -13.5058),
+        PresetCity(nameAr: 'روصو', nameEn: 'Rosso', latitude: 16.5128, longitude: -15.8050),
+        PresetCity(nameAr: 'الزويرات', nameEn: 'Zouerat', latitude: 22.7354, longitude: -12.4713),
+        PresetCity(nameAr: 'النعمة', nameEn: 'Nema', latitude: 16.6170, longitude: -7.2565),
+        PresetCity(nameAr: 'أطار', nameEn: 'Atar', latitude: 20.5188, longitude: -13.0464),
+        PresetCity(nameAr: 'عيون العتروس', nameEn: 'Ayoun el Atrous', latitude: 16.6614, longitude: -9.6149),
+        PresetCity(nameAr: 'سيليبابي', nameEn: 'Selibaby', latitude: 15.1585, longitude: -12.1843),
+        PresetCity(nameAr: 'ألاك', nameEn: 'Aleg', latitude: 17.0531, longitude: -13.9131),
+        PresetCity(nameAr: 'تجكجة', nameEn: 'Tidjikja', latitude: 18.5564, longitude: -11.4272),
       ],
     ),
     PresetCountry(
@@ -263,6 +480,17 @@ sealed class PresetLocationsRepo {
       cities: [
         PresetCity(nameAr: 'مقديشو', nameEn: 'Mogadishu', latitude: 2.0469, longitude: 45.3182),
         PresetCity(nameAr: 'هرجيسا', nameEn: 'Hargeisa', latitude: 9.5624, longitude: 44.0770),
+        PresetCity(nameAr: 'كيسمايو', nameEn: 'Kismayo', latitude: -0.3582, longitude: 42.5454),
+        PresetCity(nameAr: 'بوصاصو', nameEn: 'Bosaso', latitude: 11.2842, longitude: 49.1816),
+        PresetCity(nameAr: 'بيدوا', nameEn: 'Baidoa', latitude: 3.1138, longitude: 43.6498),
+        PresetCity(nameAr: 'غاروي', nameEn: 'Garowe', latitude: 8.4021, longitude: 48.4828),
+        PresetCity(nameAr: 'جالكعيو', nameEn: 'Galkayo', latitude: 6.7697, longitude: 47.4308),
+        PresetCity(nameAr: 'برعو', nameEn: 'Burao', latitude: 9.5279, longitude: 45.5356),
+        PresetCity(nameAr: 'بربرة', nameEn: 'Berbera', latitude: 10.4396, longitude: 45.0143),
+        PresetCity(nameAr: 'بوراما', nameEn: 'Borama', latitude: 9.9358, longitude: 43.1842),
+        PresetCity(nameAr: 'بلدوين', nameEn: 'Beledweyne', latitude: 4.7358, longitude: 45.2036),
+        PresetCity(nameAr: 'جوهر', nameEn: 'Jowhar', latitude: 2.7809, longitude: 45.5005),
+        PresetCity(nameAr: 'طوسمريب', nameEn: 'Dhusamareb', latitude: 5.5350, longitude: 46.3861),
       ],
     ),
     PresetCountry(
@@ -270,7 +498,8 @@ sealed class PresetLocationsRepo {
       nameAr: 'جيبوتي',
       nameEn: 'Djibouti',
       cities: [
-        PresetCity(nameAr: 'جيبوتي', nameEn: 'Djibouti City', latitude: 11.5721, longitude: 43.1456),
+        PresetCity(nameAr: 'مدينة جيبوتي', nameEn: 'Djibouti City', latitude: 11.5721, longitude: 43.1456),
+        PresetCity(nameAr: 'دخيل', nameEn: 'Dikhil', latitude: 11.1045, longitude: 42.3697),
       ],
     ),
     PresetCountry(
@@ -279,6 +508,8 @@ sealed class PresetLocationsRepo {
       nameEn: 'Comoros',
       cities: [
         PresetCity(nameAr: 'موروني', nameEn: 'Moroni', latitude: -11.7172, longitude: 43.2473),
+        PresetCity(nameAr: 'موتسامودو', nameEn: 'Mutsamudu', latitude: -12.1675, longitude: 44.3939),
+        PresetCity(nameAr: 'فومبوني', nameEn: 'Fomboni', latitude: -12.2876, longitude: 43.7434),
       ],
     ),
 
@@ -287,6 +518,7 @@ sealed class PresetLocationsRepo {
       code: 'TR',
       nameAr: 'تركيا',
       nameEn: 'Turkey',
+      aliases: ['Turkiye'],
       cities: [
         PresetCity(nameAr: 'إسطنبول', nameEn: 'Istanbul', latitude: 41.0082, longitude: 28.9784),
         PresetCity(nameAr: 'أنقرة', nameEn: 'Ankara', latitude: 39.9334, longitude: 32.8597),
@@ -294,6 +526,16 @@ sealed class PresetLocationsRepo {
         PresetCity(nameAr: 'بورصة', nameEn: 'Bursa', latitude: 40.1885, longitude: 29.0610),
         PresetCity(nameAr: 'أنطاليا', nameEn: 'Antalya', latitude: 36.8969, longitude: 30.7133),
         PresetCity(nameAr: 'قونية', nameEn: 'Konya', latitude: 37.8746, longitude: 32.4932),
+        PresetCity(nameAr: 'غازي عنتاب', nameEn: 'Gaziantep', latitude: 37.0658, longitude: 37.3781),
+        PresetCity(nameAr: 'أضنة', nameEn: 'Adana', latitude: 36.9864, longitude: 35.3253),
+        PresetCity(nameAr: 'ديار بكر', nameEn: 'Diyarbakir', latitude: 37.9144, longitude: 40.2306),
+        PresetCity(nameAr: 'طرابزون', nameEn: 'Trabzon', latitude: 41.0050, longitude: 39.7225),
+        PresetCity(nameAr: 'قيصرية', nameEn: 'Kayseri', latitude: 38.7225, longitude: 35.4875),
+        PresetCity(nameAr: 'مرسين', nameEn: 'Mersin', latitude: 36.7944, longitude: 34.6272),
+        PresetCity(nameAr: 'شانلي أورفا', nameEn: 'Sanliurfa', latitude: 37.1674, longitude: 38.7955),
+        PresetCity(nameAr: 'سامسون', nameEn: 'Samsun', latitude: 41.2903, longitude: 36.3336),
+        PresetCity(nameAr: 'أرضروم', nameEn: 'Erzurum', latitude: 39.9086, longitude: 41.2769),
+        PresetCity(nameAr: 'وان', nameEn: 'Van', latitude: 38.4942, longitude: 43.3800),
       ],
     ),
     PresetCountry(
@@ -301,11 +543,19 @@ sealed class PresetLocationsRepo {
       nameAr: 'باكستان',
       nameEn: 'Pakistan',
       cities: [
-        PresetCity(nameAr: 'إسلام آباد', nameEn: 'Islamabad', latitude: 33.6844, longitude: 73.0479),
+        PresetCity(nameAr: 'إسلام آباد', nameEn: 'Islamabad', latitude: 33.6844, longitude: 73.0479, aliases: ['راولبندي', 'Rawalpindi']),
         PresetCity(nameAr: 'كراتشي', nameEn: 'Karachi', latitude: 24.8607, longitude: 67.0011),
         PresetCity(nameAr: 'لاهور', nameEn: 'Lahore', latitude: 31.5204, longitude: 74.3587),
         PresetCity(nameAr: 'فيصل آباد', nameEn: 'Faisalabad', latitude: 31.4504, longitude: 73.1350),
         PresetCity(nameAr: 'بيشاور', nameEn: 'Peshawar', latitude: 34.0151, longitude: 71.5249),
+        PresetCity(nameAr: 'ملتان', nameEn: 'Multan', latitude: 30.1978, longitude: 71.4697),
+        PresetCity(nameAr: 'كويتا', nameEn: 'Quetta', latitude: 30.1958, longitude: 67.0172),
+        PresetCity(nameAr: 'غوجرانوالا', nameEn: 'Gujranwala', latitude: 32.1567, longitude: 74.1900),
+        PresetCity(nameAr: 'حيدر آباد', nameEn: 'Hyderabad', latitude: 25.3792, longitude: 68.3683),
+        PresetCity(nameAr: 'سيالكوت', nameEn: 'Sialkot', latitude: 32.4925, longitude: 74.5311),
+        PresetCity(nameAr: 'بهاولبور', nameEn: 'Bahawalpur', latitude: 29.3956, longitude: 71.6836),
+        PresetCity(nameAr: 'سكهر', nameEn: 'Sukkur', latitude: 27.7032, longitude: 68.8589),
+        PresetCity(nameAr: 'غوادر', nameEn: 'Gwadar', latitude: 25.1264, longitude: 62.3225),
       ],
     ),
     PresetCountry(
@@ -316,9 +566,20 @@ sealed class PresetLocationsRepo {
         PresetCity(nameAr: 'نيودلهي', nameEn: 'New Delhi', latitude: 28.6139, longitude: 77.2090),
         PresetCity(nameAr: 'مومباي', nameEn: 'Mumbai', latitude: 19.0760, longitude: 72.8777),
         PresetCity(nameAr: 'حيدر آباد', nameEn: 'Hyderabad', latitude: 17.3850, longitude: 78.4867),
-        PresetCity(nameAr: 'بنغالور', nameEn: 'Bengaluru', latitude: 12.9716, longitude: 77.5946),
+        PresetCity(nameAr: 'بنغالورو', nameEn: 'Bengaluru', latitude: 12.9716, longitude: 77.5946, aliases: ['Bangalore']),
         PresetCity(nameAr: 'كولكاتا', nameEn: 'Kolkata', latitude: 22.5726, longitude: 88.3639),
         PresetCity(nameAr: 'لكناو', nameEn: 'Lucknow', latitude: 26.8467, longitude: 80.9462),
+        PresetCity(nameAr: 'تشيناي', nameEn: 'Chennai', latitude: 13.0878, longitude: 80.2785),
+        PresetCity(nameAr: 'أحمد آباد', nameEn: 'Ahmedabad', latitude: 23.0258, longitude: 72.5873),
+        PresetCity(nameAr: 'سريناغار', nameEn: 'Srinagar', latitude: 34.0712, longitude: 74.8106),
+        PresetCity(nameAr: 'جايبور', nameEn: 'Jaipur', latitude: 26.9196, longitude: 75.7878),
+        PresetCity(nameAr: 'بونه', nameEn: 'Pune', latitude: 18.5196, longitude: 73.8553),
+        PresetCity(nameAr: 'باتنا', nameEn: 'Patna', latitude: 25.5941, longitude: 85.1356),
+        PresetCity(nameAr: 'سورت', nameEn: 'Surat', latitude: 21.1702, longitude: 72.8311),
+        PresetCity(nameAr: 'كوتشي', nameEn: 'Kochi', latitude: 9.9312, longitude: 76.2673),
+        PresetCity(nameAr: 'كوزيكود', nameEn: 'Kozhikode', latitude: 11.2489, longitude: 75.7839),
+        PresetCity(nameAr: 'بوبال', nameEn: 'Bhopal', latitude: 23.2547, longitude: 77.4029),
+        PresetCity(nameAr: 'غواهاتي', nameEn: 'Guwahati', latitude: 26.1844, longitude: 91.7458),
       ],
     ),
     PresetCountry(
@@ -327,8 +588,14 @@ sealed class PresetLocationsRepo {
       nameEn: 'Bangladesh',
       cities: [
         PresetCity(nameAr: 'دكا', nameEn: 'Dhaka', latitude: 23.8103, longitude: 90.4125),
-        PresetCity(nameAr: 'شيتاغونغ', nameEn: 'Chittagong', latitude: 22.3569, longitude: 91.7832),
+        PresetCity(nameAr: 'شيتاغونغ', nameEn: 'Chittagong', latitude: 22.3569, longitude: 91.7832, aliases: ['Chattogram', 'تشاتوغرام']),
         PresetCity(nameAr: 'سيلهيت', nameEn: 'Sylhet', latitude: 24.8949, longitude: 91.8687),
+        PresetCity(nameAr: 'خولنا', nameEn: 'Khulna', latitude: 22.8098, longitude: 89.5644),
+        PresetCity(nameAr: 'راجشاهي', nameEn: 'Rajshahi', latitude: 24.3745, longitude: 88.6042),
+        PresetCity(nameAr: 'باريسال', nameEn: 'Barishal', latitude: 22.7050, longitude: 90.3701),
+        PresetCity(nameAr: 'رانغبور', nameEn: 'Rangpur', latitude: 25.7489, longitude: 89.2469),
+        PresetCity(nameAr: 'مايمينسينغ', nameEn: 'Mymensingh', latitude: 24.7564, longitude: 90.4065),
+        PresetCity(nameAr: 'كوكس بازار', nameEn: 'Cox\'s Bazar', latitude: 21.4314, longitude: 91.9783),
       ],
     ),
     PresetCountry(
@@ -341,6 +608,20 @@ sealed class PresetLocationsRepo {
         PresetCity(nameAr: 'باندونغ', nameEn: 'Bandung', latitude: -6.9175, longitude: 107.6191),
         PresetCity(nameAr: 'ميدان', nameEn: 'Medan', latitude: 3.5952, longitude: 98.6722),
         PresetCity(nameAr: 'ماكاسار', nameEn: 'Makassar', latitude: -5.1477, longitude: 119.4327),
+        PresetCity(nameAr: 'سمارانغ', nameEn: 'Semarang', latitude: -6.9900, longitude: 110.4225),
+        PresetCity(nameAr: 'باليمبانغ', nameEn: 'Palembang', latitude: -2.9861, longitude: 104.7556),
+        PresetCity(nameAr: 'يوغياكارتا', nameEn: 'Yogyakarta', latitude: -7.8014, longitude: 110.3647),
+        PresetCity(nameAr: 'باندا آتشيه', nameEn: 'Banda Aceh', latitude: 5.5500, longitude: 95.3175),
+        PresetCity(nameAr: 'باليكبابان', nameEn: 'Balikpapan', latitude: -1.2769, longitude: 116.8278),
+        PresetCity(nameAr: 'دينباسار', nameEn: 'Denpasar', latitude: -8.6717, longitude: 115.2339),
+        PresetCity(nameAr: 'باتام', nameEn: 'Batam', latitude: 1.1300, longitude: 104.0531),
+        PresetCity(nameAr: 'جايابورا', nameEn: 'Jayapura', latitude: -2.5331, longitude: 140.7169),
+        PresetCity(nameAr: 'بانجارماسين', nameEn: 'Banjarmasin', latitude: -3.3200, longitude: 114.5925),
+        PresetCity(nameAr: 'بادانغ', nameEn: 'Padang', latitude: -0.9500, longitude: 100.3531),
+        PresetCity(nameAr: 'بيكانبارو', nameEn: 'Pekanbaru', latitude: 0.5092, longitude: 101.4453),
+        PresetCity(nameAr: 'بونتياناك', nameEn: 'Pontianak', latitude: -0.0206, longitude: 109.3414),
+        PresetCity(nameAr: 'مانادو', nameEn: 'Manado', latitude: 1.4931, longitude: 124.8414),
+        PresetCity(nameAr: 'أمبون', nameEn: 'Ambon', latitude: -3.6967, longitude: 128.1783),
       ],
     ),
     PresetCountry(
@@ -348,10 +629,17 @@ sealed class PresetLocationsRepo {
       nameAr: 'ماليزيا',
       nameEn: 'Malaysia',
       cities: [
-        PresetCity(nameAr: 'كوالالمبور', nameEn: 'Kuala Lumpur', latitude: 3.1390, longitude: 101.6869),
-        PresetCity(nameAr: 'بينانغ', nameEn: 'Penang', latitude: 5.4141, longitude: 100.3288),
+        PresetCity(nameAr: 'كوالالمبور', nameEn: 'Kuala Lumpur', latitude: 3.1390, longitude: 101.6869, aliases: ['كوالا لمبور', 'شاه علم', 'Shah Alam']),
+        PresetCity(nameAr: 'جورج تاون (بينانغ)', nameEn: 'George Town (Penang)', latitude: 5.4141, longitude: 100.3288),
         PresetCity(nameAr: 'جوهور باهرو', nameEn: 'Johor Bahru', latitude: 1.4927, longitude: 103.7414),
         PresetCity(nameAr: 'كوتا كينابالو', nameEn: 'Kota Kinabalu', latitude: 5.9804, longitude: 116.0735),
+        PresetCity(nameAr: 'كوتشينغ', nameEn: 'Kuching', latitude: 1.5600, longitude: 110.3450),
+        PresetCity(nameAr: 'إيبوه', nameEn: 'Ipoh', latitude: 4.5944, longitude: 101.0833),
+        PresetCity(nameAr: 'كوتا بهارو', nameEn: 'Kota Bharu', latitude: 6.1333, longitude: 102.2386),
+        PresetCity(nameAr: 'ملقا', nameEn: 'Malacca', latitude: 2.1960, longitude: 102.2405),
+        PresetCity(nameAr: 'كوانتان', nameEn: 'Kuantan', latitude: 3.8077, longitude: 103.3260),
+        PresetCity(nameAr: 'كوالا ترغكانو', nameEn: 'Kuala Terengganu', latitude: 5.3302, longitude: 103.1408),
+        PresetCity(nameAr: 'سانداكان', nameEn: 'Sandakan', latitude: 5.8402, longitude: 118.1179),
       ],
     ),
     PresetCountry(
@@ -359,7 +647,7 @@ sealed class PresetLocationsRepo {
       nameAr: 'سنغافورة',
       nameEn: 'Singapore',
       cities: [
-        PresetCity(nameAr: 'سنغافورة', nameEn: 'Singapore', latitude: 1.3521, longitude: 103.8198),
+        PresetCity(nameAr: 'سنغافورة', nameEn: 'Singapore', latitude: 1.2897, longitude: 103.8501),
       ],
     ),
     PresetCountry(
@@ -367,7 +655,8 @@ sealed class PresetLocationsRepo {
       nameAr: 'بروناي',
       nameEn: 'Brunei',
       cities: [
-        PresetCity(nameAr: 'بندر سري بكاوان', nameEn: 'Bandar Seri Begawan', latitude: 4.9031, longitude: 114.9398),
+        PresetCity(nameAr: 'بندر سري بيغاوان', nameEn: 'Bandar Seri Begawan', latitude: 4.9031, longitude: 114.9398),
+        PresetCity(nameAr: 'كوالا بيلايت', nameEn: 'Kuala Belait', latitude: 4.5828, longitude: 114.1918),
       ],
     ),
     PresetCountry(
@@ -379,6 +668,15 @@ sealed class PresetLocationsRepo {
         PresetCity(nameAr: 'مشهد', nameEn: 'Mashhad', latitude: 36.2605, longitude: 59.6168),
         PresetCity(nameAr: 'أصفهان', nameEn: 'Isfahan', latitude: 32.6539, longitude: 51.6660),
         PresetCity(nameAr: 'شيراز', nameEn: 'Shiraz', latitude: 29.5918, longitude: 52.5837),
+        PresetCity(nameAr: 'تبريز', nameEn: 'Tabriz', latitude: 38.0800, longitude: 46.2919),
+        PresetCity(nameAr: 'قم', nameEn: 'Qom', latitude: 34.6401, longitude: 50.8764),
+        PresetCity(nameAr: 'الأهواز', nameEn: 'Ahvaz', latitude: 31.3190, longitude: 48.6842),
+        PresetCity(nameAr: 'كرمانشاه', nameEn: 'Kermanshah', latitude: 34.3142, longitude: 47.0650),
+        PresetCity(nameAr: 'زاهدان', nameEn: 'Zahedan', latitude: 29.4963, longitude: 60.8629),
+        PresetCity(nameAr: 'بندر عباس', nameEn: 'Bandar Abbas', latitude: 27.1961, longitude: 56.2878),
+        PresetCity(nameAr: 'كرمان', nameEn: 'Kerman', latitude: 30.2911, longitude: 57.0678),
+        PresetCity(nameAr: 'رشت', nameEn: 'Rasht', latitude: 37.2744, longitude: 49.5889),
+        PresetCity(nameAr: 'يزد', nameEn: 'Yazd', latitude: 31.8822, longitude: 54.3397),
       ],
     ),
     PresetCountry(
@@ -389,6 +687,12 @@ sealed class PresetLocationsRepo {
         PresetCity(nameAr: 'كابول', nameEn: 'Kabul', latitude: 34.5553, longitude: 69.2075),
         PresetCity(nameAr: 'قندهار', nameEn: 'Kandahar', latitude: 31.6289, longitude: 65.7372),
         PresetCity(nameAr: 'هرات', nameEn: 'Herat', latitude: 34.3529, longitude: 62.2040),
+        PresetCity(nameAr: 'مزار شريف', nameEn: 'Mazar-i-Sharif', latitude: 36.7090, longitude: 67.1109),
+        PresetCity(nameAr: 'جلال آباد', nameEn: 'Jalalabad', latitude: 34.4342, longitude: 70.4478),
+        PresetCity(nameAr: 'قندوز', nameEn: 'Kunduz', latitude: 36.7286, longitude: 68.8681),
+        PresetCity(nameAr: 'غزني', nameEn: 'Ghazni', latitude: 33.5492, longitude: 68.4233),
+        PresetCity(nameAr: 'لشكر غاه', nameEn: 'Lashkar Gah', latitude: 31.5831, longitude: 64.3692),
+        PresetCity(nameAr: 'فيض آباد', nameEn: 'Faizabad', latitude: 37.1175, longitude: 70.5797),
       ],
     ),
     PresetCountry(
@@ -397,6 +701,9 @@ sealed class PresetLocationsRepo {
       nameEn: 'Azerbaijan',
       cities: [
         PresetCity(nameAr: 'باكو', nameEn: 'Baku', latitude: 40.4093, longitude: 49.8671),
+        PresetCity(nameAr: 'كنجة', nameEn: 'Ganja', latitude: 40.6825, longitude: 46.3603),
+        PresetCity(nameAr: 'نخجوان', nameEn: 'Nakhchivan', latitude: 39.2161, longitude: 45.4106),
+        PresetCity(nameAr: 'لنكران', nameEn: 'Lankaran', latitude: 38.7543, longitude: 48.8506),
       ],
     ),
     PresetCountry(
@@ -405,7 +712,14 @@ sealed class PresetLocationsRepo {
       nameEn: 'Kazakhstan',
       cities: [
         PresetCity(nameAr: 'أستانا', nameEn: 'Astana', latitude: 51.1694, longitude: 71.4491),
-        PresetCity(nameAr: 'ألماتي', nameEn: 'Almaty', latitude: 43.2220, longitude: 76.8512),
+        PresetCity(nameAr: 'ألماتي', nameEn: 'Almaty', latitude: 43.2383, longitude: 76.9453),
+        PresetCity(nameAr: 'شيمكنت', nameEn: 'Shymkent', latitude: 42.3099, longitude: 69.6004),
+        PresetCity(nameAr: 'أكتوبي', nameEn: 'Aktobe', latitude: 50.2800, longitude: 57.2070),
+        PresetCity(nameAr: 'أتيراو', nameEn: 'Atyrau', latitude: 47.1048, longitude: 51.8843),
+        PresetCity(nameAr: 'أكتاو', nameEn: 'Aktau', latitude: 43.6525, longitude: 51.1575),
+        PresetCity(nameAr: 'قراغندي', nameEn: 'Karaganda', latitude: 49.8028, longitude: 73.1056),
+        PresetCity(nameAr: 'أورال', nameEn: 'Oral', latitude: 51.2225, longitude: 51.3725),
+        PresetCity(nameAr: 'أوسكمان', nameEn: 'Oskemen', latitude: 49.9710, longitude: 82.6060),
       ],
     ),
     PresetCountry(
@@ -416,6 +730,13 @@ sealed class PresetLocationsRepo {
         PresetCity(nameAr: 'طشقند', nameEn: 'Tashkent', latitude: 41.2995, longitude: 69.2401),
         PresetCity(nameAr: 'سمرقند', nameEn: 'Samarkand', latitude: 39.6542, longitude: 66.9597),
         PresetCity(nameAr: 'بخارى', nameEn: 'Bukhara', latitude: 39.7681, longitude: 64.4556),
+        PresetCity(nameAr: 'نمنغان', nameEn: 'Namangan', latitude: 40.9983, longitude: 71.6726),
+        PresetCity(nameAr: 'أنديجان', nameEn: 'Andijan', latitude: 40.7834, longitude: 72.3507),
+        PresetCity(nameAr: 'نوكوس', nameEn: 'Nukus', latitude: 42.4586, longitude: 59.6058),
+        PresetCity(nameAr: 'فرغانة', nameEn: 'Fergana', latitude: 40.3842, longitude: 71.7843),
+        PresetCity(nameAr: 'أورغينتش', nameEn: 'Urgench', latitude: 41.5518, longitude: 60.6314),
+        PresetCity(nameAr: 'قرشي', nameEn: 'Qarshi', latitude: 38.8606, longitude: 65.7891),
+        PresetCity(nameAr: 'ترمذ', nameEn: 'Termez', latitude: 37.2242, longitude: 67.2783),
       ],
     ),
     PresetCountry(
@@ -424,6 +745,8 @@ sealed class PresetLocationsRepo {
       nameEn: 'Kyrgyzstan',
       cities: [
         PresetCity(nameAr: 'بيشكيك', nameEn: 'Bishkek', latitude: 42.8746, longitude: 74.5698),
+        PresetCity(nameAr: 'أوش', nameEn: 'Osh', latitude: 40.5283, longitude: 72.7985),
+        PresetCity(nameAr: 'كاراكول', nameEn: 'Karakol', latitude: 42.4905, longitude: 78.3920),
       ],
     ),
     PresetCountry(
@@ -432,6 +755,9 @@ sealed class PresetLocationsRepo {
       nameEn: 'Tajikistan',
       cities: [
         PresetCity(nameAr: 'دوشنبه', nameEn: 'Dushanbe', latitude: 38.5598, longitude: 68.7870),
+        PresetCity(nameAr: 'خجند', nameEn: 'Khujand', latitude: 40.2794, longitude: 69.6319),
+        PresetCity(nameAr: 'بختار', nameEn: 'Bokhtar', latitude: 37.8364, longitude: 68.7803),
+        PresetCity(nameAr: 'خوروق', nameEn: 'Khorugh', latitude: 37.4904, longitude: 71.5534),
       ],
     ),
     PresetCountry(
@@ -440,6 +766,10 @@ sealed class PresetLocationsRepo {
       nameEn: 'Turkmenistan',
       cities: [
         PresetCity(nameAr: 'عشق آباد', nameEn: 'Ashgabat', latitude: 37.9601, longitude: 58.3261),
+        PresetCity(nameAr: 'تركمان آباد', nameEn: 'Turkmenabat', latitude: 39.0039, longitude: 63.5686),
+        PresetCity(nameAr: 'داشوغوز', nameEn: 'Dashoguz', latitude: 41.8363, longitude: 59.9666),
+        PresetCity(nameAr: 'ماري', nameEn: 'Mary', latitude: 37.5938, longitude: 61.8303),
+        PresetCity(nameAr: 'تركمانباشي', nameEn: 'Turkmenbashi', latitude: 40.0061, longitude: 52.9936),
       ],
     ),
     PresetCountry(
@@ -448,6 +778,7 @@ sealed class PresetLocationsRepo {
       nameEn: 'Maldives',
       cities: [
         PresetCity(nameAr: 'ماليه', nameEn: 'Male', latitude: 4.1755, longitude: 73.5093),
+        PresetCity(nameAr: 'مدينة أدو', nameEn: 'Addu City', latitude: -0.6414, longitude: 73.1581),
       ],
     ),
     PresetCountry(
@@ -456,6 +787,11 @@ sealed class PresetLocationsRepo {
       nameEn: 'Sri Lanka',
       cities: [
         PresetCity(nameAr: 'كولومبو', nameEn: 'Colombo', latitude: 6.9271, longitude: 79.8612),
+        PresetCity(nameAr: 'كاندي', nameEn: 'Kandy', latitude: 7.2931, longitude: 80.6350),
+        PresetCity(nameAr: 'جافنا', nameEn: 'Jaffna', latitude: 9.6647, longitude: 80.0167),
+        PresetCity(nameAr: 'ترينكومالي', nameEn: 'Trincomalee', latitude: 8.5778, longitude: 81.2289),
+        PresetCity(nameAr: 'كالموناي', nameEn: 'Kalmunai', latitude: 7.4090, longitude: 81.8347),
+        PresetCity(nameAr: 'غالي', nameEn: 'Galle', latitude: 6.0328, longitude: 80.2156),
       ],
     ),
     PresetCountry(
@@ -464,6 +800,9 @@ sealed class PresetLocationsRepo {
       nameEn: 'Nepal',
       cities: [
         PresetCity(nameAr: 'كاتماندو', nameEn: 'Kathmandu', latitude: 27.7172, longitude: 85.3240),
+        PresetCity(nameAr: 'بوخارا', nameEn: 'Pokhara', latitude: 28.2083, longitude: 83.9889),
+        PresetCity(nameAr: 'بيراتناغار', nameEn: 'Biratnagar', latitude: 26.4542, longitude: 87.2797),
+        PresetCity(nameAr: 'نيبالغونج', nameEn: 'Nepalgunj', latitude: 28.0500, longitude: 81.6167),
       ],
     ),
     PresetCountry(
@@ -473,6 +812,10 @@ sealed class PresetLocationsRepo {
       cities: [
         PresetCity(nameAr: 'بانكوك', nameEn: 'Bangkok', latitude: 13.7563, longitude: 100.5018),
         PresetCity(nameAr: 'بوكيت', nameEn: 'Phuket', latitude: 7.8804, longitude: 98.3923),
+        PresetCity(nameAr: 'تشيانغ ماي', nameEn: 'Chiang Mai', latitude: 18.7953, longitude: 98.9986),
+        PresetCity(nameAr: 'هات ياي', nameEn: 'Hat Yai', latitude: 7.0084, longitude: 100.4767),
+        PresetCity(nameAr: 'فطاني', nameEn: 'Pattani', latitude: 6.8664, longitude: 101.2508),
+        PresetCity(nameAr: 'كرابي', nameEn: 'Krabi', latitude: 8.0726, longitude: 98.9105),
       ],
     ),
     PresetCountry(
@@ -481,7 +824,11 @@ sealed class PresetLocationsRepo {
       nameEn: 'Philippines',
       cities: [
         PresetCity(nameAr: 'مانيلا', nameEn: 'Manila', latitude: 14.5995, longitude: 120.9842),
-        PresetCity(nameAr: 'دافاو', nameEn: 'Davao', latitude: 7.1907, longitude: 125.4553),
+        PresetCity(nameAr: 'دافاو', nameEn: 'Davao', latitude: 7.0662, longitude: 125.6094),
+        PresetCity(nameAr: 'سيبو', nameEn: 'Cebu', latitude: 10.2931, longitude: 123.9019),
+        PresetCity(nameAr: 'زامبوانغا', nameEn: 'Zamboanga', latitude: 6.9042, longitude: 122.0761),
+        PresetCity(nameAr: 'كوتاباتو', nameEn: 'Cotabato', latitude: 7.2236, longitude: 124.2464),
+        PresetCity(nameAr: 'كاغايان دي أورو', nameEn: 'Cagayan de Oro', latitude: 8.4822, longitude: 124.6472),
       ],
     ),
     PresetCountry(
@@ -493,6 +840,19 @@ sealed class PresetLocationsRepo {
         PresetCity(nameAr: 'شنغهاي', nameEn: 'Shanghai', latitude: 31.2304, longitude: 121.4737),
         PresetCity(nameAr: 'قوانغتشو', nameEn: 'Guangzhou', latitude: 23.1291, longitude: 113.2644),
         PresetCity(nameAr: 'أورومتشي', nameEn: 'Urumqi', latitude: 43.8256, longitude: 87.6168),
+        PresetCity(nameAr: 'شنتشن', nameEn: 'Shenzhen', latitude: 22.5455, longitude: 114.0683),
+        PresetCity(nameAr: 'تشنغدو', nameEn: 'Chengdu', latitude: 30.6667, longitude: 104.0667),
+        PresetCity(nameAr: 'شيآن', nameEn: 'Xi\'an', latitude: 34.2583, longitude: 108.9286),
+        PresetCity(nameAr: 'ووهان', nameEn: 'Wuhan', latitude: 30.5833, longitude: 114.2667),
+        PresetCity(nameAr: 'كاشغر', nameEn: 'Kashgar', latitude: 39.4672, longitude: 75.9868),
+        PresetCity(nameAr: 'ينتشوان', nameEn: 'Yinchuan', latitude: 38.4681, longitude: 106.2731),
+        PresetCity(nameAr: 'لانتشو', nameEn: 'Lanzhou', latitude: 36.0570, longitude: 103.8399),
+        PresetCity(nameAr: 'شينينغ', nameEn: 'Xining', latitude: 36.6253, longitude: 101.7569),
+        PresetCity(nameAr: 'تشونغتشينغ', nameEn: 'Chongqing', latitude: 29.5583, longitude: 106.5667),
+        PresetCity(nameAr: 'هانغتشو', nameEn: 'Hangzhou', latitude: 30.2936, longitude: 120.1614),
+        PresetCity(nameAr: 'إيوو', nameEn: 'Yiwu', latitude: 29.3092, longitude: 120.0703),
+        PresetCity(nameAr: 'هاربين', nameEn: 'Harbin', latitude: 45.7575, longitude: 126.6408),
+        PresetCity(nameAr: 'كونمينغ', nameEn: 'Kunming', latitude: 25.0433, longitude: 102.7061),
       ],
     ),
     PresetCountry(
@@ -500,8 +860,13 @@ sealed class PresetLocationsRepo {
       nameAr: 'اليابان',
       nameEn: 'Japan',
       cities: [
-        PresetCity(nameAr: 'طوكيو', nameEn: 'Tokyo', latitude: 35.6762, longitude: 139.6503),
-        PresetCity(nameAr: 'أوساكا', nameEn: 'Osaka', latitude: 34.6937, longitude: 135.5023),
+        PresetCity(nameAr: 'طوكيو', nameEn: 'Tokyo', latitude: 35.6762, longitude: 139.6503, aliases: ['يوكوهاما', 'Yokohama']),
+        PresetCity(nameAr: 'أوساكا', nameEn: 'Osaka', latitude: 34.6937, longitude: 135.5023, aliases: ['كوبي', 'Kobe']),
+        PresetCity(nameAr: 'ناغويا', nameEn: 'Nagoya', latitude: 35.1815, longitude: 136.9064),
+        PresetCity(nameAr: 'سابورو', nameEn: 'Sapporo', latitude: 43.0667, longitude: 141.3500),
+        PresetCity(nameAr: 'فوكوكا', nameEn: 'Fukuoka', latitude: 33.5900, longitude: 130.4017),
+        PresetCity(nameAr: 'كيوتو', nameEn: 'Kyoto', latitude: 35.0117, longitude: 135.7683),
+        PresetCity(nameAr: 'ناها', nameEn: 'Naha', latitude: 26.2122, longitude: 127.6792),
       ],
     ),
     PresetCountry(
@@ -509,8 +874,12 @@ sealed class PresetLocationsRepo {
       nameAr: 'كوريا الجنوبية',
       nameEn: 'South Korea',
       cities: [
-        PresetCity(nameAr: 'سيول', nameEn: 'Seoul', latitude: 37.5665, longitude: 126.9780),
+        PresetCity(nameAr: 'سيول', nameEn: 'Seoul', latitude: 37.5665, longitude: 126.9780, aliases: ['إنتشون', 'Incheon']),
         PresetCity(nameAr: 'بوسان', nameEn: 'Busan', latitude: 35.1796, longitude: 129.0756),
+        PresetCity(nameAr: 'دايغو', nameEn: 'Daegu', latitude: 35.8717, longitude: 128.6017),
+        PresetCity(nameAr: 'دايجون', nameEn: 'Daejeon', latitude: 36.3502, longitude: 127.3848),
+        PresetCity(nameAr: 'غوانغجو', nameEn: 'Gwangju', latitude: 35.1547, longitude: 126.9156),
+        PresetCity(nameAr: 'جيجو', nameEn: 'Jeju', latitude: 33.5097, longitude: 126.5219),
       ],
     ),
     PresetCountry(
@@ -519,7 +888,10 @@ sealed class PresetLocationsRepo {
       nameEn: 'Vietnam',
       cities: [
         PresetCity(nameAr: 'هانوي', nameEn: 'Hanoi', latitude: 21.0278, longitude: 105.8342),
-        PresetCity(nameAr: 'هو تشي منه', nameEn: 'Ho Chi Minh City', latitude: 10.8231, longitude: 106.6297),
+        PresetCity(nameAr: 'مدينة هو تشي منه', nameEn: 'Ho Chi Minh City', latitude: 10.7756, longitude: 106.7019),
+        PresetCity(nameAr: 'دا نانغ', nameEn: 'Da Nang', latitude: 16.0694, longitude: 108.2097),
+        PresetCity(nameAr: 'هايفونغ', nameEn: 'Hai Phong', latitude: 20.8651, longitude: 106.6838),
+        PresetCity(nameAr: 'كان ثو', nameEn: 'Can Tho', latitude: 10.0371, longitude: 105.7883),
       ],
     ),
     PresetCountry(
@@ -529,6 +901,9 @@ sealed class PresetLocationsRepo {
       cities: [
         PresetCity(nameAr: 'نيقوسيا', nameEn: 'Nicosia', latitude: 35.1856, longitude: 33.3823),
         PresetCity(nameAr: 'ليماسول', nameEn: 'Limassol', latitude: 34.7071, longitude: 33.0226),
+        PresetCity(nameAr: 'لارنكا', nameEn: 'Larnaca', latitude: 34.9221, longitude: 33.6279),
+        PresetCity(nameAr: 'بافوس', nameEn: 'Paphos', latitude: 34.7768, longitude: 32.4245),
+        PresetCity(nameAr: 'فاماغوستا', nameEn: 'Famagusta', latitude: 35.1249, longitude: 33.9413),
       ],
     ),
     PresetCountry(
@@ -537,6 +912,78 @@ sealed class PresetLocationsRepo {
       nameEn: 'Georgia',
       cities: [
         PresetCity(nameAr: 'تبليسي', nameEn: 'Tbilisi', latitude: 41.7151, longitude: 44.8271),
+        PresetCity(nameAr: 'باتومي', nameEn: 'Batumi', latitude: 41.6458, longitude: 41.6417),
+        PresetCity(nameAr: 'كوتايسي', nameEn: 'Kutaisi', latitude: 42.2717, longitude: 42.7056),
+      ],
+    ),
+    PresetCountry(
+      code: 'TW',
+      nameAr: 'تايوان',
+      nameEn: 'Taiwan',
+      cities: [
+        PresetCity(nameAr: 'تايبيه', nameEn: 'Taipei', latitude: 25.0531, longitude: 121.5264),
+        PresetCity(nameAr: 'كاوهسيونغ', nameEn: 'Kaohsiung', latitude: 22.6163, longitude: 120.3130),
+        PresetCity(nameAr: 'تايتشونغ', nameEn: 'Taichung', latitude: 24.1469, longitude: 120.6839),
+      ],
+    ),
+    PresetCountry(
+      code: 'HK',
+      nameAr: 'هونغ كونغ',
+      nameEn: 'Hong Kong',
+      cities: [
+        PresetCity(nameAr: 'هونغ كونغ', nameEn: 'Hong Kong', latitude: 22.2783, longitude: 114.1747),
+      ],
+    ),
+    PresetCountry(
+      code: 'MM',
+      nameAr: 'ميانمار',
+      nameEn: 'Myanmar',
+      cities: [
+        PresetCity(nameAr: 'يانغون', nameEn: 'Yangon', latitude: 16.8053, longitude: 96.1561),
+        PresetCity(nameAr: 'ماندالاي', nameEn: 'Mandalay', latitude: 21.9831, longitude: 96.0844),
+        PresetCity(nameAr: 'نايبيداو', nameEn: 'Naypyidaw', latitude: 19.7475, longitude: 96.1150),
+      ],
+    ),
+    PresetCountry(
+      code: 'KH',
+      nameAr: 'كمبوديا',
+      nameEn: 'Cambodia',
+      cities: [
+        PresetCity(nameAr: 'بنوم بنه', nameEn: 'Phnom Penh', latitude: 11.5694, longitude: 104.9211),
+        PresetCity(nameAr: 'سييم ريب', nameEn: 'Siem Reap', latitude: 13.3622, longitude: 103.8597),
+      ],
+    ),
+    PresetCountry(
+      code: 'MN',
+      nameAr: 'منغوليا',
+      nameEn: 'Mongolia',
+      cities: [
+        PresetCity(nameAr: 'أولان باتور', nameEn: 'Ulaanbaatar', latitude: 47.9219, longitude: 106.9153),
+        PresetCity(nameAr: 'أولغي', nameEn: 'Olgii', latitude: 48.9683, longitude: 89.9686),
+      ],
+    ),
+    PresetCountry(
+      code: 'AM',
+      nameAr: 'أرمينيا',
+      nameEn: 'Armenia',
+      cities: [
+        PresetCity(nameAr: 'يريفان', nameEn: 'Yerevan', latitude: 40.1778, longitude: 44.5128),
+      ],
+    ),
+    PresetCountry(
+      code: 'LA',
+      nameAr: 'لاوس',
+      nameEn: 'Laos',
+      cities: [
+        PresetCity(nameAr: 'فيينتيان', nameEn: 'Vientiane', latitude: 17.9667, longitude: 102.6000),
+      ],
+    ),
+    PresetCountry(
+      code: 'TL',
+      nameAr: 'تيمور الشرقية',
+      nameEn: 'Timor-Leste',
+      cities: [
+        PresetCity(nameAr: 'ديلي', nameEn: 'Dili', latitude: -8.5536, longitude: 125.5783),
       ],
     ),
 
@@ -545,14 +992,23 @@ sealed class PresetLocationsRepo {
       code: 'GB',
       nameAr: 'المملكة المتحدة',
       nameEn: 'United Kingdom',
+      aliases: ['UK', 'بريطانيا'],
       cities: [
         PresetCity(nameAr: 'لندن', nameEn: 'London', latitude: 51.5074, longitude: -0.1278),
         PresetCity(nameAr: 'برمنغهام', nameEn: 'Birmingham', latitude: 52.4862, longitude: -1.8904),
         PresetCity(nameAr: 'مانشستر', nameEn: 'Manchester', latitude: 53.4808, longitude: -2.2426),
-        PresetCity(nameAr: 'ليدز', nameEn: 'Leeds', latitude: 53.8008, longitude: -1.5491),
+        PresetCity(nameAr: 'ليدز', nameEn: 'Leeds', latitude: 53.8008, longitude: -1.5491, aliases: ['برادفورد', 'Bradford']),
         PresetCity(nameAr: 'غلاسكو', nameEn: 'Glasgow', latitude: 55.8642, longitude: -4.2518),
         PresetCity(nameAr: 'ليفربول', nameEn: 'Liverpool', latitude: 53.4084, longitude: -2.9916),
         PresetCity(nameAr: 'إدنبرة', nameEn: 'Edinburgh', latitude: 55.9533, longitude: -3.1883),
+        PresetCity(nameAr: 'ليستر', nameEn: 'Leicester', latitude: 52.6361, longitude: -1.1331, aliases: ['نوتنغهام', 'Nottingham']),
+        PresetCity(nameAr: 'شيفيلد', nameEn: 'Sheffield', latitude: 53.3808, longitude: -1.4703),
+        PresetCity(nameAr: 'بريستول', nameEn: 'Bristol', latitude: 51.4536, longitude: -2.5975),
+        PresetCity(nameAr: 'كارديف', nameEn: 'Cardiff', latitude: 51.4800, longitude: -3.1800),
+        PresetCity(nameAr: 'بلفاست', nameEn: 'Belfast', latitude: 54.5970, longitude: -5.9300),
+        PresetCity(nameAr: 'لوتون', nameEn: 'Luton', latitude: 51.8780, longitude: -0.4170),
+        PresetCity(nameAr: 'نيوكاسل', nameEn: 'Newcastle upon Tyne', latitude: 54.9739, longitude: -1.6133),
+        PresetCity(nameAr: 'أبردين', nameEn: 'Aberdeen', latitude: 57.1435, longitude: -2.0977),
       ],
     ),
     PresetCountry(
@@ -566,6 +1022,12 @@ sealed class PresetLocationsRepo {
         PresetCity(nameAr: 'تولوز', nameEn: 'Toulouse', latitude: 43.6047, longitude: 1.4442),
         PresetCity(nameAr: 'ليل', nameEn: 'Lille', latitude: 50.6292, longitude: 3.0573),
         PresetCity(nameAr: 'نيس', nameEn: 'Nice', latitude: 43.7102, longitude: 7.2620),
+        PresetCity(nameAr: 'ستراسبورغ', nameEn: 'Strasbourg', latitude: 48.5833, longitude: 7.7458),
+        PresetCity(nameAr: 'بوردو', nameEn: 'Bordeaux', latitude: 44.8412, longitude: -0.5805),
+        PresetCity(nameAr: 'نانت', nameEn: 'Nantes', latitude: 47.2181, longitude: -1.5528),
+        PresetCity(nameAr: 'مونبلييه', nameEn: 'Montpellier', latitude: 43.6119, longitude: 3.8772),
+        PresetCity(nameAr: 'رين', nameEn: 'Rennes', latitude: 48.1147, longitude: -1.6794),
+        PresetCity(nameAr: 'غرونوبل', nameEn: 'Grenoble', latitude: 45.1787, longitude: 5.7148),
       ],
     ),
     PresetCountry(
@@ -579,7 +1041,14 @@ sealed class PresetLocationsRepo {
         PresetCity(nameAr: 'هامبورغ', nameEn: 'Hamburg', latitude: 53.5511, longitude: 9.9937),
         PresetCity(nameAr: 'كولونيا', nameEn: 'Cologne', latitude: 50.9375, longitude: 6.9603),
         PresetCity(nameAr: 'شتوتغارت', nameEn: 'Stuttgart', latitude: 48.7758, longitude: 9.1829),
-        PresetCity(nameAr: 'دوسلدورف', nameEn: 'Dusseldorf', latitude: 51.2277, longitude: 6.7735),
+        PresetCity(nameAr: 'دوسلدورف', nameEn: 'Dusseldorf', latitude: 51.2277, longitude: 6.7735, aliases: ['دويسبورغ', 'Duisburg']),
+        PresetCity(nameAr: 'دورتموند', nameEn: 'Dortmund', latitude: 51.5149, longitude: 7.4660),
+        PresetCity(nameAr: 'إسن', nameEn: 'Essen', latitude: 51.4508, longitude: 7.0131),
+        PresetCity(nameAr: 'لايبزيغ', nameEn: 'Leipzig', latitude: 51.3400, longitude: 12.3750),
+        PresetCity(nameAr: 'هانوفر', nameEn: 'Hanover', latitude: 52.3705, longitude: 9.7332),
+        PresetCity(nameAr: 'بريمن', nameEn: 'Bremen', latitude: 53.0758, longitude: 8.8072),
+        PresetCity(nameAr: 'نورنبرغ', nameEn: 'Nuremberg', latitude: 49.4539, longitude: 11.0775),
+        PresetCity(nameAr: 'درسدن', nameEn: 'Dresden', latitude: 51.0509, longitude: 13.7383),
       ],
     ),
     PresetCountry(
@@ -593,6 +1062,13 @@ sealed class PresetLocationsRepo {
         PresetCity(nameAr: 'فالنسيا', nameEn: 'Valencia', latitude: 39.4699, longitude: -0.3763),
         PresetCity(nameAr: 'غرناطة', nameEn: 'Granada', latitude: 37.1773, longitude: -3.5986),
         PresetCity(nameAr: 'قرطبة', nameEn: 'Cordoba', latitude: 37.8882, longitude: -4.7794),
+        PresetCity(nameAr: 'ملقة', nameEn: 'Malaga', latitude: 36.7194, longitude: -4.4200),
+        PresetCity(nameAr: 'بلباو', nameEn: 'Bilbao', latitude: 43.2569, longitude: -2.9236),
+        PresetCity(nameAr: 'سرقسطة', nameEn: 'Zaragoza', latitude: 41.6561, longitude: -0.8773),
+        PresetCity(nameAr: 'مرسية', nameEn: 'Murcia', latitude: 37.9833, longitude: -1.1303),
+        PresetCity(nameAr: 'بالما دي مايوركا', nameEn: 'Palma de Mallorca', latitude: 39.5694, longitude: 2.6502),
+        PresetCity(nameAr: 'لاس بالماس', nameEn: 'Las Palmas', latitude: 28.1258, longitude: -15.4353),
+        PresetCity(nameAr: 'لا كورونيا', nameEn: 'A Coruna', latitude: 43.3711, longitude: -8.3961),
       ],
     ),
     PresetCountry(
@@ -604,7 +1080,14 @@ sealed class PresetLocationsRepo {
         PresetCity(nameAr: 'ميلانو', nameEn: 'Milan', latitude: 45.4642, longitude: 9.1900),
         PresetCity(nameAr: 'نابولي', nameEn: 'Naples', latitude: 40.8518, longitude: 14.2681),
         PresetCity(nameAr: 'تورينو', nameEn: 'Turin', latitude: 45.0703, longitude: 7.6869),
-        PresetCity(nameAr: 'البندقية', nameEn: 'Venice', latitude: 45.4408, longitude: 12.3155),
+        PresetCity(nameAr: 'البندقية', nameEn: 'Venice', latitude: 45.4408, longitude: 12.3155, aliases: ['فينيسيا']),
+        PresetCity(nameAr: 'فلورنسا', nameEn: 'Florence', latitude: 43.7714, longitude: 11.2542),
+        PresetCity(nameAr: 'بولونيا', nameEn: 'Bologna', latitude: 44.4939, longitude: 11.3428),
+        PresetCity(nameAr: 'باليرمو', nameEn: 'Palermo', latitude: 38.1111, longitude: 13.3517),
+        PresetCity(nameAr: 'جنوة', nameEn: 'Genoa', latitude: 44.4072, longitude: 8.9339),
+        PresetCity(nameAr: 'باري', nameEn: 'Bari', latitude: 41.1253, longitude: 16.8667),
+        PresetCity(nameAr: 'كاتانيا', nameEn: 'Catania', latitude: 37.5000, longitude: 15.0903),
+        PresetCity(nameAr: 'كالياري', nameEn: 'Cagliari', latitude: 39.2278, longitude: 9.1111),
       ],
     ),
     PresetCountry(
@@ -616,6 +1099,10 @@ sealed class PresetLocationsRepo {
         PresetCity(nameAr: 'روتردام', nameEn: 'Rotterdam', latitude: 51.9244, longitude: 4.4777),
         PresetCity(nameAr: 'لاهاي', nameEn: 'The Hague', latitude: 52.0705, longitude: 4.3007),
         PresetCity(nameAr: 'أوتريخت', nameEn: 'Utrecht', latitude: 52.0907, longitude: 5.1214),
+        PresetCity(nameAr: 'آيندهوفن', nameEn: 'Eindhoven', latitude: 51.4351, longitude: 5.4808),
+        PresetCity(nameAr: 'خرونينغن', nameEn: 'Groningen', latitude: 53.2189, longitude: 6.5675),
+        PresetCity(nameAr: 'أنسخيده', nameEn: 'Enschede', latitude: 52.2225, longitude: 6.8925),
+        PresetCity(nameAr: 'ماستريخت', nameEn: 'Maastricht', latitude: 50.8513, longitude: 5.6912),
       ],
     ),
     PresetCountry(
@@ -626,6 +1113,9 @@ sealed class PresetLocationsRepo {
         PresetCity(nameAr: 'بروكسل', nameEn: 'Brussels', latitude: 50.8503, longitude: 4.3517),
         PresetCity(nameAr: 'أنتويرب', nameEn: 'Antwerp', latitude: 51.2194, longitude: 4.4025),
         PresetCity(nameAr: 'غنت', nameEn: 'Ghent', latitude: 51.0543, longitude: 3.7174),
+        PresetCity(nameAr: 'لييج', nameEn: 'Liege', latitude: 50.6397, longitude: 5.5706),
+        PresetCity(nameAr: 'شارلروا', nameEn: 'Charleroi', latitude: 50.4081, longitude: 4.4475),
+        PresetCity(nameAr: 'بروج', nameEn: 'Bruges', latitude: 51.2089, longitude: 3.2242),
       ],
     ),
     PresetCountry(
@@ -636,6 +1126,10 @@ sealed class PresetLocationsRepo {
         PresetCity(nameAr: 'ستوكهولم', nameEn: 'Stockholm', latitude: 59.3293, longitude: 18.0686),
         PresetCity(nameAr: 'غوتنبرغ', nameEn: 'Gothenburg', latitude: 57.7089, longitude: 11.9746),
         PresetCity(nameAr: 'مالمو', nameEn: 'Malmo', latitude: 55.6050, longitude: 13.0038),
+        PresetCity(nameAr: 'أوبسالا', nameEn: 'Uppsala', latitude: 59.8581, longitude: 17.6447),
+        PresetCity(nameAr: 'أوميو', nameEn: 'Umea', latitude: 63.8250, longitude: 20.2639),
+        PresetCity(nameAr: 'لوليو', nameEn: 'Lulea', latitude: 65.5844, longitude: 22.1539),
+        PresetCity(nameAr: 'أوريبرو', nameEn: 'Orebro', latitude: 59.2739, longitude: 15.2075),
       ],
     ),
     PresetCountry(
@@ -645,6 +1139,9 @@ sealed class PresetLocationsRepo {
       cities: [
         PresetCity(nameAr: 'أوسلو', nameEn: 'Oslo', latitude: 59.9139, longitude: 10.7522),
         PresetCity(nameAr: 'برغن', nameEn: 'Bergen', latitude: 60.3913, longitude: 5.3221),
+        PresetCity(nameAr: 'تروندهايم', nameEn: 'Trondheim', latitude: 63.4297, longitude: 10.3933),
+        PresetCity(nameAr: 'ستافنغر', nameEn: 'Stavanger', latitude: 58.9633, longitude: 5.7189),
+        PresetCity(nameAr: 'كريستيانساند', nameEn: 'Kristiansand', latitude: 58.1467, longitude: 7.9956),
       ],
     ),
     PresetCountry(
@@ -654,6 +1151,8 @@ sealed class PresetLocationsRepo {
       cities: [
         PresetCity(nameAr: 'كوبنهاغن', nameEn: 'Copenhagen', latitude: 55.6761, longitude: 12.5683),
         PresetCity(nameAr: 'آرهوس', nameEn: 'Aarhus', latitude: 56.1629, longitude: 10.2039),
+        PresetCity(nameAr: 'أودنسه', nameEn: 'Odense', latitude: 55.3958, longitude: 10.3886),
+        PresetCity(nameAr: 'آلبورغ', nameEn: 'Aalborg', latitude: 57.0480, longitude: 9.9187),
       ],
     ),
     PresetCountry(
@@ -662,6 +1161,9 @@ sealed class PresetLocationsRepo {
       nameEn: 'Finland',
       cities: [
         PresetCity(nameAr: 'هلسنكي', nameEn: 'Helsinki', latitude: 60.1699, longitude: 24.9384),
+        PresetCity(nameAr: 'تامبيري', nameEn: 'Tampere', latitude: 61.4981, longitude: 23.7600),
+        PresetCity(nameAr: 'توركو', nameEn: 'Turku', latitude: 60.4514, longitude: 22.2667),
+        PresetCity(nameAr: 'أولو', nameEn: 'Oulu', latitude: 65.0142, longitude: 25.4719),
       ],
     ),
     PresetCountry(
@@ -671,6 +1173,9 @@ sealed class PresetLocationsRepo {
       cities: [
         PresetCity(nameAr: 'فيينا', nameEn: 'Vienna', latitude: 48.2082, longitude: 16.3738),
         PresetCity(nameAr: 'غراتس', nameEn: 'Graz', latitude: 47.0707, longitude: 15.4395),
+        PresetCity(nameAr: 'لينتس', nameEn: 'Linz', latitude: 48.3058, longitude: 14.2864),
+        PresetCity(nameAr: 'سالزبورغ', nameEn: 'Salzburg', latitude: 47.8006, longitude: 13.0433),
+        PresetCity(nameAr: 'إنسبروك', nameEn: 'Innsbruck', latitude: 47.2683, longitude: 11.3933),
       ],
     ),
     PresetCountry(
@@ -681,6 +1186,9 @@ sealed class PresetLocationsRepo {
         PresetCity(nameAr: 'زيورخ', nameEn: 'Zurich', latitude: 47.3769, longitude: 8.5417),
         PresetCity(nameAr: 'جنيف', nameEn: 'Geneva', latitude: 46.2044, longitude: 6.1432),
         PresetCity(nameAr: 'برن', nameEn: 'Bern', latitude: 46.9480, longitude: 7.4474),
+        PresetCity(nameAr: 'بازل', nameEn: 'Basel', latitude: 47.5581, longitude: 7.5878),
+        PresetCity(nameAr: 'لوزان', nameEn: 'Lausanne', latitude: 46.5200, longitude: 6.6333),
+        PresetCity(nameAr: 'لوغانو', nameEn: 'Lugano', latitude: 46.0050, longitude: 8.9525),
       ],
     ),
     PresetCountry(
@@ -689,9 +1197,23 @@ sealed class PresetLocationsRepo {
       nameEn: 'Russia',
       cities: [
         PresetCity(nameAr: 'موسكو', nameEn: 'Moscow', latitude: 55.7558, longitude: 37.6173),
-        PresetCity(nameAr: 'سانت بطرسبرغ', nameEn: 'Saint Petersburg', latitude: 59.9311, longitude: 30.3609),
+        PresetCity(nameAr: 'سانت بطرسبرغ', nameEn: 'Saint Petersburg', latitude: 59.9311, longitude: 30.3609, aliases: ['St Petersburg']),
         PresetCity(nameAr: 'قازان', nameEn: 'Kazan', latitude: 55.7961, longitude: 49.1064),
         PresetCity(nameAr: 'غروزني', nameEn: 'Grozny', latitude: 43.3189, longitude: 45.6981),
+        PresetCity(nameAr: 'محج قلعة', nameEn: 'Makhachkala', latitude: 42.9825, longitude: 47.5050),
+        PresetCity(nameAr: 'أوفا', nameEn: 'Ufa', latitude: 54.7261, longitude: 55.9475),
+        PresetCity(nameAr: 'يكاترينبورغ', nameEn: 'Yekaterinburg', latitude: 56.8356, longitude: 60.6128),
+        PresetCity(nameAr: 'نوفوسيبيرسك', nameEn: 'Novosibirsk', latitude: 55.0226, longitude: 82.9317),
+        PresetCity(nameAr: 'فلاديفوستوك', nameEn: 'Vladivostok', latitude: 43.1150, longitude: 131.8853),
+        PresetCity(nameAr: 'نيجني نوفغورود', nameEn: 'Nizhny Novgorod', latitude: 56.3269, longitude: 44.0075),
+        PresetCity(nameAr: 'روستوف على الدون', nameEn: 'Rostov-on-Don', latitude: 47.2200, longitude: 39.7077),
+        PresetCity(nameAr: 'كراسنويارسك', nameEn: 'Krasnoyarsk', latitude: 56.0184, longitude: 92.8672),
+        PresetCity(nameAr: 'سامارا', nameEn: 'Samara', latitude: 53.2077, longitude: 50.1355),
+        PresetCity(nameAr: 'أومسك', nameEn: 'Omsk', latitude: 54.9924, longitude: 73.3686),
+        PresetCity(nameAr: 'سوتشي', nameEn: 'Sochi', latitude: 43.5853, longitude: 39.7203),
+        PresetCity(nameAr: 'كالينينغراد', nameEn: 'Kaliningrad', latitude: 54.7064, longitude: 20.5110),
+        PresetCity(nameAr: 'إيركوتسك', nameEn: 'Irkutsk', latitude: 52.2892, longitude: 104.2800),
+        PresetCity(nameAr: 'نالتشيك', nameEn: 'Nalchik', latitude: 43.4981, longitude: 43.6189),
       ],
     ),
     PresetCountry(
@@ -699,8 +1221,11 @@ sealed class PresetLocationsRepo {
       nameAr: 'أوكرانيا',
       nameEn: 'Ukraine',
       cities: [
-        PresetCity(nameAr: 'كييف', nameEn: 'Kyiv', latitude: 50.4501, longitude: 30.5234),
+        PresetCity(nameAr: 'كييف', nameEn: 'Kyiv', latitude: 50.4501, longitude: 30.5234, aliases: ['Kiev']),
         PresetCity(nameAr: 'خاركيف', nameEn: 'Kharkiv', latitude: 49.9935, longitude: 36.2304),
+        PresetCity(nameAr: 'أوديسا', nameEn: 'Odesa', latitude: 46.4842, longitude: 30.7325),
+        PresetCity(nameAr: 'لفيف', nameEn: 'Lviv', latitude: 49.8425, longitude: 24.0322),
+        PresetCity(nameAr: 'دنيبرو', nameEn: 'Dnipro', latitude: 48.4675, longitude: 35.0400),
       ],
     ),
     PresetCountry(
@@ -710,6 +1235,10 @@ sealed class PresetLocationsRepo {
       cities: [
         PresetCity(nameAr: 'وارسو', nameEn: 'Warsaw', latitude: 52.2297, longitude: 21.0122),
         PresetCity(nameAr: 'كراكوف', nameEn: 'Krakow', latitude: 50.0647, longitude: 19.9450),
+        PresetCity(nameAr: 'غدانسك', nameEn: 'Gdansk', latitude: 54.3475, longitude: 18.6453),
+        PresetCity(nameAr: 'فروتسواف', nameEn: 'Wroclaw', latitude: 51.1100, longitude: 17.0325),
+        PresetCity(nameAr: 'بوزنان', nameEn: 'Poznan', latitude: 52.4083, longitude: 16.9336),
+        PresetCity(nameAr: 'بياويستوك', nameEn: 'Bialystok', latitude: 53.1353, longitude: 23.1456),
       ],
     ),
     PresetCountry(
@@ -719,6 +1248,10 @@ sealed class PresetLocationsRepo {
       cities: [
         PresetCity(nameAr: 'أثينا', nameEn: 'Athens', latitude: 37.9838, longitude: 23.7275),
         PresetCity(nameAr: 'سالونيك', nameEn: 'Thessaloniki', latitude: 40.6401, longitude: 22.9444),
+        PresetCity(nameAr: 'باتراس', nameEn: 'Patras', latitude: 38.2462, longitude: 21.7351),
+        PresetCity(nameAr: 'هيراكليون', nameEn: 'Heraklion', latitude: 35.3403, longitude: 25.1344),
+        PresetCity(nameAr: 'كوموتيني', nameEn: 'Komotini', latitude: 41.1219, longitude: 25.4042),
+        PresetCity(nameAr: 'رودس', nameEn: 'Rhodes', latitude: 36.4356, longitude: 28.2220),
       ],
     ),
     PresetCountry(
@@ -728,6 +1261,10 @@ sealed class PresetLocationsRepo {
       cities: [
         PresetCity(nameAr: 'لشبونة', nameEn: 'Lisbon', latitude: 38.7223, longitude: -9.1393),
         PresetCity(nameAr: 'بورتو', nameEn: 'Porto', latitude: 41.1579, longitude: -8.6291),
+        PresetCity(nameAr: 'فارو', nameEn: 'Faro', latitude: 37.0161, longitude: -7.9350),
+        PresetCity(nameAr: 'براغا', nameEn: 'Braga', latitude: 41.5511, longitude: -8.4283),
+        PresetCity(nameAr: 'فونشال', nameEn: 'Funchal', latitude: 32.6657, longitude: -16.9255),
+        PresetCity(nameAr: 'بونتا ديلغادا', nameEn: 'Ponta Delgada', latitude: 37.7411, longitude: -25.6806),
       ],
     ),
     PresetCountry(
@@ -737,6 +1274,8 @@ sealed class PresetLocationsRepo {
       cities: [
         PresetCity(nameAr: 'دبلن', nameEn: 'Dublin', latitude: 53.3498, longitude: -6.2603),
         PresetCity(nameAr: 'كورك', nameEn: 'Cork', latitude: 51.8985, longitude: -8.4756),
+        PresetCity(nameAr: 'غالواي', nameEn: 'Galway', latitude: 53.2719, longitude: -9.0489),
+        PresetCity(nameAr: 'ليمريك', nameEn: 'Limerick', latitude: 52.6653, longitude: -8.6238),
       ],
     ),
     PresetCountry(
@@ -746,6 +1285,10 @@ sealed class PresetLocationsRepo {
       cities: [
         PresetCity(nameAr: 'سراييفو', nameEn: 'Sarajevo', latitude: 43.8563, longitude: 18.4131),
         PresetCity(nameAr: 'موستار', nameEn: 'Mostar', latitude: 43.3438, longitude: 17.8078),
+        PresetCity(nameAr: 'توزلا', nameEn: 'Tuzla', latitude: 44.5381, longitude: 18.6761),
+        PresetCity(nameAr: 'بانيا لوكا', nameEn: 'Banja Luka', latitude: 44.7788, longitude: 17.2063),
+        PresetCity(nameAr: 'زينيتسا', nameEn: 'Zenica', latitude: 44.2039, longitude: 17.9078),
+        PresetCity(nameAr: 'بيهاتش', nameEn: 'Bihac', latitude: 44.8147, longitude: 15.8692),
       ],
     ),
     PresetCountry(
@@ -754,6 +1297,9 @@ sealed class PresetLocationsRepo {
       nameEn: 'Albania',
       cities: [
         PresetCity(nameAr: 'تيرانا', nameEn: 'Tirana', latitude: 41.3275, longitude: 19.8187),
+        PresetCity(nameAr: 'شكودرا', nameEn: 'Shkoder', latitude: 42.0681, longitude: 19.5119),
+        PresetCity(nameAr: 'فلورا', nameEn: 'Vlore', latitude: 40.4696, longitude: 19.4838),
+        PresetCity(nameAr: 'إلباسان', nameEn: 'Elbasan', latitude: 41.1111, longitude: 20.0806),
       ],
     ),
     PresetCountry(
@@ -762,6 +1308,10 @@ sealed class PresetLocationsRepo {
       nameEn: 'Kosovo',
       cities: [
         PresetCity(nameAr: 'بريشتينا', nameEn: 'Pristina', latitude: 42.6629, longitude: 21.1655),
+        PresetCity(nameAr: 'بريزرن', nameEn: 'Prizren', latitude: 42.2128, longitude: 20.7392),
+        PresetCity(nameAr: 'بيجا', nameEn: 'Peja', latitude: 42.6603, longitude: 20.2917),
+        PresetCity(nameAr: 'جاكوفا', nameEn: 'Gjakova', latitude: 42.3803, longitude: 20.4308),
+        PresetCity(nameAr: 'ميتروفيتسا', nameEn: 'Mitrovica', latitude: 42.8833, longitude: 20.8667),
       ],
     ),
     PresetCountry(
@@ -769,7 +1319,9 @@ sealed class PresetLocationsRepo {
       nameAr: 'مقدونيا الشمالية',
       nameEn: 'North Macedonia',
       cities: [
-        PresetCity(nameAr: 'إسكوبية', nameEn: 'Skopje', latitude: 41.9973, longitude: 21.4280),
+        PresetCity(nameAr: 'إسكوبية', nameEn: 'Skopje', latitude: 41.9973, longitude: 21.4280, aliases: ['تيتوفو', 'Tetovo']),
+        PresetCity(nameAr: 'بيتولا', nameEn: 'Bitola', latitude: 41.0319, longitude: 21.3347),
+        PresetCity(nameAr: 'غوستيفار', nameEn: 'Gostivar', latitude: 41.7960, longitude: 20.9082),
       ],
     ),
     PresetCountry(
@@ -778,6 +1330,9 @@ sealed class PresetLocationsRepo {
       nameEn: 'Serbia',
       cities: [
         PresetCity(nameAr: 'بلغراد', nameEn: 'Belgrade', latitude: 44.7866, longitude: 20.4489),
+        PresetCity(nameAr: 'نوفي ساد', nameEn: 'Novi Sad', latitude: 45.2566, longitude: 19.8480),
+        PresetCity(nameAr: 'نوفي بازار', nameEn: 'Novi Pazar', latitude: 43.1378, longitude: 20.5161),
+        PresetCity(nameAr: 'نيش', nameEn: 'Nis', latitude: 43.3208, longitude: 21.8958),
       ],
     ),
     PresetCountry(
@@ -786,6 +1341,10 @@ sealed class PresetLocationsRepo {
       nameEn: 'Romania',
       cities: [
         PresetCity(nameAr: 'بوخارست', nameEn: 'Bucharest', latitude: 44.4268, longitude: 26.1025),
+        PresetCity(nameAr: 'كلوج نابوكا', nameEn: 'Cluj-Napoca', latitude: 46.7667, longitude: 23.6000),
+        PresetCity(nameAr: 'كونستانتسا', nameEn: 'Constanta', latitude: 44.1807, longitude: 28.6343),
+        PresetCity(nameAr: 'تيميشوارا', nameEn: 'Timisoara', latitude: 45.7597, longitude: 21.2300),
+        PresetCity(nameAr: 'ياش', nameEn: 'Iasi', latitude: 47.1569, longitude: 27.5903),
       ],
     ),
     PresetCountry(
@@ -794,22 +1353,137 @@ sealed class PresetLocationsRepo {
       nameEn: 'Bulgaria',
       cities: [
         PresetCity(nameAr: 'صوفيا', nameEn: 'Sofia', latitude: 42.6977, longitude: 23.3219),
+        PresetCity(nameAr: 'بلوفديف', nameEn: 'Plovdiv', latitude: 42.1478, longitude: 24.7467),
+        PresetCity(nameAr: 'فارنا', nameEn: 'Varna', latitude: 43.2166, longitude: 27.9118),
+        PresetCity(nameAr: 'كارجالي', nameEn: 'Kardzhali', latitude: 41.6450, longitude: 25.3658),
+        PresetCity(nameAr: 'شومن', nameEn: 'Shumen', latitude: 43.2706, longitude: 26.9229),
       ],
     ),
     PresetCountry(
       code: 'CZ',
       nameAr: 'التشيك',
       nameEn: 'Czechia',
+      aliases: ['Czech Republic', 'جمهورية التشيك'],
       cities: [
         PresetCity(nameAr: 'براغ', nameEn: 'Prague', latitude: 50.0755, longitude: 14.4378),
+        PresetCity(nameAr: 'برنو', nameEn: 'Brno', latitude: 49.1953, longitude: 16.6083),
+        PresetCity(nameAr: 'أوسترافا', nameEn: 'Ostrava', latitude: 49.8356, longitude: 18.2925),
       ],
     ),
     PresetCountry(
       code: 'HU',
       nameAr: 'المجر',
       nameEn: 'Hungary',
+      aliases: ['هنغاريا'],
       cities: [
         PresetCity(nameAr: 'بودابست', nameEn: 'Budapest', latitude: 47.4979, longitude: 19.0402),
+        PresetCity(nameAr: 'دبرتسن', nameEn: 'Debrecen', latitude: 47.5317, longitude: 21.6244),
+        PresetCity(nameAr: 'بيتش', nameEn: 'Pecs', latitude: 46.0708, longitude: 18.2331),
+        PresetCity(nameAr: 'سيغد', nameEn: 'Szeged', latitude: 46.2550, longitude: 20.1450),
+      ],
+    ),
+    PresetCountry(
+      code: 'ME',
+      nameAr: 'الجبل الأسود',
+      nameEn: 'Montenegro',
+      cities: [
+        PresetCity(nameAr: 'بودغوريتسا', nameEn: 'Podgorica', latitude: 42.4414, longitude: 19.2628),
+        PresetCity(nameAr: 'أولسيني', nameEn: 'Ulcinj', latitude: 41.9294, longitude: 19.2244),
+      ],
+    ),
+    PresetCountry(
+      code: 'HR',
+      nameAr: 'كرواتيا',
+      nameEn: 'Croatia',
+      cities: [
+        PresetCity(nameAr: 'زغرب', nameEn: 'Zagreb', latitude: 45.8131, longitude: 15.9775),
+        PresetCity(nameAr: 'سبليت', nameEn: 'Split', latitude: 43.5089, longitude: 16.4392),
+        PresetCity(nameAr: 'رييكا', nameEn: 'Rijeka', latitude: 45.3272, longitude: 14.4411),
+      ],
+    ),
+    PresetCountry(
+      code: 'SK',
+      nameAr: 'سلوفاكيا',
+      nameEn: 'Slovakia',
+      cities: [
+        PresetCity(nameAr: 'براتيسلافا', nameEn: 'Bratislava', latitude: 48.1439, longitude: 17.1097),
+        PresetCity(nameAr: 'كوشيتسه', nameEn: 'Kosice', latitude: 48.7144, longitude: 21.2580),
+      ],
+    ),
+    PresetCountry(
+      code: 'SI',
+      nameAr: 'سلوفينيا',
+      nameEn: 'Slovenia',
+      cities: [
+        PresetCity(nameAr: 'ليوبليانا', nameEn: 'Ljubljana', latitude: 46.0514, longitude: 14.5061),
+        PresetCity(nameAr: 'ماريبور', nameEn: 'Maribor', latitude: 46.5575, longitude: 15.6456),
+      ],
+    ),
+    PresetCountry(
+      code: 'BY',
+      nameAr: 'بيلاروسيا',
+      nameEn: 'Belarus',
+      cities: [
+        PresetCity(nameAr: 'مينسك', nameEn: 'Minsk', latitude: 53.9006, longitude: 27.5586),
+        PresetCity(nameAr: 'غوميل', nameEn: 'Gomel', latitude: 52.4453, longitude: 30.9842),
+      ],
+    ),
+    PresetCountry(
+      code: 'LT',
+      nameAr: 'ليتوانيا',
+      nameEn: 'Lithuania',
+      cities: [
+        PresetCity(nameAr: 'فيلنيوس', nameEn: 'Vilnius', latitude: 54.6872, longitude: 25.2800),
+        PresetCity(nameAr: 'كاوناس', nameEn: 'Kaunas', latitude: 54.8972, longitude: 23.8861),
+      ],
+    ),
+    PresetCountry(
+      code: 'LV',
+      nameAr: 'لاتفيا',
+      nameEn: 'Latvia',
+      cities: [
+        PresetCity(nameAr: 'ريغا', nameEn: 'Riga', latitude: 56.9475, longitude: 24.1069),
+      ],
+    ),
+    PresetCountry(
+      code: 'EE',
+      nameAr: 'إستونيا',
+      nameEn: 'Estonia',
+      cities: [
+        PresetCity(nameAr: 'تالين', nameEn: 'Tallinn', latitude: 59.4372, longitude: 24.7453),
+        PresetCity(nameAr: 'تارتو', nameEn: 'Tartu', latitude: 58.3800, longitude: 26.7225),
+      ],
+    ),
+    PresetCountry(
+      code: 'LU',
+      nameAr: 'لوكسمبورغ',
+      nameEn: 'Luxembourg',
+      cities: [
+        PresetCity(nameAr: 'مدينة لوكسمبورغ', nameEn: 'Luxembourg City', latitude: 49.6114, longitude: 6.1300),
+      ],
+    ),
+    PresetCountry(
+      code: 'MT',
+      nameAr: 'مالطا',
+      nameEn: 'Malta',
+      cities: [
+        PresetCity(nameAr: 'فاليتا', nameEn: 'Valletta', latitude: 35.8983, longitude: 14.5125),
+      ],
+    ),
+    PresetCountry(
+      code: 'IS',
+      nameAr: 'آيسلندا',
+      nameEn: 'Iceland',
+      cities: [
+        PresetCity(nameAr: 'ريكيافيك', nameEn: 'Reykjavik', latitude: 64.1458, longitude: -21.9425),
+      ],
+    ),
+    PresetCountry(
+      code: 'MD',
+      nameAr: 'مولدوفا',
+      nameEn: 'Moldova',
+      cities: [
+        PresetCity(nameAr: 'كيشيناو', nameEn: 'Chisinau', latitude: 47.0228, longitude: 28.8353),
       ],
     ),
 
@@ -820,18 +1494,36 @@ sealed class PresetLocationsRepo {
       nameEn: 'United States',
       cities: [
         PresetCity(nameAr: 'نيويورك', nameEn: 'New York', latitude: 40.7128, longitude: -74.0060),
-        PresetCity(nameAr: 'واشنطن', nameEn: 'Washington, D.C.', latitude: 38.9072, longitude: -77.0369),
+        PresetCity(nameAr: 'واشنطن العاصمة', nameEn: 'Washington, D.C.', latitude: 38.9072, longitude: -77.0369, aliases: ['Washington DC']),
         PresetCity(nameAr: 'شيكاغو', nameEn: 'Chicago', latitude: 41.8781, longitude: -87.6298),
         PresetCity(nameAr: 'لوس أنجلوس', nameEn: 'Los Angeles', latitude: 34.0522, longitude: -118.2437),
         PresetCity(nameAr: 'هيوستن', nameEn: 'Houston', latitude: 29.7604, longitude: -95.3698),
         PresetCity(nameAr: 'دالاس', nameEn: 'Dallas', latitude: 32.7767, longitude: -96.7970),
-        PresetCity(nameAr: 'ديترويت', nameEn: 'Detroit', latitude: 42.3314, longitude: -83.0458),
+        PresetCity(nameAr: 'ديترويت', nameEn: 'Detroit', latitude: 42.3314, longitude: -83.0458, aliases: ['ديربورن', 'Dearborn']),
         PresetCity(nameAr: 'ميامي', nameEn: 'Miami', latitude: 25.7617, longitude: -80.1918),
         PresetCity(nameAr: 'بوسطن', nameEn: 'Boston', latitude: 42.3601, longitude: -71.0589),
         PresetCity(nameAr: 'سياتل', nameEn: 'Seattle', latitude: 47.6062, longitude: -122.3321),
         PresetCity(nameAr: 'أتلانتا', nameEn: 'Atlanta', latitude: 33.7490, longitude: -84.3880),
         PresetCity(nameAr: 'سان فرانسيسكو', nameEn: 'San Francisco', latitude: 37.7749, longitude: -122.4194),
         PresetCity(nameAr: 'فيلادلفيا', nameEn: 'Philadelphia', latitude: 39.9526, longitude: -75.1652),
+        PresetCity(nameAr: 'فينيكس', nameEn: 'Phoenix', latitude: 33.4483, longitude: -112.0739),
+        PresetCity(nameAr: 'دنفر', nameEn: 'Denver', latitude: 39.7392, longitude: -104.9847),
+        PresetCity(nameAr: 'مينيابوليس', nameEn: 'Minneapolis', latitude: 44.9819, longitude: -93.2692),
+        PresetCity(nameAr: 'سان دييغو', nameEn: 'San Diego', latitude: 32.7150, longitude: -117.1625),
+        PresetCity(nameAr: 'أوستن', nameEn: 'Austin', latitude: 30.2672, longitude: -97.7431),
+        PresetCity(nameAr: 'سان أنطونيو', nameEn: 'San Antonio', latitude: 29.4235, longitude: -98.4850),
+        PresetCity(nameAr: 'كولومبوس', nameEn: 'Columbus', latitude: 39.9623, longitude: -83.0016),
+        PresetCity(nameAr: 'أورلاندو', nameEn: 'Orlando', latitude: 28.5422, longitude: -81.3792),
+        PresetCity(nameAr: 'تامبا', nameEn: 'Tampa', latitude: 27.9475, longitude: -82.4584),
+        PresetCity(nameAr: 'شارلوت', nameEn: 'Charlotte', latitude: 35.2272, longitude: -80.8431),
+        PresetCity(nameAr: 'إنديانابوليس', nameEn: 'Indianapolis', latitude: 39.7686, longitude: -86.1581),
+        PresetCity(nameAr: 'رالي', nameEn: 'Raleigh', latitude: 35.7796, longitude: -78.6382),
+        PresetCity(nameAr: 'بورتلاند', nameEn: 'Portland', latitude: 45.5217, longitude: -122.6756),
+        PresetCity(nameAr: 'لاس فيغاس', nameEn: 'Las Vegas', latitude: 36.1692, longitude: -115.1406),
+        PresetCity(nameAr: 'سولت ليك سيتي', nameEn: 'Salt Lake City', latitude: 40.7608, longitude: -111.8911),
+        PresetCity(nameAr: 'نيو أورلينز', nameEn: 'New Orleans', latitude: 29.9511, longitude: -90.0715),
+        PresetCity(nameAr: 'هونولولو', nameEn: 'Honolulu', latitude: 21.3069, longitude: -157.8583),
+        PresetCity(nameAr: 'أنكوريج', nameEn: 'Anchorage', latitude: 61.2167, longitude: -149.8936),
       ],
     ),
     PresetCountry(
@@ -839,12 +1531,19 @@ sealed class PresetLocationsRepo {
       nameAr: 'كندا',
       nameEn: 'Canada',
       cities: [
-        PresetCity(nameAr: 'تورونتو', nameEn: 'Toronto', latitude: 43.6532, longitude: -79.3832),
+        PresetCity(nameAr: 'تورونتو', nameEn: 'Toronto', latitude: 43.6532, longitude: -79.3832, aliases: ['ميسيساغا', 'Mississauga']),
         PresetCity(nameAr: 'مونتريال', nameEn: 'Montreal', latitude: 45.5017, longitude: -73.5673),
         PresetCity(nameAr: 'أوتاوا', nameEn: 'Ottawa', latitude: 45.4215, longitude: -75.6972),
         PresetCity(nameAr: 'فانكوفر', nameEn: 'Vancouver', latitude: 49.2827, longitude: -123.1207),
         PresetCity(nameAr: 'كالغاري', nameEn: 'Calgary', latitude: 51.0447, longitude: -114.0719),
         PresetCity(nameAr: 'إدمونتون', nameEn: 'Edmonton', latitude: 53.5461, longitude: -113.4938),
+        PresetCity(nameAr: 'وينيبيغ', nameEn: 'Winnipeg', latitude: 49.8956, longitude: -97.1386),
+        PresetCity(nameAr: 'هاليفاكس', nameEn: 'Halifax', latitude: 44.6475, longitude: -63.5906),
+        PresetCity(nameAr: 'مدينة كيبيك', nameEn: 'Quebec City', latitude: 46.8138, longitude: -71.2080),
+        PresetCity(nameAr: 'ساسكاتون', nameEn: 'Saskatoon', latitude: 52.1397, longitude: -106.6861),
+        PresetCity(nameAr: 'سانت جونز', nameEn: 'St. John\'s', latitude: 47.5614, longitude: -52.7119),
+        PresetCity(nameAr: 'وندسور', nameEn: 'Windsor', latitude: 42.3022, longitude: -82.9936),
+        PresetCity(nameAr: 'لندن', nameEn: 'London', latitude: 42.9850, longitude: -81.2453),
       ],
     ),
     PresetCountry(
@@ -854,6 +1553,11 @@ sealed class PresetLocationsRepo {
       cities: [
         PresetCity(nameAr: 'مكسيكو سيتي', nameEn: 'Mexico City', latitude: 19.4326, longitude: -99.1332),
         PresetCity(nameAr: 'مونتيري', nameEn: 'Monterrey', latitude: 25.6866, longitude: -100.3161),
+        PresetCity(nameAr: 'غوادالاخارا', nameEn: 'Guadalajara', latitude: 20.6767, longitude: -103.3475),
+        PresetCity(nameAr: 'تيخوانا', nameEn: 'Tijuana', latitude: 32.5250, longitude: -117.0333),
+        PresetCity(nameAr: 'كانكون', nameEn: 'Cancun', latitude: 21.1606, longitude: -86.8475),
+        PresetCity(nameAr: 'بويبلا', nameEn: 'Puebla', latitude: 19.0453, longitude: -98.1975),
+        PresetCity(nameAr: 'ميريدا', nameEn: 'Merida', latitude: 20.9672, longitude: -89.6236),
       ],
     ),
     PresetCountry(
@@ -864,6 +1568,14 @@ sealed class PresetLocationsRepo {
         PresetCity(nameAr: 'ساو باولو', nameEn: 'Sao Paulo', latitude: -23.5505, longitude: -46.6333),
         PresetCity(nameAr: 'ريو دي جانيرو', nameEn: 'Rio de Janeiro', latitude: -22.9068, longitude: -43.1729),
         PresetCity(nameAr: 'برازيليا', nameEn: 'Brasilia', latitude: -15.8267, longitude: -47.9218),
+        PresetCity(nameAr: 'فوز دو إيغواسو', nameEn: 'Foz do Iguacu', latitude: -25.5478, longitude: -54.5881),
+        PresetCity(nameAr: 'سلفادور', nameEn: 'Salvador', latitude: -12.9711, longitude: -38.5108),
+        PresetCity(nameAr: 'بيلو هوريزونتي', nameEn: 'Belo Horizonte', latitude: -19.9208, longitude: -43.9378),
+        PresetCity(nameAr: 'كوريتيبا', nameEn: 'Curitiba', latitude: -25.4278, longitude: -49.2731),
+        PresetCity(nameAr: 'ماناوس', nameEn: 'Manaus', latitude: -3.1189, longitude: -60.0217),
+        PresetCity(nameAr: 'فورتاليزا', nameEn: 'Fortaleza', latitude: -3.7275, longitude: -38.5275),
+        PresetCity(nameAr: 'ريسيفي', nameEn: 'Recife', latitude: -8.0539, longitude: -34.8811),
+        PresetCity(nameAr: 'بورتو أليغري', nameEn: 'Porto Alegre', latitude: -30.0331, longitude: -51.2300),
       ],
     ),
     PresetCountry(
@@ -872,6 +1584,10 @@ sealed class PresetLocationsRepo {
       nameEn: 'Argentina',
       cities: [
         PresetCity(nameAr: 'بوينس آيرس', nameEn: 'Buenos Aires', latitude: -34.6037, longitude: -58.3816),
+        PresetCity(nameAr: 'قرطبة', nameEn: 'Cordoba', latitude: -31.4167, longitude: -64.1833),
+        PresetCity(nameAr: 'روساريو', nameEn: 'Rosario', latitude: -32.9575, longitude: -60.6394),
+        PresetCity(nameAr: 'مندوزا', nameEn: 'Mendoza', latitude: -32.8897, longitude: -68.8444),
+        PresetCity(nameAr: 'توكومان', nameEn: 'San Miguel de Tucuman', latitude: -26.8241, longitude: -65.2226),
       ],
     ),
     PresetCountry(
@@ -880,6 +1596,10 @@ sealed class PresetLocationsRepo {
       nameEn: 'Colombia',
       cities: [
         PresetCity(nameAr: 'بوغوتا', nameEn: 'Bogota', latitude: 4.7110, longitude: -74.0721),
+        PresetCity(nameAr: 'ميديلين', nameEn: 'Medellin', latitude: 6.2359, longitude: -75.5751),
+        PresetCity(nameAr: 'كالي', nameEn: 'Cali', latitude: 3.4206, longitude: -76.5222),
+        PresetCity(nameAr: 'بارانكيا', nameEn: 'Barranquilla', latitude: 10.9833, longitude: -74.8019),
+        PresetCity(nameAr: 'مايكاو', nameEn: 'Maicao', latitude: 11.3778, longitude: -72.2389),
       ],
     ),
     PresetCountry(
@@ -888,6 +1608,10 @@ sealed class PresetLocationsRepo {
       nameEn: 'Chile',
       cities: [
         PresetCity(nameAr: 'سانتياغو', nameEn: 'Santiago', latitude: -33.4489, longitude: -70.6693),
+        PresetCity(nameAr: 'فالبارايسو', nameEn: 'Valparaiso', latitude: -33.0461, longitude: -71.6197),
+        PresetCity(nameAr: 'كونسبسيون', nameEn: 'Concepcion', latitude: -36.8282, longitude: -73.0514),
+        PresetCity(nameAr: 'أنتوفاغاستا', nameEn: 'Antofagasta', latitude: -23.6509, longitude: -70.3975),
+        PresetCity(nameAr: 'بونتا أريناس', nameEn: 'Punta Arenas', latitude: -53.1625, longitude: -70.9081),
       ],
     ),
     PresetCountry(
@@ -896,6 +1620,10 @@ sealed class PresetLocationsRepo {
       nameEn: 'Peru',
       cities: [
         PresetCity(nameAr: 'ليما', nameEn: 'Lima', latitude: -12.0464, longitude: -77.0428),
+        PresetCity(nameAr: 'أريكيبا', nameEn: 'Arequipa', latitude: -16.3989, longitude: -71.5369),
+        PresetCity(nameAr: 'كوسكو', nameEn: 'Cusco', latitude: -13.5169, longitude: -71.9786),
+        PresetCity(nameAr: 'تروخيو', nameEn: 'Trujillo', latitude: -8.1120, longitude: -79.0288),
+        PresetCity(nameAr: 'إيكيتوس', nameEn: 'Iquitos', latitude: -3.7491, longitude: -73.2538),
       ],
     ),
     PresetCountry(
@@ -904,6 +1632,108 @@ sealed class PresetLocationsRepo {
       nameEn: 'Venezuela',
       cities: [
         PresetCity(nameAr: 'كاراكاس', nameEn: 'Caracas', latitude: 10.4806, longitude: -66.9036),
+        PresetCity(nameAr: 'ماراكايبو', nameEn: 'Maracaibo', latitude: 10.6317, longitude: -71.6406),
+        PresetCity(nameAr: 'فالنسيا', nameEn: 'Valencia', latitude: 10.1615, longitude: -68.0004),
+        PresetCity(nameAr: 'بورلامار', nameEn: 'Porlamar', latitude: 10.9577, longitude: -63.8697),
+      ],
+    ),
+    PresetCountry(
+      code: 'SR',
+      nameAr: 'سورينام',
+      nameEn: 'Suriname',
+      cities: [
+        PresetCity(nameAr: 'باراماريبو', nameEn: 'Paramaribo', latitude: 5.8232, longitude: -55.1679),
+      ],
+    ),
+    PresetCountry(
+      code: 'GY',
+      nameAr: 'غيانا',
+      nameEn: 'Guyana',
+      cities: [
+        PresetCity(nameAr: 'جورج تاون', nameEn: 'Georgetown', latitude: 6.8011, longitude: -58.1550),
+      ],
+    ),
+    PresetCountry(
+      code: 'TT',
+      nameAr: 'ترينيداد وتوباغو',
+      nameEn: 'Trinidad and Tobago',
+      cities: [
+        PresetCity(nameAr: 'بورت أوف سبين', nameEn: 'Port of Spain', latitude: 10.6639, longitude: -61.5167),
+      ],
+    ),
+    PresetCountry(
+      code: 'EC',
+      nameAr: 'الإكوادور',
+      nameEn: 'Ecuador',
+      cities: [
+        PresetCity(nameAr: 'كيتو', nameEn: 'Quito', latitude: -0.2200, longitude: -78.5125),
+        PresetCity(nameAr: 'غواياكيل', nameEn: 'Guayaquil', latitude: -2.1900, longitude: -79.8875),
+      ],
+    ),
+    PresetCountry(
+      code: 'PY',
+      nameAr: 'باراغواي',
+      nameEn: 'Paraguay',
+      cities: [
+        PresetCity(nameAr: 'أسونسيون', nameEn: 'Asuncion', latitude: -25.2800, longitude: -57.6344),
+        PresetCity(nameAr: 'سيوداد ديل إستي', nameEn: 'Ciudad del Este', latitude: -25.5167, longitude: -54.6167),
+      ],
+    ),
+    PresetCountry(
+      code: 'PA',
+      nameAr: 'بنما',
+      nameEn: 'Panama',
+      cities: [
+        PresetCity(nameAr: 'مدينة بنما', nameEn: 'Panama City', latitude: 8.9711, longitude: -79.5347),
+      ],
+    ),
+    PresetCountry(
+      code: 'UY',
+      nameAr: 'أوروغواي',
+      nameEn: 'Uruguay',
+      cities: [
+        PresetCity(nameAr: 'مونتيفيديو', nameEn: 'Montevideo', latitude: -34.9056, longitude: -56.1842),
+      ],
+    ),
+    PresetCountry(
+      code: 'BO',
+      nameAr: 'بوليفيا',
+      nameEn: 'Bolivia',
+      cities: [
+        PresetCity(nameAr: 'لاباز', nameEn: 'La Paz', latitude: -16.4958, longitude: -68.1333),
+        PresetCity(nameAr: 'سانتا كروز', nameEn: 'Santa Cruz de la Sierra', latitude: -17.7892, longitude: -63.1975),
+      ],
+    ),
+    PresetCountry(
+      code: 'CR',
+      nameAr: 'كوستاريكا',
+      nameEn: 'Costa Rica',
+      cities: [
+        PresetCity(nameAr: 'سان خوسيه', nameEn: 'San Jose', latitude: 9.9333, longitude: -84.0833),
+      ],
+    ),
+    PresetCountry(
+      code: 'GT',
+      nameAr: 'غواتيمالا',
+      nameEn: 'Guatemala',
+      cities: [
+        PresetCity(nameAr: 'مدينة غواتيمالا', nameEn: 'Guatemala City', latitude: 14.6417, longitude: -90.5133),
+      ],
+    ),
+    PresetCountry(
+      code: 'DO',
+      nameAr: 'جمهورية الدومينيكان',
+      nameEn: 'Dominican Republic',
+      cities: [
+        PresetCity(nameAr: 'سانتو دومينغو', nameEn: 'Santo Domingo', latitude: 18.4625, longitude: -69.9361),
+      ],
+    ),
+    PresetCountry(
+      code: 'CU',
+      nameAr: 'كوبا',
+      nameEn: 'Cuba',
+      cities: [
+        PresetCity(nameAr: 'هافانا', nameEn: 'Havana', latitude: 23.1367, longitude: -82.3589),
       ],
     ),
 
@@ -914,8 +1744,17 @@ sealed class PresetLocationsRepo {
       nameEn: 'Nigeria',
       cities: [
         PresetCity(nameAr: 'لاغوس', nameEn: 'Lagos', latitude: 6.5244, longitude: 3.3792),
-        PresetCity(nameAr: 'أبوجا', nameEn: 'Abuja', latitude: 9.0765, longitude: 7.3986),
-        PresetCity(nameAr: 'كانو', nameEn: 'Kano', latitude: 12.0022, longitude: 8.5920),
+        PresetCity(nameAr: 'أبوجا', nameEn: 'Abuja', latitude: 9.0579, longitude: 7.4951),
+        PresetCity(nameAr: 'كانو', nameEn: 'Kano', latitude: 12.0000, longitude: 8.5167),
+        PresetCity(nameAr: 'إبادان', nameEn: 'Ibadan', latitude: 7.3964, longitude: 3.9167),
+        PresetCity(nameAr: 'كادونا', nameEn: 'Kaduna', latitude: 10.5231, longitude: 7.4403),
+        PresetCity(nameAr: 'بورت هاركورت', nameEn: 'Port Harcourt', latitude: 4.8242, longitude: 7.0336),
+        PresetCity(nameAr: 'مايدوغوري', nameEn: 'Maiduguri', latitude: 11.8372, longitude: 13.1542),
+        PresetCity(nameAr: 'سوكوتو', nameEn: 'Sokoto', latitude: 13.0622, longitude: 5.2339),
+        PresetCity(nameAr: 'إلورين', nameEn: 'Ilorin', latitude: 8.4966, longitude: 4.5421),
+        PresetCity(nameAr: 'مدينة بنين', nameEn: 'Benin City', latitude: 6.3333, longitude: 5.6222),
+        PresetCity(nameAr: 'جوس', nameEn: 'Jos', latitude: 9.9167, longitude: 8.8903),
+        PresetCity(nameAr: 'كاتسينا', nameEn: 'Katsina', latitude: 12.9889, longitude: 7.6008),
       ],
     ),
     PresetCountry(
@@ -926,6 +1765,10 @@ sealed class PresetLocationsRepo {
         PresetCity(nameAr: 'جوهانسبرغ', nameEn: 'Johannesburg', latitude: -26.2041, longitude: 28.0473),
         PresetCity(nameAr: 'كيب تاون', nameEn: 'Cape Town', latitude: -33.9249, longitude: 18.4241),
         PresetCity(nameAr: 'ديربان', nameEn: 'Durban', latitude: -29.8587, longitude: 31.0218),
+        PresetCity(nameAr: 'بريتوريا', nameEn: 'Pretoria', latitude: -25.7461, longitude: 28.1881),
+        PresetCity(nameAr: 'بلومفونتين', nameEn: 'Bloemfontein', latitude: -29.1211, longitude: 26.2140),
+        PresetCity(nameAr: 'بورت إليزابيث', nameEn: 'Port Elizabeth', latitude: -33.9581, longitude: 25.6000, aliases: ['Gqeberha', 'غكيبرها']),
+        PresetCity(nameAr: 'بولوكواني', nameEn: 'Polokwane', latitude: -23.9045, longitude: 29.4689),
       ],
     ),
     PresetCountry(
@@ -935,6 +1778,10 @@ sealed class PresetLocationsRepo {
       cities: [
         PresetCity(nameAr: 'نيروبي', nameEn: 'Nairobi', latitude: -1.2921, longitude: 36.8219),
         PresetCity(nameAr: 'مومباسا', nameEn: 'Mombasa', latitude: -4.0435, longitude: 39.6682),
+        PresetCity(nameAr: 'كيسومو', nameEn: 'Kisumu', latitude: -0.0917, longitude: 34.7680),
+        PresetCity(nameAr: 'إلدوريت', nameEn: 'Eldoret', latitude: 0.5204, longitude: 35.2699),
+        PresetCity(nameAr: 'غاريسا', nameEn: 'Garissa', latitude: -0.4569, longitude: 39.6583),
+        PresetCity(nameAr: 'ماليندي', nameEn: 'Malindi', latitude: -3.2236, longitude: 40.1300),
       ],
     ),
     PresetCountry(
@@ -943,6 +1790,11 @@ sealed class PresetLocationsRepo {
       nameEn: 'Ethiopia',
       cities: [
         PresetCity(nameAr: 'أديس أبابا', nameEn: 'Addis Ababa', latitude: 9.0320, longitude: 38.7469),
+        PresetCity(nameAr: 'ديري داوا', nameEn: 'Dire Dawa', latitude: 9.5931, longitude: 41.8661, aliases: ['هرر', 'Harar']),
+        PresetCity(nameAr: 'ميكيلي', nameEn: 'Mekelle', latitude: 13.4967, longitude: 39.4753),
+        PresetCity(nameAr: 'بحر دار', nameEn: 'Bahir Dar', latitude: 11.5936, longitude: 37.3908),
+        PresetCity(nameAr: 'جيجيغا', nameEn: 'Jijiga', latitude: 9.3500, longitude: 42.8000),
+        PresetCity(nameAr: 'هواسا', nameEn: 'Hawassa', latitude: 7.0621, longitude: 38.4764),
       ],
     ),
     PresetCountry(
@@ -951,6 +1803,11 @@ sealed class PresetLocationsRepo {
       nameEn: 'Senegal',
       cities: [
         PresetCity(nameAr: 'داكار', nameEn: 'Dakar', latitude: 14.7167, longitude: -17.4677),
+        PresetCity(nameAr: 'طوبى', nameEn: 'Touba', latitude: 14.8623, longitude: -15.8753),
+        PresetCity(nameAr: 'تييس', nameEn: 'Thies', latitude: 14.7894, longitude: -16.9260),
+        PresetCity(nameAr: 'سانت لويس', nameEn: 'Saint-Louis', latitude: 16.0179, longitude: -16.4896),
+        PresetCity(nameAr: 'كولاك', nameEn: 'Kaolack', latitude: 14.1389, longitude: -16.0764),
+        PresetCity(nameAr: 'زيغينشور', nameEn: 'Ziguinchor', latitude: 12.5619, longitude: -16.2839),
       ],
     ),
     PresetCountry(
@@ -959,6 +1816,9 @@ sealed class PresetLocationsRepo {
       nameEn: 'Ghana',
       cities: [
         PresetCity(nameAr: 'أكرا', nameEn: 'Accra', latitude: 5.6037, longitude: -0.1870),
+        PresetCity(nameAr: 'كوماسي', nameEn: 'Kumasi', latitude: 6.6885, longitude: -1.6244),
+        PresetCity(nameAr: 'تامالي', nameEn: 'Tamale', latitude: 9.4075, longitude: -0.8533),
+        PresetCity(nameAr: 'سيكوندي تاكورادي', nameEn: 'Sekondi-Takoradi', latitude: 4.9268, longitude: -1.7577),
       ],
     ),
     PresetCountry(
@@ -966,8 +1826,13 @@ sealed class PresetLocationsRepo {
       nameAr: 'تنزانيا',
       nameEn: 'Tanzania',
       cities: [
-        PresetCity(nameAr: 'دار السلام', nameEn: 'Dar es Salaam', latitude: -6.7924, longitude: 39.2083),
-        PresetCity(nameAr: 'زنجبار', nameEn: 'Zanzibar', latitude: -6.1659, longitude: 39.2026),
+        PresetCity(nameAr: 'دار السلام', nameEn: 'Dar es Salaam', latitude: -6.8161, longitude: 39.2803),
+        PresetCity(nameAr: 'مدينة زنجبار', nameEn: 'Zanzibar City', latitude: -6.1659, longitude: 39.2026),
+        PresetCity(nameAr: 'دودوما', nameEn: 'Dodoma', latitude: -6.1731, longitude: 35.7419),
+        PresetCity(nameAr: 'موانزا', nameEn: 'Mwanza', latitude: -2.5167, longitude: 32.9000),
+        PresetCity(nameAr: 'أروشا', nameEn: 'Arusha', latitude: -3.3667, longitude: 36.6833),
+        PresetCity(nameAr: 'تانغا', nameEn: 'Tanga', latitude: -5.0742, longitude: 39.0992),
+        PresetCity(nameAr: 'مبيا', nameEn: 'Mbeya', latitude: -8.9000, longitude: 33.4500),
       ],
     ),
     PresetCountry(
@@ -976,6 +1841,10 @@ sealed class PresetLocationsRepo {
       nameEn: 'Uganda',
       cities: [
         PresetCity(nameAr: 'كمبالا', nameEn: 'Kampala', latitude: 0.3476, longitude: 32.5825),
+        PresetCity(nameAr: 'مبارارا', nameEn: 'Mbarara', latitude: -0.6133, longitude: 30.6583),
+        PresetCity(nameAr: 'جينجا', nameEn: 'Jinja', latitude: 0.4353, longitude: 33.2056),
+        PresetCity(nameAr: 'غولو', nameEn: 'Gulu', latitude: 2.7817, longitude: 32.2992),
+        PresetCity(nameAr: 'مبالي', nameEn: 'Mbale', latitude: 1.0806, longitude: 34.1750),
       ],
     ),
     PresetCountry(
@@ -984,6 +1853,11 @@ sealed class PresetLocationsRepo {
       nameEn: 'Mali',
       cities: [
         PresetCity(nameAr: 'باماكو', nameEn: 'Bamako', latitude: 12.6392, longitude: -8.0029),
+        PresetCity(nameAr: 'سيكاسو', nameEn: 'Sikasso', latitude: 11.3176, longitude: -5.6665),
+        PresetCity(nameAr: 'تمبكتو', nameEn: 'Timbuktu', latitude: 16.7758, longitude: -3.0094),
+        PresetCity(nameAr: 'موبتي', nameEn: 'Mopti', latitude: 14.4958, longitude: -4.1986),
+        PresetCity(nameAr: 'غاو', nameEn: 'Gao', latitude: 16.2717, longitude: -0.0447),
+        PresetCity(nameAr: 'كايس', nameEn: 'Kayes', latitude: 14.4469, longitude: -11.4445),
       ],
     ),
     PresetCountry(
@@ -992,6 +1866,11 @@ sealed class PresetLocationsRepo {
       nameEn: 'Niger',
       cities: [
         PresetCity(nameAr: 'نيامي', nameEn: 'Niamey', latitude: 13.5116, longitude: 2.1254),
+        PresetCity(nameAr: 'زيندر', nameEn: 'Zinder', latitude: 13.8050, longitude: 8.9883),
+        PresetCity(nameAr: 'مارادي', nameEn: 'Maradi', latitude: 13.5000, longitude: 7.1017),
+        PresetCity(nameAr: 'أغاديز', nameEn: 'Agadez', latitude: 16.9722, longitude: 7.9908),
+        PresetCity(nameAr: 'تاهوا', nameEn: 'Tahoua', latitude: 14.8889, longitude: 5.2692),
+        PresetCity(nameAr: 'ديفا', nameEn: 'Diffa', latitude: 13.3153, longitude: 12.6114),
       ],
     ),
     PresetCountry(
@@ -999,7 +1878,10 @@ sealed class PresetLocationsRepo {
       nameAr: 'تشاد',
       nameEn: 'Chad',
       cities: [
-        PresetCity(nameAr: 'انجامينا', nameEn: 'N\'Djamena', latitude: 12.1348, longitude: 15.0557),
+        PresetCity(nameAr: 'إنجامينا', nameEn: 'N\'Djamena', latitude: 12.1348, longitude: 15.0557, aliases: ['Ndjamena']),
+        PresetCity(nameAr: 'موندو', nameEn: 'Moundou', latitude: 8.5744, longitude: 16.0772),
+        PresetCity(nameAr: 'أبشي', nameEn: 'Abeche', latitude: 13.8331, longitude: 20.8347),
+        PresetCity(nameAr: 'سار', nameEn: 'Sarh', latitude: 9.1461, longitude: 18.3842),
       ],
     ),
     PresetCountry(
@@ -1009,14 +1891,23 @@ sealed class PresetLocationsRepo {
       cities: [
         PresetCity(nameAr: 'ياوندي', nameEn: 'Yaounde', latitude: 3.8480, longitude: 11.5021),
         PresetCity(nameAr: 'دوالا', nameEn: 'Douala', latitude: 4.0511, longitude: 9.7679),
+        PresetCity(nameAr: 'غاروا', nameEn: 'Garoua', latitude: 9.3014, longitude: 13.3977),
+        PresetCity(nameAr: 'ماروا', nameEn: 'Maroua', latitude: 10.5972, longitude: 14.3158),
+        PresetCity(nameAr: 'نغاونديري', nameEn: 'Ngaoundere', latitude: 7.3381, longitude: 13.5667),
+        PresetCity(nameAr: 'باميندا', nameEn: 'Bamenda', latitude: 5.9614, longitude: 10.1517),
       ],
     ),
     PresetCountry(
       code: 'CI',
       nameAr: 'ساحل العاج',
       nameEn: 'Ivory Coast',
+      aliases: ['كوت ديفوار', 'Cote d\'Ivoire'],
       cities: [
         PresetCity(nameAr: 'أبيدجان', nameEn: 'Abidjan', latitude: 5.3600, longitude: -4.0083),
+        PresetCity(nameAr: 'ياموسوكرو', nameEn: 'Yamoussoukro', latitude: 6.8161, longitude: -5.2742),
+        PresetCity(nameAr: 'بواكي', nameEn: 'Bouake', latitude: 7.6939, longitude: -5.0303),
+        PresetCity(nameAr: 'كورهوغو', nameEn: 'Korhogo', latitude: 9.4580, longitude: -5.6296),
+        PresetCity(nameAr: 'سان بيدرو', nameEn: 'San-Pedro', latitude: 4.7485, longitude: -6.6363),
       ],
     ),
     PresetCountry(
@@ -1024,7 +1915,10 @@ sealed class PresetLocationsRepo {
       nameAr: 'غينيا',
       nameEn: 'Guinea',
       cities: [
-        PresetCity(nameAr: 'كوناكري', nameEn: 'Conakry', latitude: 9.6412, longitude: -13.5784),
+        PresetCity(nameAr: 'كوناكري', nameEn: 'Conakry', latitude: 9.5092, longitude: -13.7122),
+        PresetCity(nameAr: 'كانكان', nameEn: 'Kankan', latitude: 10.3854, longitude: -9.3057),
+        PresetCity(nameAr: 'نزيريكوري', nameEn: 'Nzerekore', latitude: 7.7522, longitude: -8.8217),
+        PresetCity(nameAr: 'لابي', nameEn: 'Labe', latitude: 11.3182, longitude: -12.2833),
       ],
     ),
     PresetCountry(
@@ -1032,7 +1926,8 @@ sealed class PresetLocationsRepo {
       nameAr: 'غامبيا',
       nameEn: 'Gambia',
       cities: [
-        PresetCity(nameAr: 'بانجول', nameEn: 'Banjul', latitude: 13.4549, longitude: -16.5790),
+        PresetCity(nameAr: 'بانجول', nameEn: 'Banjul', latitude: 13.4549, longitude: -16.5790, aliases: ['سيريكوندا', 'Serekunda']),
+        PresetCity(nameAr: 'باسي سانتا سو', nameEn: 'Basse Santa Su', latitude: 13.3092, longitude: -14.2192),
       ],
     ),
     PresetCountry(
@@ -1041,6 +1936,184 @@ sealed class PresetLocationsRepo {
       nameEn: 'Eritrea',
       cities: [
         PresetCity(nameAr: 'أسمرة', nameEn: 'Asmara', latitude: 15.3229, longitude: 38.9251),
+        PresetCity(nameAr: 'مصوع', nameEn: 'Massawa', latitude: 15.6092, longitude: 39.4453),
+        PresetCity(nameAr: 'كيرين', nameEn: 'Keren', latitude: 15.7779, longitude: 38.4511),
+        PresetCity(nameAr: 'عصب', nameEn: 'Assab', latitude: 13.0092, longitude: 42.7394),
+      ],
+    ),
+    PresetCountry(
+      code: 'SL',
+      nameAr: 'سيراليون',
+      nameEn: 'Sierra Leone',
+      cities: [
+        PresetCity(nameAr: 'فريتاون', nameEn: 'Freetown', latitude: 8.4872, longitude: -13.2356),
+        PresetCity(nameAr: 'بو', nameEn: 'Bo', latitude: 7.9564, longitude: -11.7400),
+        PresetCity(nameAr: 'كينيما', nameEn: 'Kenema', latitude: 7.8769, longitude: -11.1903),
+      ],
+    ),
+    PresetCountry(
+      code: 'BF',
+      nameAr: 'بوركينا فاسو',
+      nameEn: 'Burkina Faso',
+      cities: [
+        PresetCity(nameAr: 'واغادوغو', nameEn: 'Ouagadougou', latitude: 12.3686, longitude: -1.5275),
+        PresetCity(nameAr: 'بوبو ديولاسو', nameEn: 'Bobo-Dioulasso', latitude: 11.1806, longitude: -4.2949),
+      ],
+    ),
+    PresetCountry(
+      code: 'GW',
+      nameAr: 'غينيا بيساو',
+      nameEn: 'Guinea-Bissau',
+      cities: [
+        PresetCity(nameAr: 'بيساو', nameEn: 'Bissau', latitude: 11.8636, longitude: -15.5977),
+        PresetCity(nameAr: 'بافاتا', nameEn: 'Bafata', latitude: 12.1719, longitude: -14.6575),
+      ],
+    ),
+    PresetCountry(
+      code: 'BJ',
+      nameAr: 'بنين',
+      nameEn: 'Benin',
+      cities: [
+        PresetCity(nameAr: 'كوتونو', nameEn: 'Cotonou', latitude: 6.3654, longitude: 2.4183, aliases: ['بورتو نوفو', 'Porto-Novo']),
+        PresetCity(nameAr: 'باراكو', nameEn: 'Parakou', latitude: 9.3372, longitude: 2.6303),
+      ],
+    ),
+    PresetCountry(
+      code: 'MZ',
+      nameAr: 'موزمبيق',
+      nameEn: 'Mozambique',
+      cities: [
+        PresetCity(nameAr: 'مابوتو', nameEn: 'Maputo', latitude: -25.9689, longitude: 32.5733),
+        PresetCity(nameAr: 'نامبولا', nameEn: 'Nampula', latitude: -15.1160, longitude: 39.2670),
+        PresetCity(nameAr: 'بيرا', nameEn: 'Beira', latitude: -19.8436, longitude: 34.8389),
+      ],
+    ),
+    PresetCountry(
+      code: 'TG',
+      nameAr: 'توغو',
+      nameEn: 'Togo',
+      cities: [
+        PresetCity(nameAr: 'لومي', nameEn: 'Lome', latitude: 6.1308, longitude: 1.2153),
+        PresetCity(nameAr: 'سوكودي', nameEn: 'Sokode', latitude: 8.9833, longitude: 1.1333),
+      ],
+    ),
+    PresetCountry(
+      code: 'MU',
+      nameAr: 'موريشيوس',
+      nameEn: 'Mauritius',
+      cities: [
+        PresetCity(nameAr: 'بورت لويس', nameEn: 'Port Louis', latitude: -20.1619, longitude: 57.4989),
+      ],
+    ),
+    PresetCountry(
+      code: 'MW',
+      nameAr: 'ملاوي',
+      nameEn: 'Malawi',
+      cities: [
+        PresetCity(nameAr: 'ليلونغوي', nameEn: 'Lilongwe', latitude: -13.9864, longitude: 33.7681),
+        PresetCity(nameAr: 'بلانتير', nameEn: 'Blantyre', latitude: -15.7861, longitude: 35.0058),
+        PresetCity(nameAr: 'مانغوتشي', nameEn: 'Mangochi', latitude: -14.4600, longitude: 35.2700),
+      ],
+    ),
+    PresetCountry(
+      code: 'LR',
+      nameAr: 'ليبيريا',
+      nameEn: 'Liberia',
+      cities: [
+        PresetCity(nameAr: 'مونروفيا', nameEn: 'Monrovia', latitude: 6.3133, longitude: -10.8014),
+      ],
+    ),
+    PresetCountry(
+      code: 'CD',
+      nameAr: 'الكونغو الديمقراطية',
+      nameEn: 'DR Congo',
+      cities: [
+        PresetCity(nameAr: 'كينشاسا', nameEn: 'Kinshasa', latitude: -4.3250, longitude: 15.3222),
+        PresetCity(nameAr: 'لوبومباشي', nameEn: 'Lubumbashi', latitude: -11.6642, longitude: 27.4828),
+        PresetCity(nameAr: 'كيسانغاني', nameEn: 'Kisangani', latitude: 0.5153, longitude: 25.1910),
+      ],
+    ),
+    PresetCountry(
+      code: 'CG',
+      nameAr: 'جمهورية الكونغو',
+      nameEn: 'Republic of the Congo',
+      cities: [
+        PresetCity(nameAr: 'برازافيل', nameEn: 'Brazzaville', latitude: -4.2678, longitude: 15.2753),
+        PresetCity(nameAr: 'بوانت نوار', nameEn: 'Pointe-Noire', latitude: -4.7922, longitude: 11.8819),
+      ],
+    ),
+    PresetCountry(
+      code: 'AO',
+      nameAr: 'أنغولا',
+      nameEn: 'Angola',
+      cities: [
+        PresetCity(nameAr: 'لواندا', nameEn: 'Luanda', latitude: -8.8383, longitude: 13.2344),
+      ],
+    ),
+    PresetCountry(
+      code: 'ZW',
+      nameAr: 'زيمبابوي',
+      nameEn: 'Zimbabwe',
+      cities: [
+        PresetCity(nameAr: 'هراري', nameEn: 'Harare', latitude: -17.8292, longitude: 31.0522),
+        PresetCity(nameAr: 'بولاوايو', nameEn: 'Bulawayo', latitude: -20.1700, longitude: 28.5800),
+      ],
+    ),
+    PresetCountry(
+      code: 'ZM',
+      nameAr: 'زامبيا',
+      nameEn: 'Zambia',
+      cities: [
+        PresetCity(nameAr: 'لوساكا', nameEn: 'Lusaka', latitude: -15.4067, longitude: 28.2871),
+      ],
+    ),
+    PresetCountry(
+      code: 'RW',
+      nameAr: 'رواندا',
+      nameEn: 'Rwanda',
+      cities: [
+        PresetCity(nameAr: 'كيغالي', nameEn: 'Kigali', latitude: -1.9525, longitude: 30.1150),
+      ],
+    ),
+    PresetCountry(
+      code: 'MG',
+      nameAr: 'مدغشقر',
+      nameEn: 'Madagascar',
+      cities: [
+        PresetCity(nameAr: 'أنتاناناريفو', nameEn: 'Antananarivo', latitude: -18.9100, longitude: 47.5250),
+        PresetCity(nameAr: 'ماهاجانغا', nameEn: 'Mahajanga', latitude: -15.7167, longitude: 46.3167),
+      ],
+    ),
+    PresetCountry(
+      code: 'SS',
+      nameAr: 'جنوب السودان',
+      nameEn: 'South Sudan',
+      cities: [
+        PresetCity(nameAr: 'جوبا', nameEn: 'Juba', latitude: 4.8517, longitude: 31.5825),
+      ],
+    ),
+    PresetCountry(
+      code: 'GA',
+      nameAr: 'الغابون',
+      nameEn: 'Gabon',
+      cities: [
+        PresetCity(nameAr: 'ليبرفيل', nameEn: 'Libreville', latitude: 0.4078, longitude: 9.4403),
+      ],
+    ),
+    PresetCountry(
+      code: 'BW',
+      nameAr: 'بوتسوانا',
+      nameEn: 'Botswana',
+      cities: [
+        PresetCity(nameAr: 'غابورون', nameEn: 'Gaborone', latitude: -24.6581, longitude: 25.9122),
+      ],
+    ),
+    PresetCountry(
+      code: 'NA',
+      nameAr: 'ناميبيا',
+      nameEn: 'Namibia',
+      cities: [
+        PresetCity(nameAr: 'ويندهوك', nameEn: 'Windhoek', latitude: -22.5700, longitude: 17.0836),
       ],
     ),
 
@@ -1056,6 +2129,11 @@ sealed class PresetLocationsRepo {
         PresetCity(nameAr: 'بيرث', nameEn: 'Perth', latitude: -31.9505, longitude: 115.8605),
         PresetCity(nameAr: 'أديلايد', nameEn: 'Adelaide', latitude: -34.9285, longitude: 138.6007),
         PresetCity(nameAr: 'كانبيرا', nameEn: 'Canberra', latitude: -35.2809, longitude: 149.1300),
+        PresetCity(nameAr: 'غولد كوست', nameEn: 'Gold Coast', latitude: -28.0003, longitude: 153.4309),
+        PresetCity(nameAr: 'داروين', nameEn: 'Darwin', latitude: -12.4615, longitude: 130.8424),
+        PresetCity(nameAr: 'هوبارت', nameEn: 'Hobart', latitude: -42.8806, longitude: 147.3250),
+        PresetCity(nameAr: 'تاونسفيل', nameEn: 'Townsville', latitude: -19.2576, longitude: 146.8179),
+        PresetCity(nameAr: 'أليس سبرينغز', nameEn: 'Alice Springs', latitude: -23.6994, longitude: 133.8800),
       ],
     ),
     PresetCountry(
@@ -1066,48 +2144,74 @@ sealed class PresetLocationsRepo {
         PresetCity(nameAr: 'أوكلاند', nameEn: 'Auckland', latitude: -36.8509, longitude: 174.7645),
         PresetCity(nameAr: 'ويلينغتون', nameEn: 'Wellington', latitude: -41.2865, longitude: 174.7762),
         PresetCity(nameAr: 'كرايستشيرش', nameEn: 'Christchurch', latitude: -43.5321, longitude: 172.6362),
+        PresetCity(nameAr: 'هاميلتون', nameEn: 'Hamilton', latitude: -37.7858, longitude: 175.2762),
+        PresetCity(nameAr: 'دنيدن', nameEn: 'Dunedin', latitude: -45.8742, longitude: 170.5036),
+      ],
+    ),
+    PresetCountry(
+      code: 'FJ',
+      nameAr: 'فيجي',
+      nameEn: 'Fiji',
+      cities: [
+        PresetCity(nameAr: 'سوفا', nameEn: 'Suva', latitude: -18.1416, longitude: 178.4419),
+        PresetCity(nameAr: 'نادي', nameEn: 'Nadi', latitude: -17.8031, longitude: 177.4162),
+      ],
+    ),
+    PresetCountry(
+      code: 'PG',
+      nameAr: 'بابوا غينيا الجديدة',
+      nameEn: 'Papua New Guinea',
+      cities: [
+        PresetCity(nameAr: 'بورت مورسبي', nameEn: 'Port Moresby', latitude: -9.4789, longitude: 147.1494),
       ],
     ),
   ];
 
-  /// Searches both Arabic (normalized) and English city/country names as well as
-  /// exact 2-letter ISO country codes, returning matching city+country pairs.
+  /// Lazily built once on first search so keystrokes never re-normalize the catalog.
+  static final List<_IndexedCountry> _searchIndex = _buildSearchIndex();
+
+  static List<_IndexedCountry> _buildSearchIndex() {
+    return [
+      for (final country in countries)
+        (
+          terms: _joinNormalized([country.nameAr, country.nameEn, ...country.aliases]),
+          cities: [
+            for (final city in country.cities)
+              (
+                match: PresetLocationMatch(country: country, city: city),
+                terms: _joinNormalized([city.nameAr, city.nameEn, ...city.aliases]),
+              ),
+          ],
+        ),
+    ];
+  }
+
+  /// Joins normalized terms with a null byte so queries cannot match across term boundaries.
+  static String _joinNormalized(Iterable<String> terms) =>
+      terms.map((t) => t.normalizeArabic()).join('\u0000');
+
+  /// Searches normalized Arabic/English names and aliases for cities and countries,
+  /// ranking direct city matches ahead of country-wide matches.
   static List<PresetLocationMatch> search(
     String rawQuery, // Raw user search text typed into LocationPickerSheet.
   ) {
-    // Normalize the query and exit early if empty to avoid iterating the full catalog.
-    final query = rawQuery.normalizeArabic(); // Normalized search term used for comparisons.
+    final query = rawQuery.normalizeArabic();
     if (query.isEmpty) return const [];
 
-    // Separate direct city hits from country-wide matches so city matches rank first.
-    final cityMatches = <PresetLocationMatch>[]; // Results whose city name matched directly.
-    final countryOnlyMatches = <PresetLocationMatch>[]; // Cities included because their parent country matched.
+    final cityMatches = <PresetLocationMatch>[];
+    final countryOnlyMatches = <PresetLocationMatch>[];
 
-    // Scan every preset country and its cities against the normalized query.
-    for (final country in countries) {
-      // Check if the query matches the country's Arabic name, English name, or exact ISO-2 code.
-      final countryMatched =
-          country.nameAr.normalizeArabic().contains(query) ||
-          country.nameEn.normalizeArabic().contains(query) ||
-          country.code.toLowerCase() == query;
-
-      // Check each city in the country for a direct city name match or parent country match.
+    for (final country in _searchIndex) {
+      final countryMatched = country.terms.contains(query);
       for (final city in country.cities) {
-        final cityMatched =
-            city.nameAr.normalizeArabic().contains(query) ||
-            city.nameEn.normalizeArabic().contains(query);
-
-        if (cityMatched) {
-          cityMatches.add(PresetLocationMatch(country: country, city: city));
+        if (city.terms.contains(query)) {
+          cityMatches.add(city.match);
         } else if (countryMatched) {
-          countryOnlyMatches.add(
-            PresetLocationMatch(country: country, city: city),
-          );
+          countryOnlyMatches.add(city.match);
         }
       }
     }
 
-    // Return direct city matches first, followed by remaining cities of matched countries.
     return [...cityMatches, ...countryOnlyMatches];
   }
 

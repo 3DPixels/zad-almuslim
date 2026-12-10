@@ -149,7 +149,7 @@ class NotificationScheduler {
               title: name,
               body: 'حان الآن موعد $name | ${time.format12Hour()}',
               time: time,
-              sound: prayerSound,
+              sound: time == prayers.sunrise ? PrayerNotificationSound.systemDefault : prayerSound,
             );
           }
         }
