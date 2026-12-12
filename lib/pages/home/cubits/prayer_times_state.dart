@@ -28,9 +28,6 @@ class PrayerTimesState extends Equatable {
   /// Today's 6 prayer entries (Fajr through Isha) formatted for the home card.
   final List<PrayerTimeModel> prayers;
 
-  /// Name of the active/upcoming prayer displayed or targeted by the timer.
-  final String currentPrayerName;
-
   /// Index inside [prayers] (0..5) used to auto-scroll the active prayer to center; `-1` if unset.
   final int currentPrayerIndex;
 
@@ -45,7 +42,6 @@ class PrayerTimesState extends Equatable {
     this.location, // Active location (null until cached, fetched, or selected).
     this.isManualRefresh = false, // Defaults to false unless pull-to-refresh is active.
     this.prayers = const [], // Empty list until prayer calculation completes.
-    this.currentPrayerName = '', // Empty until a target prayer is identified.
     this.currentPrayerIndex = -1, // -1 indicates no prayer row is highlighted yet.
     this.timerTarget, // Target countdown/count-up timestamp.
     this.isPostAdhan = false, // Defaults to pre-Adhan countdown mode.
@@ -57,7 +53,6 @@ class PrayerTimesState extends Equatable {
     UserLocation? location,
     bool? isManualRefresh,
     List<PrayerTimeModel>? prayers,
-    String? currentPrayerName,
     int? currentPrayerIndex,
     DateTime? timerTarget,
     bool? isPostAdhan,
@@ -67,7 +62,6 @@ class PrayerTimesState extends Equatable {
       location: location ?? this.location,
       isManualRefresh: isManualRefresh ?? this.isManualRefresh,
       prayers: prayers ?? this.prayers,
-      currentPrayerName: currentPrayerName ?? this.currentPrayerName,
       currentPrayerIndex: currentPrayerIndex ?? this.currentPrayerIndex,
       timerTarget: timerTarget ?? this.timerTarget,
       isPostAdhan: isPostAdhan ?? this.isPostAdhan,
@@ -80,7 +74,6 @@ class PrayerTimesState extends Equatable {
     location,
     isManualRefresh,
     prayers,
-    currentPrayerName,
     currentPrayerIndex,
     timerTarget,
     isPostAdhan,

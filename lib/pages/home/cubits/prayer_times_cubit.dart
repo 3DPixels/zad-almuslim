@@ -18,6 +18,9 @@ part 'prayer_times_state.dart';
 /// Manages location resolution (cached, GPS, manual), prayer time calculation,
 /// post-Adhan Iqamah windows, and background/resume recovery.
 class PrayerTimesCubit extends Cubit<PrayerTimesState> {
+  /// Matches leading/trailing commas and whitespace when cleaning geocoded city strings.
+  static final RegExp _cityEdgeTrimRegex = RegExp(r'^[,،\s]+|[,،\s]+$');
+
   /// Handles OS location services, permissions, GPS coordinates, and reverse geocoding.
   final LocationService _locationService;
 
@@ -278,7 +281,7 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
       String city = rawCity
           .replaceAll('محافظة', '')
           .replaceAll('منطقة', '')
-          .replaceAll(RegExp(r'^[,،\s]+|[,،\s]+$'), '')
+          .replaceAll(_cityEdgeTrimRegex, '')
           .trim();
 
       if (city.isEmpty) {
@@ -423,7 +426,6 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
     bool isPostAdhan = false; // True when within 25 mins after Adhan (excluding Sunrise).
     DateTime? timerTarget; // Target timestamp handed to TimeRemainingContainer.
     int activeListIndex = -1; // Index (0..5) of the active prayer row.
-    String currentPrayerName = ''; // Arabic title of the targeted prayer.
 
     // Check Iqamah window (25 mins after Adhan for the 5 obligatory prayers).
     if (currentPrayer != Prayer.none && currentPrayer != Prayer.sunrise) {
@@ -436,7 +438,6 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
           isPostAdhan = true;
           timerTarget = currentPrayerTime;
           activeListIndex = idx;
-          currentPrayerName = allPrayers[idx].name;
         }
       }
     }
@@ -456,7 +457,6 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
         ); // Tomorrow's calculated prayer times.
         timerTarget = tomorrow.fajr;
         activeListIndex = 0;
-        currentPrayerName = 'صلاة الفجر';
       } else {
         timerTarget = todayPrayers.timeForPrayer(nextPrayer);
         final idx = allPrayers.indexWhere(
@@ -464,7 +464,6 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
         ); // Matching upcoming slot index.
         if (idx >= 0 && idx < allPrayers.length) {
           activeListIndex = idx;
-          currentPrayerName = allPrayers[idx].name;
         }
       }
     }
@@ -498,7 +497,6 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
       timerTarget: timerTarget,
       isPostAdhan: isPostAdhan,
       currentPrayerIndex: activeListIndex,
-      currentPrayerName: currentPrayerName,
     );
   }
 

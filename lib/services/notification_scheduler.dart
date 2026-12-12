@@ -14,9 +14,7 @@ import 'notification_service.dart';
 /// Serializes and orchestrates 7-day prayer and Azkar notification scheduling
 class NotificationScheduler {
   static const int prayerIdStart = 1000;
-  static const int prayerIdEnd = 1045;
   static const int azkarIdStart = 2000;
-  static const int azkarIdEnd = 2014;
   static const int scheduleDays = 7; // kept at 7 for iOS/OEM alarm limits.
 
   /// Service used to calculate daily prayer times and resolve auto calculation methods.
@@ -58,20 +56,12 @@ class NotificationScheduler {
     return completer.future;
   }
 
-  /// Cancels both the prayer (`1000..1045`) and Azkar (`2000..2014`) notification ID ranges.
-  ///
-  /// Called inside [_enqueue] by [cancelAll] and [sync] before rebuilding the 7-day schedule.
-  Future<void> _cancelAllScheduledRanges() async {
-    await _notificationService.cancelRange(prayerIdStart, prayerIdEnd);
-    await _notificationService.cancelRange(azkarIdStart, azkarIdEnd);
-  }
-
-  /// Cancels all prayer and Azkar alarms and clears the saved [ScheduleFingerprint].
+  /// Cancels all pending prayer and Azkar alarms and clears the saved [ScheduleFingerprint].
   ///
   /// Called by [SettingsCubit._init] when startup invariants fail and by
   /// [SettingsCubit._disableTogglesAndCancel] when OS permissions are revoked on resume.
   Future<void> cancelAll() => _enqueue(() async {
-    await _cancelAllScheduledRanges();
+    await _notificationService.cancelAllPendingNotifications();
     await CacheService.clearScheduleFingerprint();
   });
 
@@ -94,7 +84,7 @@ class NotificationScheduler {
     return _enqueue(() async {
       // 1. Exit and clear everything if no usable location exists or both toggles are OFF.
       if (location == null || (!enablePrayers && !enableAzkar)) {
-        await _cancelAllScheduledRanges();
+        await _notificationService.cancelAllPendingNotifications();
         await CacheService.clearScheduleFingerprint();
         return;
       }
@@ -128,8 +118,8 @@ class NotificationScheduler {
         }
       }
 
-      // 4. Clear both ID ranges before writing the new 7-day batch so no stale alarms survive.
-      await _cancelAllScheduledRanges();
+      // 4. Clear pending alarms before writing the new 7-day batch so no stale alarms survive.
+      await _notificationService.cancelAllPendingNotifications();
 
       int prayerIdCounter = prayerIdStart;
       int azkarIdCounter = azkarIdStart;
@@ -150,14 +140,14 @@ class NotificationScheduler {
         if (enablePrayers) {
           final dhuhrName = date.weekday == DateTime.friday ? 'صلاة الجمعة' : 'صلاة الظهر';
           final dailyPrayers = [
-            ('صلاة الفجر', prayers.fajr),
-            ('الشروق', prayers.sunrise),
-            (dhuhrName, prayers.dhuhr),
-            ('صلاة العصر', prayers.asr),
-            ('صلاة المغرب', prayers.maghrib),
-            ('صلاة العشاء', prayers.isha),
+            ('صلاة الفجر', prayers.fajr, false),
+            ('الشروق', prayers.sunrise, true),
+            (dhuhrName, prayers.dhuhr, false),
+            ('صلاة العصر', prayers.asr, false),
+            ('صلاة المغرب', prayers.maghrib, false),
+            ('صلاة العشاء', prayers.isha, false),
           ];
-          for (final (name, time) in dailyPrayers) {
+          for (final (name, time, isSunrise) in dailyPrayers) {
             final id = prayerIdCounter++;
             if (!time.isAfter(now)) continue;
             await _notificationService.scheduleZoned(
@@ -165,7 +155,7 @@ class NotificationScheduler {
               title: name,
               body: 'حان الآن موعد $name | ${time.format12Hour()}',
               time: time,
-              sound: time == prayers.sunrise ? PrayerNotificationSound.systemDefault : prayerSound,
+              sound: isSunrise ? PrayerNotificationSound.systemDefault : prayerSound,
             );
           }
         }

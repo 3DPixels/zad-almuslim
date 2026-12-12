@@ -29,15 +29,16 @@ class SettingsCubit extends Cubit<SettingsState> {
   /// so early `scheduleNotifications()` calls never read uninitialized default `false` state.
   final Completer<void> _initCompleter = Completer<void>();
 
-  /// Re-entrancy guard preventing overlapping switch taps and preventing app-resume
-  /// reconciliation from racing an active toggle's permission/scheduling flow.
-  bool _isToggling = false;
-
   /// Creates the cubit (via `BlocProvider(lazy: false)` in `main()`) and immediately
   /// starts [_init] so settings are hydrated before HomePage settles.
   SettingsCubit(this._scheduler, this._notificationService)
     : super(const SettingsState(isBusy: true)) {
     _init();
+  }
+
+  /// Emits [newState] only if this cubit has not already been closed.
+  void _safeEmit(SettingsState newState) {
+    if (!isClosed) emit(newState);
   }
 
   /// Hydrates toggles, calculation method, Hijri offset, and prayer sound from [CacheService],
@@ -70,22 +71,20 @@ class SettingsCubit extends Cubit<SettingsState> {
         await _scheduler.cancelAll();
       }
 
-      if (!isClosed) {
-        emit(
-          SettingsState(
-            prayerNotifications: isPrayersOn,
-            morningNightAzkarNotifications: isMorningNightOn,
-            selectedCalculationMethod: savedMethod,
-            hijriOffset: savedHijriOffset,
-            prayerNotificationSound: savedPrayerSound,
-            isBusy: false,
-          ),
-        );
-      }
+      _safeEmit(
+        SettingsState(
+          prayerNotifications: isPrayersOn,
+          morningNightAzkarNotifications: isMorningNightOn,
+          selectedCalculationMethod: savedMethod,
+          hijriOffset: savedHijriOffset,
+          prayerNotificationSound: savedPrayerSound,
+          isBusy: false,
+        ),
+      );
     } finally {
       // Ensure switches never stay stuck disabled even if an unexpected init error occurs.
-      if (!isClosed && state.isBusy) {
-        emit(state.copyWith(isBusy: false));
+      if (state.isBusy) {
+        _safeEmit(state.copyWith(isBusy: false));
       }
       // Unblock any pending scheduleNotifications/toggle calls waiting on startup hydration.
       if (!_initCompleter.isCompleted) {
@@ -104,8 +103,8 @@ class SettingsCubit extends Cubit<SettingsState> {
     if (state.morningNightAzkarNotifications) {
       await CacheService.cacheMorningNightAzkarToggle(false);
     }
-    if (!isClosed && (state.prayerNotifications || state.morningNightAzkarNotifications)) {
-      emit(state.copyWith(prayerNotifications: false, morningNightAzkarNotifications: false));
+    if (state.prayerNotifications || state.morningNightAzkarNotifications) {
+      _safeEmit(state.copyWith(prayerNotifications: false, morningNightAzkarNotifications: false));
     }
     await _scheduler.cancelAll();
   }
@@ -126,7 +125,7 @@ class SettingsCubit extends Cubit<SettingsState> {
 
     // Skip resume/listener reconciliation while an OS permission prompt or toggle sync is in flight,
     // so AppLifecycleState.resumed between Push Notification and Alarms & Reminders dialogs never races it.
-    if (_notificationService.isRequestingPermissions || _isToggling) return;
+    if (_notificationService.isRequestingPermissions || state.isBusy) return;
 
     // Reconcile externally revoked OS permissions (e.g., revoking Alarms & Reminders or Notifications
     // on Android <= 12 without the OS killing the app process) so switches never stay stuck ON.
@@ -161,10 +160,9 @@ class SettingsCubit extends Cubit<SettingsState> {
     required bool isPrayer,
   }) async {
     await _initCompleter.future;
-    if (_isToggling) return NotificationToggleResult.busy;
+    if (isClosed || state.isBusy) return NotificationToggleResult.busy;
 
-    _isToggling = true;
-    if (!isClosed) emit(state.copyWith(isBusy: true));
+    _safeEmit(state.copyWith(isBusy: true));
 
     try {
       if (value) {
@@ -178,13 +176,11 @@ class SettingsCubit extends Cubit<SettingsState> {
           : state.morningNightAzkarNotifications;
 
       // Update UI state, persist toggle, and force-sync alarms; roll back if scheduling fails.
-      if (!isClosed) {
-        emit(
-          isPrayer
-              ? state.copyWith(prayerNotifications: value)
-              : state.copyWith(morningNightAzkarNotifications: value),
-        );
-      }
+      _safeEmit(
+        isPrayer
+            ? state.copyWith(prayerNotifications: value)
+            : state.copyWith(morningNightAzkarNotifications: value),
+      );
 
       try {
         if (isPrayer) {
@@ -203,13 +199,11 @@ class SettingsCubit extends Cubit<SettingsState> {
         );
         return NotificationToggleResult.updated;
       } catch (_) {
-        if (!isClosed) {
-          emit(
-            isPrayer
-                ? state.copyWith(prayerNotifications: previousValue)
-                : state.copyWith(morningNightAzkarNotifications: previousValue),
-          );
-        }
+        _safeEmit(
+          isPrayer
+              ? state.copyWith(prayerNotifications: previousValue)
+              : state.copyWith(morningNightAzkarNotifications: previousValue),
+        );
         if (isPrayer) {
           await CacheService.cachePrayerToggle(previousValue);
         } else {
@@ -218,8 +212,7 @@ class SettingsCubit extends Cubit<SettingsState> {
         return NotificationToggleResult.error;
       }
     } finally {
-      _isToggling = false;
-      if (!isClosed) emit(state.copyWith(isBusy: false));
+      _safeEmit(state.copyWith(isBusy: false));
     }
   }
 
@@ -275,13 +268,11 @@ class SettingsCubit extends Cubit<SettingsState> {
     await CacheService.cacheCalculationMethod(method);
 
     // 2. Emit updated SettingsState (triggers HomePage listener to refresh PrayerTimesCubit immediately).
-    if (!isClosed) {
-      if (method == null) {
-        emit(state.copyWith(clearCalculationMethod: true));
-      } else {
-        emit(state.copyWith(selectedCalculationMethod: method));
-      }
-    }
+    _safeEmit(
+      method == null
+          ? state.copyWith(clearCalculationMethod: true)
+          : state.copyWith(selectedCalculationMethod: method),
+    );
 
     // 3. Force notification rescheduling when a location exists and at least one toggle is ON.
     if (location != null && (state.prayerNotifications || state.morningNightAzkarNotifications)) {
@@ -299,9 +290,7 @@ class SettingsCubit extends Cubit<SettingsState> {
     await CacheService.cacheHijriOffset(clamped);
 
     // 2. Emit updated SettingsState so SummaryCard Hijri date and Ramadan Isha recalculate immediately.
-    if (!isClosed) {
-      emit(state.copyWith(hijriOffset: clamped));
-    }
+    _safeEmit(state.copyWith(hijriOffset: clamped));
 
     // 3. Force notification rescheduling when a location exists and at least one toggle is ON.
     if (location != null && (state.prayerNotifications || state.morningNightAzkarNotifications)) {
@@ -319,9 +308,7 @@ class SettingsCubit extends Cubit<SettingsState> {
     await _initCompleter.future;
     await CacheService.cachePrayerNotificationSound(sound);
 
-    if (!isClosed) {
-      emit(state.copyWith(prayerNotificationSound: sound));
-    }
+    _safeEmit(state.copyWith(prayerNotificationSound: sound));
 
     if (location != null && state.prayerNotifications) {
       await scheduleNotifications(location: location, force: true);

@@ -36,7 +36,7 @@ Covers `SettingsCubit`, `NotificationService`, `NotificationScheduler`, `Schedul
 - **Preconditions:** `location != null`, user grants both Notifications and Alarms & Reminders.
 - **Flow:**
   1. `SettingsCubit` emits the toggle ON, caches it, and runs `NotificationScheduler.sync(..., force: true)`.
-  2. `NotificationScheduler` refreshes `tz.local`, cancels `1000..1045` & `2000..2014`, and schedules 7 consecutive calendar days of future alarms (`<= 56` total: 42 prayer IDs `1000..1041`, 14 Azkar IDs `2000..2013`).
+  2. `NotificationScheduler` refreshes `tz.local`, cancels pending alarms via `cancelAllPendingNotifications()`, and schedules 7 consecutive calendar days of future alarms (`<= 56` total: 42 prayer IDs `1000..1041`, 14 Azkar IDs `2000..2013`).
   3. **Sunrise (`الشروق`)** always uses `PrayerNotificationSound.systemDefault`; the 5 obligatory prayers use `state.prayerNotificationSound`; Morning (`Fajr + 10m`) and Evening (`Asr + 10m`) Azkar use `systemDefault`.
   4. Saves `ScheduleFingerprint` to `CacheService`, clears `isBusy: false`.
 - **Expected Result:**
@@ -74,7 +74,7 @@ Covers `SettingsCubit`, `NotificationService`, `NotificationScheduler`, `Schedul
 ## US-NOTIF-09: External Permission Revocation (Cold Start & Warm Resume)
 - **Preconditions:** One or both toggles are ON. User disables Notifications or Alarms & Reminders in Android Settings.
 - **Flow A (OS kills process -> Cold Start):** `SettingsCubit._init()` sees `checkPermissions() == false` -> sets both toggles to `false` in state + `CacheService`, calls `_scheduler.cancelAll()`.
-- **Flow B (OS does NOT kill process -> Warm Resume, e.g., Android 12 or exact-alarm-only revoke):** `HomePage.didChangeAppLifecycleState(resumed)` calls `SettingsCubit.scheduleNotifications()` -> sees `!hasPermissions` (and `!isRequestingPermissions && !_isToggling`) -> calls `_disableTogglesAndCancel()`.
+- **Flow B (OS does NOT kill process -> Warm Resume, e.g., Android 12 or exact-alarm-only revoke):** `HomePage.didChangeAppLifecycleState(resumed)` calls `SettingsCubit.scheduleNotifications()` -> sees `!hasPermissions` (and `!isRequestingPermissions && !state.isBusy`) -> calls `_disableTogglesAndCancel()`.
 - **Expected Result:** Both switches automatically flip OFF and alarms/fingerprint are cleared.
 
 ## US-NOTIF-10: Device Reboot or In-Place APK Update (`SafeNotificationBootReceiver`)

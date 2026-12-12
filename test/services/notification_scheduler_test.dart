@@ -24,7 +24,7 @@ class _FakeNotificationService extends NotificationService {
   bool grantOnRequest = true;
 
   final List<_ScheduledEntry> scheduled = [];
-  final List<(int, int)> cancelledRanges = [];
+  int cancelAllPendingCalls = 0;
   Duration artificialDelay = Duration.zero;
 
   @override
@@ -37,8 +37,8 @@ class _FakeNotificationService extends NotificationService {
   Future<bool> requestPermissions() async => grantOnRequest;
 
   @override
-  Future<void> cancelRange(int startId, int endId) async {
-    cancelledRanges.add((startId, endId));
+  Future<void> cancelAllPendingNotifications() async {
+    cancelAllPendingCalls++;
   }
 
   @override
@@ -57,7 +57,7 @@ class _FakeNotificationService extends NotificationService {
 
   void resetLogs() {
     scheduled.clear();
-    cancelledRanges.clear();
+    cancelAllPendingCalls = 0;
   }
 }
 
@@ -154,7 +154,7 @@ void main() {
     );
 
     expect(fakeNotif.scheduled, isEmpty);
-    expect(fakeNotif.cancelledRanges, isEmpty);
+    expect(fakeNotif.cancelAllPendingCalls, 0);
   });
 
   test('reschedules when method, timezone, distance, toggle, or daysLeft changes', () async {
@@ -245,8 +245,7 @@ void main() {
       enableAzkar: true,
     );
 
-    expect(fakeNotif.cancelledRanges, contains((1000, 1045)));
-    expect(fakeNotif.cancelledRanges, contains((2000, 2014)));
+    expect(fakeNotif.cancelAllPendingCalls, 1);
     expect(fakeNotif.scheduled.length, 14);
     expect(fakeNotif.scheduled.every((e) => e.id >= 2000), isTrue);
 
@@ -272,7 +271,7 @@ void main() {
     );
 
     expect(fakeNotif.scheduled, isEmpty);
-    expect(fakeNotif.cancelledRanges, [(1000, 1045), (2000, 2014)]);
+    expect(fakeNotif.cancelAllPendingCalls, 1);
     expect(CacheService.getScheduleFingerprint(), isNull);
   });
 

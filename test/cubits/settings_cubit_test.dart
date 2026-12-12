@@ -13,7 +13,7 @@ class _StubNotificationService extends NotificationService {
   bool grantOnRequest = true;
   bool throwOnSchedule = false;
   int scheduledCount = 0;
-  int cancelRangeCalls = 0;
+  int cancelAllPendingCalls = 0;
   int? lastScheduledId;
   DateTime? lastScheduledTime;
   final List<PrayerNotificationSound?> scheduledSounds = [];
@@ -29,8 +29,8 @@ class _StubNotificationService extends NotificationService {
   Future<bool> requestPermissions() async => grantOnRequest;
 
   @override
-  Future<void> cancelRange(int startId, int endId) async {
-    cancelRangeCalls++;
+  Future<void> cancelAllPendingNotifications() async {
+    cancelAllPendingCalls++;
   }
 
   @override
@@ -106,7 +106,7 @@ void main() {
     expect(cubit.state.morningNightAzkarNotifications, isFalse);
     expect(CacheService.getPrayerToggle(), isFalse);
     expect(CacheService.getMorningNightAzkarToggle(), isFalse);
-    expect(notif.cancelRangeCalls, greaterThanOrEqualTo(2));
+    expect(notif.cancelAllPendingCalls, greaterThanOrEqualTo(1));
     expect(notif.scheduledCount, 0);
     await cubit.close();
   });
@@ -125,7 +125,7 @@ void main() {
     expect(cubit.state.morningNightAzkarNotifications, isFalse);
     expect(CacheService.getPrayerToggle(), isFalse);
     expect(CacheService.getMorningNightAzkarToggle(), isFalse);
-    expect(notif.cancelRangeCalls, greaterThanOrEqualTo(2));
+    expect(notif.cancelAllPendingCalls, greaterThanOrEqualTo(1));
     expect(notif.scheduledCount, 0);
     await cubit.close();
   });
@@ -138,14 +138,14 @@ void main() {
     expect(cubit.state.morningNightAzkarNotifications, isTrue);
 
     notif.hasPermissions = false;
-    notif.cancelRangeCalls = 0;
+    notif.cancelAllPendingCalls = 0;
     await cubit.scheduleNotifications(location: cairo);
 
     expect(cubit.state.prayerNotifications, isFalse);
     expect(cubit.state.morningNightAzkarNotifications, isFalse);
     expect(CacheService.getPrayerToggle(), isFalse);
     expect(CacheService.getMorningNightAzkarToggle(), isFalse);
-    expect(notif.cancelRangeCalls, greaterThanOrEqualTo(2));
+    expect(notif.cancelAllPendingCalls, greaterThanOrEqualTo(1));
     await cubit.close();
   });
 

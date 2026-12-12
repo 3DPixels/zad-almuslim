@@ -73,11 +73,8 @@ class MyApp extends StatelessWidget {
             final mediaQuery = MediaQuery.of(context);
             // 1. Read the raw OS font scale factor (1.0 is default, > 1.0 means increased)
             final double rawScale = mediaQuery.textScaler.scale(1.0);
-            // 2. If default or smaller (<= 1.0), clamp to 1.0.
-            // If increased (> 1.0), take only HALF of the increase, and cap at 1.35 max.
-            final double dampenedScale = rawScale <= 1.0
-                ? rawScale.clamp(1, 1)
-                : (1.0 + (rawScale - 1.0) * 0.5).clamp(1.0, 1.35);
+            // 2. Keep default/smaller scales at 1.0; for larger OS scales take half the increase up to 1.35.
+            final double dampenedScale = (1.0 + (rawScale - 1.0) * 0.5).clamp(1.0, 1.35);
             return MediaQuery(
               // Apply our safe, dampened text scale to all Text widgets in the app
               data: mediaQuery.copyWith(textScaler: TextScaler.linear(dampenedScale)),

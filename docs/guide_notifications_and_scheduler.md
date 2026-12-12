@@ -14,8 +14,7 @@
 
 - **What it does:** Wraps `FlutterLocalNotificationsPlugin`, timezone database initialization (`tz.local`), OS notification + exact-alarm permission checks/prompts, range cancellations, and zoned alarm registration.
 - **What it takes:**
-  - `init()`, `refreshLocalTimezone()`, `checkPermissions()`, `requestPermissions()` → no arguments.
-  - `cancelRange(int startId, int endId)` → inclusive alarm ID range.
+  - `init()`, `refreshLocalTimezone()`, `checkPermissions()`, `requestPermissions()`, `cancelAllPendingNotifications()` → no arguments.
   - `scheduleZoned({String? title, String? body, required int id, required DateTime time})` → notification text, unique alarm ID, and future local `DateTime`.
 - **What it produces:**
   - `refreshLocalTimezone()` updates `tz.local` from OS (`FlutterTimezone`) with `'UTC'` fallback on unknown OEM aliases and returns the IANA string.
@@ -48,12 +47,12 @@
 flowchart TD
     A["sync(location, selectedMethod, enablePrayers, enableAzkar, hijriOffset, force)"] --> B["Enqueue in _operationQueue (FIFO)"]
     B --> C{"location == null OR (!enablePrayers && !enableAzkar)?"}
-    C -- "Yes" --> D["cancelRange(1000..1045 & 2000..2014) -> Clear ScheduleFingerprint"]
+    C -- "Yes" --> D["cancelAllPendingNotifications() -> Clear ScheduleFingerprint"]
     C -- "No" --> E["refreshLocalTimezone() + compute effectiveMethod + read now"]
     E --> F{"!force AND cached ScheduleFingerprint != null?"}
     F -- "Yes" --> G{"isStillValid (distance < 20km, same method, TZ, toggles, offset, 3..7 days left)?"}
     G -- "Yes" --> H["Skip scheduling (keep existing OS alarms)"]
-    G -- "No" --> I["Cancel 1000..1045 & 2000..2014"]
+    G -- "No" --> I["cancelAllPendingNotifications()"]
     F -- "No" --> I
     I --> J["For i = 0..6: date = DateTime(now.year, now.month, now.day + i)"]
     J --> K["Calculate prayers via AdhanService(..., hijriOffset)"]
@@ -65,7 +64,7 @@ flowchart TD
 
 ## 4. `SettingsCubit` — Hydration, Resume Reconciliation & Toggles (`lib/pages/settings/cubits/settings_cubit.dart`)
 
-- **What it does:** Loads cached settings on startup (`_init`), enforces both OS permission and cached-location invariants (alongside `android:allowBackup="false"` in `AndroidManifest.xml`), resets ON toggles if OS permissions are revoked externally on resume, prevents overlapping taps via `isBusy`/`_isToggling`, and schedules a 5-second test notification (`testNotificationId = 9999`).
+- **What it does:** Loads cached settings on startup (`_init`), enforces both OS permission and cached-location invariants (alongside `android:allowBackup="false"` in `AndroidManifest.xml`), resets ON toggles if OS permissions are revoked externally on resume, prevents overlapping taps via `state.isBusy`, and schedules a 5-second test notification (`testNotificationId = 9999`).
 - **What it takes:**
   - `scheduleNotifications({required UserLocation? location, bool force = false})`
   - `togglePrayerNotifications(bool value, {required UserLocation? location})`
@@ -86,7 +85,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A["User flips Prayer or Azkar toggle (value)"] --> B["Await _initCompleter.future & guard _isToggling (isBusy=true)"]
+    A["User flips Prayer or Azkar toggle (value)"] --> B["Await _initCompleter.future & guard state.isBusy (set isBusy=true)"]
     B --> C{"value == true?"}
     C -- "Yes" --> D{"location != null?"}
     D -- "No" --> E["Return missingLocation (switch stays OFF)"]

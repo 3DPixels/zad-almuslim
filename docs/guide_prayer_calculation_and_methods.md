@@ -63,7 +63,7 @@ flowchart TD
 - **What it takes:**
   - `calculatePrayers()` → reads `state.location`, `CacheService.getCalculationMethod()`, and `CacheService.getHijriOffset()`.
 - **What it produces:**
-  - Emits `PrayerTimesState` with `prayers`, `timerTarget`, `isPostAdhan`, `currentPrayerIndex`, and `currentPrayerName`. (Does nothing if `state.location == null`.)
+  - Emits `PrayerTimesState` with `prayers`, `timerTarget`, `isPostAdhan`, and `currentPrayerIndex`. (Does nothing if `state.location == null`.)
 
 ```mermaid
 flowchart TD

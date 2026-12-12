@@ -15,10 +15,8 @@ class PrayerTime extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Scale avatar and icon proportionally with the text size
-    final scaler = MediaQuery.textScalerOf(
-      context,
-    ).clamp(minScaleFactor: 1.0, maxScaleFactor: 1.35);
+    // Scale avatar and icon proportionally with the globally clamped text scaler.
+    final scaler = MediaQuery.textScalerOf(context);
 
     return Column(
       spacing: 5,

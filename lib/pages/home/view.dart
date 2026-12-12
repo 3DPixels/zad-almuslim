@@ -20,7 +20,6 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage>
     with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
-  bool _hasShownWelcomeLocationDialog = false;
   BuildContext? _welcomeDialogContext;
 
   // Setting this to true tells Flutter not to destroy the widget
@@ -50,7 +49,7 @@ class _HomePageState extends State<HomePage>
 
   /// Shows a friendly one-time setup dialog on first launch before triggering OS permission popups.
   void _maybeShowWelcomeLocationDialog() {
-    if (!mounted || _hasShownWelcomeLocationDialog || CacheService.getLocationPromptSeen()) {
+    if (!mounted || CacheService.getLocationPromptSeen()) {
       return;
     }
     final prayerState = context.read<PrayerTimesCubit>().state;
@@ -59,7 +58,6 @@ class _HomePageState extends State<HomePage>
       return;
     }
 
-    _hasShownWelcomeLocationDialog = true;
     CacheService.cacheLocationPromptSeen(true);
 
     showDialog<void>(

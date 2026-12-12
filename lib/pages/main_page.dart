@@ -16,7 +16,7 @@ class _MainPageState extends State<MainPage> {
   int _currentIndex = 0;
   late PageController _pageController;
 
-  final List<Widget> _tabs = [HomePage(), PrayersPage(), SettingsPage()];
+  static const List<Widget> _tabs = [HomePage(), PrayersPage(), SettingsPage()];
 
   @override
   void initState() {
@@ -34,6 +34,25 @@ class _MainPageState extends State<MainPage> {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: _pageController,
+      child: SafeArea(
+        child: Center(
+          child: SizedBox(
+            width: 600,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 10.0),
+              child: PageView(
+                controller: _pageController,
+                onPageChanged: (index) {
+                  if (_currentIndex != index) {
+                    setState(() => _currentIndex = index);
+                  }
+                },
+                children: _tabs,
+              ),
+            ),
+          ),
+        ),
+      ),
       builder: (context, child) {
         final double page = _pageController.hasClients
             ? (_pageController.page ?? _currentIndex.toDouble())
@@ -54,23 +73,7 @@ class _MainPageState extends State<MainPage> {
 
         return Scaffold(
           backgroundColor: backgroundColor,
-          body: SafeArea(
-            child: Center(
-              child: SizedBox(
-                width: 600,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 10.0),
-                  child: PageView(
-                    controller: _pageController,
-                    onPageChanged: (index) {
-                      _currentIndex = index;
-                    },
-                    children: _tabs,
-                  ),
-                ),
-              ),
-            ),
-          ),
+          body: child,
           bottomNavigationBar: NavigationBar(
             selectedIndex: _currentIndex,
             backgroundColor: barBackgroundColor,

@@ -10,6 +10,8 @@ class AppDialog extends StatelessWidget {
   final String? content;
   final Widget? contentWidget;
   final List<Widget> actions;
+  final EdgeInsetsGeometry contentPadding;
+  final EdgeInsetsGeometry actionsPadding;
 
   const AppDialog({
     super.key,
@@ -19,6 +21,8 @@ class AppDialog extends StatelessWidget {
     this.content,
     this.contentWidget,
     required this.actions,
+    this.contentPadding = const EdgeInsets.fromLTRB(20, 0, 20, 16),
+    this.actionsPadding = const EdgeInsets.fromLTRB(16, 0, 16, 16),
   });
 
   static Future<T?> show<T>(
@@ -55,8 +59,8 @@ class AppDialog extends StatelessWidget {
         side: const BorderSide(color: AppColors.darkBorder),
       ),
       titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-      contentPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      contentPadding: contentPadding,
+      actionsPadding: actionsPadding,
       title: Row(
         spacing: 12,
         children: [

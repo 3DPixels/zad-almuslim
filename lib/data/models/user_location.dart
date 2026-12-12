@@ -1,23 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 /// Indicates how the active [UserLocation] was obtained.
-enum LocationSource {
-  gps,
-  cachedGps,
-  manual,
-
-  /// Converts the stored [value] string back into a [LocationSource] enum constant,
-  /// defaulting to [LocationSource.cachedGps] if an unrecognized name is encountered.
-  // static LocationSource fromStorage(String value) {
-  //   // Match against known enum names before falling back to cachedGps.
-  //   for (final source in LocationSource.values) {
-  //     if (source.name == value) {
-  //       return source;
-  //     }
-  //   }
-  //   return LocationSource.cachedGps;
-  // }
-}
+enum LocationSource { gps, cachedGps, manual }
 
 /// Typed representation of the user's resolved or manually chosen location.
 class UserLocation extends Equatable {

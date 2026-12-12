@@ -112,13 +112,7 @@ class Body extends StatelessWidget {
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('بماذا تشعر اليوم؟', style: Theme.of(context).textTheme.titleMedium),
-                // TextButton(child: Text('عرض الكل'), onPressed: () {}),
-              ],
-            ),
+            child: Text('بماذا تشعر اليوم؟', style: Theme.of(context).textTheme.titleMedium),
           ),
         ),
         const SliverToBoxAdapter(child: SizedBox(height: 18)),

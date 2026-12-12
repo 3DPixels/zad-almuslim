@@ -39,9 +39,6 @@ abstract class ZekrRepo {
     ),
   ];
 
-  /// Full unfiltered collection of all azkar across every category.
-  static List<DuaModel> get allAzkar => _allAzkar;
-
   /// Precomputed unmodifiable azkar lists keyed by [DuaTime] to avoid
   /// re-filtering `_allAzkar` on every UI build.
   static final Map<DuaTime, List<DuaModel>> _azkarByTime = {
@@ -53,11 +50,4 @@ abstract class ZekrRepo {
 
   /// Returns the cached, unmodifiable list of azkar belonging to [time].
   static List<DuaModel> getAzkarByTime(DuaTime time) => _azkarByTime[time]!;
-
-  // Search functionality
-  static List<DuaModel> searchAzkar(String query) {
-    return _allAzkar.where((item) {
-      return item.dua.contains(query) || (item.source.contains(query));
-    }).toList();
-  }
 }

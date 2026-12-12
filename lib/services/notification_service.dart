@@ -111,20 +111,19 @@ class NotificationService {
     }
   }
 
-  /// Cancels all pending notifications whose IDs fall within `[startId]..[endId]` inclusive.
+  /// Cancels all pending scheduled alarms in a single native call without dismissing
+  /// notifications already delivered to the status bar.
   ///
-  /// Called by [NotificationScheduler._cancelAllScheduledRanges] when clearing prayer (`1000..1045`)
-  /// and Azkar (`2000..2014`) alarm slots before re-scheduling or disabling notifications.
-  Future<void> cancelRange(int startId, int endId) async {
-    for (int i = startId; i <= endId; i++) {
-      await _plugin.cancel(id: i);
-    }
+  /// Called by [NotificationScheduler.cancelAll] and [NotificationScheduler.sync] before
+  /// rebuilding the 7-day schedule.
+  Future<void> cancelAllPendingNotifications() async {
+    await _plugin.cancelAllPendingNotifications();
   }
 
   /// Maps [PrayerNotificationSound] to its dedicated Android notification channel and raw audio resource
   /// (`null` uses the system default notification sound).
   ///
-  /// Called internally by [showImmediate] and [scheduleZoned].
+  /// Called internally by [scheduleZoned].
   NotificationDetails _buildNotificationDetails({PrayerNotificationSound? sound}) {
     final effectiveSound = sound ?? PrayerNotificationSound.systemDefault;
     final (channelId, channelName, rawResource) = switch (effectiveSound) {
@@ -156,20 +155,6 @@ class NotificationService {
         sound: rawResource == null ? null : RawResourceAndroidNotificationSound(rawResource),
       ),
     );
-  }
-
-  /// Immediately displays a notification under [id].
-  ///
-  /// Defaults to [PrayerNotificationSound.systemDefault] when [sound] is omitted or `null`.
-  /// Exposed as a utility for immediate alerts (not used by the 7-day background scheduler).
-  Future<void> showImmediate({
-    String? title,
-    String? body,
-    required int id,
-    PrayerNotificationSound? sound,
-  }) async {
-    final details = _buildNotificationDetails(sound: sound);
-    await _plugin.show(id: id, title: title, body: body, notificationDetails: details);
   }
 
   /// Schedules a single notification for future local [time] under [id] using `exactAllowWhileIdle`,

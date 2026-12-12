@@ -14,98 +14,40 @@ sealed class KeyValueStore {
   Future<void> remove(String key);
 }
 
-/// Production [KeyValueStore] backed by [SharedPreferencesWithCache] with a
-/// synchronous write-through overlay and serialized disk write queue.
+/// Production [KeyValueStore] delegating directly to [SharedPreferencesWithCache],
+/// which already maintains a synchronous write-through in-memory cache and serializes
+/// Android DataStore writes on a single-threaded dispatcher.
 class SharedPrefsStore implements KeyValueStore {
   final SharedPreferencesWithCache _prefs;
 
-  /// In-memory write-through values so immediate reads never lag behind async disk writes.
-  final Map<String, Object> _overlay = {};
-
-  /// Keys removed during this session whose disk deletion may still be queued.
-  final Set<String> _removed = {};
-
-  /// Serializes disk writes in call order so rapid updates never race out of order.
-  Future<void> _writeQueue = Future<void>.value();
-
   SharedPrefsStore(this._prefs);
 
-  /// Queues a disk write/remove [task] behind [_writeQueue] so rapid updates never race out of order.
-  ///
-  /// Called internally by [setDouble], [setString], [setInt], [setBool], and [remove].
-  Future<void> _enqueue(Future<void> Function() task) {
-    final next = _writeQueue.then((_) => task());
-    _writeQueue = next.catchError((_) {});
-    return next;
-  }
-
-  /// Reads a pending in-session value from [_overlay], returning `null` if deleted in [_removed].
-  ///
-  /// Called internally by [getString], [getInt], and [getBool].
-  T? _readOverlay<T>(String key) {
-    if (_removed.contains(key)) return null;
-    if (_overlay.containsKey(key)) return _overlay[key] as T?;
-    return null;
-  }
-
-  /// Returns `true` when [key] has an in-session write or deletion shadowing [_prefs].
-  ///
-  /// Called internally by [getString], [getInt], and [getBool].
-  bool _hasOverride(String key) => _removed.contains(key) || _overlay.containsKey(key);
+  @override
+  double? getDouble(String key) => _prefs.getDouble(key);
 
   @override
-  double? getDouble(String key) {
-    if (_removed.contains(key)) return null;
-    if (_overlay.containsKey(key)) return (_overlay[key] as num?)?.toDouble();
-    return _prefs.getDouble(key);
-  }
+  Future<void> setDouble(String key, double value) => _prefs.setDouble(key, value);
 
   @override
-  Future<void> setDouble(String key, double value) {
-    _removed.remove(key);
-    _overlay[key] = value;
-    return _enqueue(() => _prefs.setDouble(key, value));
-  }
+  String? getString(String key) => _prefs.getString(key);
 
   @override
-  String? getString(String key) =>
-      _hasOverride(key) ? _readOverlay<String>(key) : _prefs.getString(key);
+  Future<void> setString(String key, String value) => _prefs.setString(key, value);
 
   @override
-  Future<void> setString(String key, String value) {
-    _removed.remove(key);
-    _overlay[key] = value;
-    return _enqueue(() => _prefs.setString(key, value));
-  }
+  int? getInt(String key) => _prefs.getInt(key);
 
   @override
-  int? getInt(String key) =>
-      _hasOverride(key) ? _readOverlay<int>(key) : _prefs.getInt(key);
+  Future<void> setInt(String key, int value) => _prefs.setInt(key, value);
 
   @override
-  Future<void> setInt(String key, int value) {
-    _removed.remove(key);
-    _overlay[key] = value;
-    return _enqueue(() => _prefs.setInt(key, value));
-  }
+  bool? getBool(String key) => _prefs.getBool(key);
 
   @override
-  bool? getBool(String key) =>
-      _hasOverride(key) ? _readOverlay<bool>(key) : _prefs.getBool(key);
+  Future<void> setBool(String key, bool value) => _prefs.setBool(key, value);
 
   @override
-  Future<void> setBool(String key, bool value) {
-    _removed.remove(key);
-    _overlay[key] = value;
-    return _enqueue(() => _prefs.setBool(key, value));
-  }
-
-  @override
-  Future<void> remove(String key) {
-    _overlay.remove(key);
-    _removed.add(key);
-    return _enqueue(() => _prefs.remove(key));
-  }
+  Future<void> remove(String key) => _prefs.remove(key);
 }
 
 /// Pure-Dart [KeyValueStore] backed by an in-memory map for unit testing without platform channels.

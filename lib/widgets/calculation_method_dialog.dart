@@ -6,6 +6,7 @@ import '../pages/home/cubits/prayer_times_cubit.dart';
 import '../pages/settings/cubits/settings_cubit.dart';
 import '../services/adhan_service.dart';
 import '../utils/app_colors.dart';
+import 'app_dialog.dart';
 
 class CalculationMethodDialog extends StatelessWidget {
   const CalculationMethodDialog({super.key});
@@ -17,91 +18,63 @@ class CalculationMethodDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<SettingsCubit, SettingsState>(
-      builder: (context, settingsState) {
-        final location = context.read<PrayerTimesCubit>().state.location;
-        final autoLabel = location != null
-            ? 'تلقائي (${AdhanService.getCalcMethodName(AdhanService.getAutoMethodForCountry(location.countryCode))})'
-            : 'تلقائي (حسب الموقع)';
+    final selectedMethod = context.select(
+      (SettingsCubit cubit) => cubit.state.selectedCalculationMethod,
+    );
+    final location = context.read<PrayerTimesCubit>().state.location;
+    final autoLabel = location != null
+        ? 'تلقائي (${AdhanService.getCalcMethodName(AdhanService.getAutoMethodForCountry(location.countryCode))})'
+        : 'تلقائي (حسب الموقع)';
 
-        return AlertDialog(
-          backgroundColor: AppColors.darkSurface,
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: const BorderSide(color: AppColors.darkBorder),
-          ),
-          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-          contentPadding: const EdgeInsets.only(top: 4, bottom: 8),
-          actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          title: Row(
-            spacing: 12,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.tune_rounded, color: AppColors.primary, size: 22),
-              ),
-              Expanded(
-                child: Text(
-                  'طريقة الحساب',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
+    return AppDialog(
+      icon: Icons.tune_rounded,
+      title: 'طريقة الحساب',
+      contentPadding: const EdgeInsets.only(top: 4, bottom: 8),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      contentWidget: SizedBox(
+        width: double.maxFinite,
+        child: SingleChildScrollView(
+          child: RadioGroup<CalculationMethod?>(
+            groupValue: selectedMethod,
+            onChanged: (CalculationMethod? value) {
+              context.read<SettingsCubit>().updateCalculationMethod(value, location: location);
+              Navigator.pop(context);
+            },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                RadioListTile<CalculationMethod?>(
+                  activeColor: AppColors.primary,
+                  title: Text(
+                    autoLabel,
+                    style: const TextStyle(color: Colors.white, fontSize: 14),
                   ),
+                  value: null,
                 ),
-              ),
-            ],
-          ),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: SingleChildScrollView(
-              child: RadioGroup<CalculationMethod?>(
-                groupValue: settingsState.selectedCalculationMethod,
-                onChanged: (CalculationMethod? value) {
-                  context.read<SettingsCubit>().updateCalculationMethod(value, location: location);
-                  Navigator.pop(context);
-                },
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    RadioListTile<CalculationMethod?>(
-                      activeColor: AppColors.primary,
-                      title: Text(
-                        autoLabel,
-                        style: const TextStyle(color: Colors.white, fontSize: 14),
-                      ),
-                      value: null,
-                    ),
-                    const Divider(color: AppColors.darkBorder, height: 1),
-                    ...CalculationMethod.values
-                        .where((method) => method != CalculationMethod.other)
-                        .map((method) {
-                          return RadioListTile<CalculationMethod?>(
-                            activeColor: AppColors.primary,
-                            title: Text(
-                              AdhanService.getCalcMethodName(method),
-                              style: const TextStyle(color: Colors.white, fontSize: 14),
-                            ),
-                            value: method,
-                          );
-                        }),
-                  ],
-                ),
-              ),
+                const Divider(color: AppColors.darkBorder, height: 1),
+                ...CalculationMethod.values
+                    .where((method) => method != CalculationMethod.other)
+                    .map((method) {
+                      return RadioListTile<CalculationMethod?>(
+                        activeColor: AppColors.primary,
+                        title: Text(
+                          AdhanService.getCalcMethodName(method),
+                          style: const TextStyle(color: Colors.white, fontSize: 14),
+                        ),
+                        value: method,
+                      );
+                    }),
+              ],
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('إلغاء', style: TextStyle(color: AppColors.hint)),
-            ),
-          ],
-        );
-      },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('إلغاء', style: TextStyle(color: AppColors.hint)),
+        ),
+      ],
     );
   }
 }

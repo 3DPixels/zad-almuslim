@@ -71,152 +71,149 @@ class AppSettingsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<SettingsCubit, SettingsState>(
-      builder: (context, settingsState) {
-        final (:location, :locationStatus) = context.select(
-          (PrayerTimesCubit c) =>
-              (location: c.state.location, locationStatus: c.state.locationStatus),
-        );
-        final isFetchingLocation = locationStatus == LocationStatus.loading;
-        final hasActiveNotifications =
-            settingsState.prayerNotifications || settingsState.morningNightAzkarNotifications;
+    final settingsState = context.watch<SettingsCubit>().state;
+    final (:location, :locationStatus) = context.select(
+      (PrayerTimesCubit c) =>
+          (location: c.state.location, locationStatus: c.state.locationStatus),
+    );
+    final isFetchingLocation = locationStatus == LocationStatus.loading;
+    final hasActiveNotifications =
+        settingsState.prayerNotifications || settingsState.morningNightAzkarNotifications;
 
-        return SettingsSectionCard(
-          isBusy: settingsState.isBusy,
-          children: [
-            // Prayer Notifications (locked while `_init` or toggle scheduling runs)
-            SwitchListTile.adaptive(
-              activeThumbColor: Colors.white,
-              activeTrackColor: AppColors.secondary,
-              inactiveTrackColor: AppColors.darkPageBG,
-              title: const Text(
-                'تفعيل إشعارات الصلاة',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-              value: settingsState.prayerNotifications,
-              onChanged: settingsState.isBusy
-                  ? null
-                  : (val) => _handleNotificationToggle(
-                      context,
-                      value: val,
-                      location: location,
-                      isPrayer: true,
-                    ),
-            ),
-            // Prayer Notification Sound Dialog
-            ListTile(
-              title: const Text(
-                'صوت إشعارات الصلاة',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                settingsState.prayerNotificationSound.label,
-                style: const TextStyle(fontSize: 12, color: AppColors.hint),
-              ),
-              trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
-              onTap: () => PrayerSoundDialog.show(context),
-            ),
-            // Morning & Night Azkar Notifications
-            SwitchListTile(
-              activeThumbColor: Colors.white,
-              activeTrackColor: AppColors.secondary,
-              inactiveTrackColor: AppColors.darkPageBG,
-              title: const Text(
-                'أذكار الصباح والمساء',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: const Text(
-                'بعد الفجر والعصر بـ ١٠ دقائق',
-                style: TextStyle(fontSize: 12, color: AppColors.hint),
-              ),
-              value: settingsState.morningNightAzkarNotifications,
-              onChanged: settingsState.isBusy
-                  ? null
-                  : (val) => _handleNotificationToggle(
-                      context,
-                      value: val,
-                      location: location,
-                      isPrayer: false,
-                    ),
-            ),
-            // Quiet OEM guidance & test notification entry point, shown only when notifications are ON.
-            if (hasActiveNotifications)
-              ListTile(
-                // Force LTR so Material's `?` icon (which sets matchTextDirection: true) is not mirrored in RTL.
-                leading: const Icon(
-                  Icons.help_outline_rounded,
-                  color: Colors.orange,
-                  size: 22,
-                  textDirection: TextDirection.ltr,
+    return SettingsSectionCard(
+      isBusy: settingsState.isBusy,
+      children: [
+        // Prayer Notifications (locked while `_init` or toggle scheduling runs)
+        SwitchListTile.adaptive(
+          activeThumbColor: Colors.white,
+          activeTrackColor: AppColors.secondary,
+          inactiveTrackColor: AppColors.darkPageBG,
+          title: const Text(
+            'تفعيل إشعارات الصلاة',
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
+          value: settingsState.prayerNotifications,
+          onChanged: settingsState.isBusy
+              ? null
+              : (val) => _handleNotificationToggle(
+                  context,
+                  value: val,
+                  location: location,
+                  isPrayer: true,
                 ),
-                title: const Text(
-                  'لا تصلك الإشعارات؟',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+        ),
+        // Prayer Notification Sound Dialog
+        ListTile(
+          title: const Text(
+            'صوت إشعارات الصلاة',
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
+          subtitle: Text(
+            settingsState.prayerNotificationSound.label,
+            style: const TextStyle(fontSize: 12, color: AppColors.hint),
+          ),
+          trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
+          onTap: () => PrayerSoundDialog.show(context),
+        ),
+        // Morning & Night Azkar Notifications
+        SwitchListTile.adaptive(
+          activeThumbColor: Colors.white,
+          activeTrackColor: AppColors.secondary,
+          inactiveTrackColor: AppColors.darkPageBG,
+          title: const Text(
+            'أذكار الصباح والمساء',
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
+          subtitle: const Text(
+            'بعد الفجر والعصر بـ ١٠ دقائق',
+            style: TextStyle(fontSize: 12, color: AppColors.hint),
+          ),
+          value: settingsState.morningNightAzkarNotifications,
+          onChanged: settingsState.isBusy
+              ? null
+              : (val) => _handleNotificationToggle(
+                  context,
+                  value: val,
+                  location: location,
+                  isPrayer: false,
                 ),
-                subtitle: const Text(
-                  'حل مشاكل التأخير واختبار الإشعارات',
-                  style: TextStyle(fontSize: 12, color: AppColors.hint),
-                ),
-                trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
-                onTap: () => SettingsDialogs.showNotificationTroubleshooting(context),
-              ),
-            // Location Picker (shows live GPS progress while LocationStatus.loading is active)
-            ListTile(
-              title: const Text('الموقع', style: TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: isFetchingLocation
-                  ? const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 8,
-                      children: [
-                        SizedBox(
-                          width: 12,
-                          height: 12,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                        Text(
-                          'جاري تحديد الموقع...',
-                          style: TextStyle(fontSize: 12, color: AppColors.primary),
-                        ),
-                      ],
-                    )
-                  : Text(
-                      location == null
-                          ? 'لم يتم تحديد الموقع'
-                          : '${location.city}، ${location.country} (${location.source == LocationSource.manual ? 'يدوي' : 'GPS'})',
-                      style: const TextStyle(fontSize: 12, color: AppColors.hint),
+        ),
+        // Quiet OEM guidance & test notification entry point, shown only when notifications are ON.
+        if (hasActiveNotifications)
+          ListTile(
+            // Force LTR so Material's `?` icon (which sets matchTextDirection: true) is not mirrored in RTL.
+            leading: const Icon(
+              Icons.help_outline_rounded,
+              color: Colors.orange,
+              size: 22,
+              textDirection: TextDirection.ltr,
+            ),
+            title: const Text(
+              'لا تصلك الإشعارات؟',
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+            ),
+            subtitle: const Text(
+              'حل مشاكل التأخير واختبار الإشعارات',
+              style: TextStyle(fontSize: 12, color: AppColors.hint),
+            ),
+            trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
+            onTap: () => SettingsDialogs.showNotificationTroubleshooting(context),
+          ),
+        // Location Picker (shows live GPS progress while LocationStatus.loading is active)
+        ListTile(
+          title: const Text('الموقع', style: TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: isFetchingLocation
+              ? const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
+                  children: [
+                    SizedBox(
+                      width: 12,
+                      height: 12,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.primary,
+                      ),
                     ),
-              trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
-              onTap: () => LocationPickerSheet.show(context),
-            ),
-            // Calculation Method
-            ListTile(
-              title: const Text('طريقة الحساب', style: TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text(
-                _calculationSubtitle(settingsState, location),
-                style: const TextStyle(fontSize: 12, color: AppColors.hint),
-              ),
-              trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
-              onTap: () => CalculationMethodDialog.show(context),
-            ),
-            // Hijri Offset
-            ListTile(
-              title: const Text(
-                'تعديل التاريخ الهجري',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                '${DateTime.now().toHijriString(offsetDays: settingsState.hijriOffset)} (${_hijriOffsetLabel(settingsState.hijriOffset)})',
-                style: const TextStyle(fontSize: 12, color: AppColors.hint),
-              ),
-              trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
-              onTap: () => HijriOffsetDialog.show(context),
-            ),
-          ],
-        );
-      },
+                    Text(
+                      'جاري تحديد الموقع...',
+                      style: TextStyle(fontSize: 12, color: AppColors.primary),
+                    ),
+                  ],
+                )
+              : Text(
+                  location == null
+                      ? 'لم يتم تحديد الموقع'
+                      : '${location.city}، ${location.country} (${location.source == LocationSource.manual ? 'يدوي' : 'GPS'})',
+                  style: const TextStyle(fontSize: 12, color: AppColors.hint),
+                ),
+          trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
+          onTap: () => LocationPickerSheet.show(context),
+        ),
+        // Calculation Method
+        ListTile(
+          title: const Text('طريقة الحساب', style: TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(
+            _calculationSubtitle(settingsState, location),
+            style: const TextStyle(fontSize: 12, color: AppColors.hint),
+          ),
+          trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
+          onTap: () => CalculationMethodDialog.show(context),
+        ),
+        // Hijri Offset
+        ListTile(
+          title: const Text(
+            'تعديل التاريخ الهجري',
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
+          subtitle: Text(
+            '${DateTime.now().toHijriString(offsetDays: settingsState.hijriOffset)} (${_hijriOffsetLabel(settingsState.hijriOffset)})',
+            style: const TextStyle(fontSize: 12, color: AppColors.hint),
+          ),
+          trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
+          onTap: () => HijriOffsetDialog.show(context),
+        ),
+      ],
     );
   }
 }

@@ -382,7 +382,6 @@ void main() {
     cubit.calculatePrayers();
     expect(cubit.state.isPostAdhan, isFalse);
     expect(cubit.state.currentPrayerIndex, 0);
-    expect(cubit.state.currentPrayerName, 'صلاة الفجر');
     expect(cubit.state.prayers.every((p) => !p.isPassed), isTrue);
     expect(cubit.state.prayers[0].isCurrent, isTrue);
 

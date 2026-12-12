@@ -8,6 +8,7 @@ import '../cubits/settings_cubit.dart';
 import '../../../services/audio_service.dart';
 import '../../../utils/app_colors.dart';
 import '../../../utils/enums.dart';
+import '../../../widgets/app_dialog.dart';
 import '../../../widgets/audio_visualizer_bars.dart';
 
 class PrayerSoundDialog extends StatefulWidget {
@@ -125,38 +126,12 @@ class _PrayerSoundDialogState extends State<PrayerSoundDialog> with WidgetsBindi
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: AppColors.darkSurface,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: AppColors.darkBorder),
-      ),
-      titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+    return AppDialog(
+      icon: Icons.volume_up_outlined,
+      title: 'صوت إشعارات الصلاة',
       contentPadding: const EdgeInsets.only(top: 4, bottom: 8),
       actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      title: Row(
-        spacing: 12,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(Icons.volume_up_outlined, color: AppColors.primary, size: 22),
-          ),
-          Expanded(
-            child: Text(
-              'صوت إشعارات الصلاة',
-              style: Theme.of(
-                context,
-              ).textTheme.titleSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
-      ),
-      content: SizedBox(
+      contentWidget: SizedBox(
         width: double.maxFinite,
         child: SingleChildScrollView(
           child: RadioGroup<PrayerNotificationSound>(

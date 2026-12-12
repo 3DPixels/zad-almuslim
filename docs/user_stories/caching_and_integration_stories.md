@@ -17,9 +17,9 @@ Covers `CacheService`, `AzkarCacheService`, `SharedPrefsStore`, `AndroidManifest
 - **Expected Result:**
   - `hasLocation == false` triggers `_init()`'s cleanup branch, resetting `toggle_prayers` and `toggle_solar` to `false`, cancelling alarms, and clearing `ScheduleFingerprint`.
 
-## US-CACHE-03: `SharedPrefsStore` Write-Through Overlay & Serialized Queue
+## US-CACHE-03: `SharedPrefsStore` Synchronous Write-Through Cache & Serialized Writes
 - **Preconditions:** Rapid consecutive writes (e.g., `cacheUserLocation` writing 5–6 keys, or toggling switches and changing calculation method immediately).
-- **Flow:** `SharedPrefsStore` records writes/removals synchronously in `_overlay` / `_removed` while chaining disk writes sequentially through `_writeQueue`.
+- **Flow:** `SharedPrefsStore` delegates directly to `SharedPreferencesWithCache`, which updates its in-memory cache synchronously before dispatching serialized Android DataStore edits.
 - **Expected Result:**
   - Immediate subsequent reads (`CacheService.getUserLocation()`, `getPrayerToggle()`, etc.) always observe the latest write without waiting for async disk flush, and out-of-order disk races cannot occur.
 
@@ -38,11 +38,11 @@ Covers `CacheService`, `AzkarCacheService`, `SharedPrefsStore`, `AndroidManifest
 ## US-INT-02: Lifecycle Resume During Interactive Permission Flow
 - **Preconditions:** User taps a notification toggle ON on Android 14+.
 - **Flow:**
-  1. `SettingsCubit` sets `_isToggling = true` (`isBusy: true`).
+  1. `SettingsCubit` sets `isBusy: true`.
   2. `NotificationService.requestPermissions()` sets `_isRequestingPermissions = true`, shows Push Notification dialog, then opens Alarms & Reminders Settings.
   3. Between those screens, `HomePage.didChangeAppLifecycleState(resumed)` fires `SettingsCubit.scheduleNotifications()`.
 - **Expected Result:**
-  - `scheduleNotifications()` sees `_notificationService.isRequestingPermissions || _isToggling` and returns early, never resetting toggles mid-flow.
+  - `scheduleNotifications()` sees `_notificationService.isRequestingPermissions || state.isBusy` and returns early, never resetting toggles mid-flow.
 
 ## US-INT-03: Sequential FIFO Scheduling Under Overlapping Events
 - **Preconditions:** User taps a toggle, changes calculation method, and triggers pull-to-refresh in quick succession.

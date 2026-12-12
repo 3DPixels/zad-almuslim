@@ -38,7 +38,7 @@ class LocationService {
   /// Fetches the OS's last cached [Position] with a 3-second timeout, returning `null` on failure.
   ///
   /// Called internally by [getCurrentPosition] as a fallback when a fresh GPS fix times out.
-  Future<Position?> getLastKnownPosition() async {
+  Future<Position?> _getLastKnownPosition() async {
     try {
       return await Geolocator.getLastKnownPosition().timeout(
         const Duration(seconds: 3),
@@ -50,7 +50,7 @@ class LocationService {
   }
 
   /// Fetches the current GPS [Position] at medium accuracy (10–12s timeout), falling back to
-  /// [getLastKnownPosition] if live acquisition fails or times out.
+  /// [_getLastKnownPosition] if live acquisition fails or times out.
   ///
   /// Called by [PrayerTimesCubit._fetchGpsLocation] during cold start, pull-to-refresh, or GPS recovery.
   Future<Position?> getCurrentPosition() async {
@@ -62,7 +62,7 @@ class LocationService {
         ),
       ).timeout(const Duration(seconds: 12));
     } catch (_) {
-      return await getLastKnownPosition();
+      return await _getLastKnownPosition();
     }
   }
 
