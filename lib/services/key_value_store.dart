@@ -30,18 +30,27 @@ class SharedPrefsStore implements KeyValueStore {
 
   SharedPrefsStore(this._prefs);
 
+  /// Queues a disk write/remove [task] behind [_writeQueue] so rapid updates never race out of order.
+  ///
+  /// Called internally by [setDouble], [setString], [setInt], [setBool], and [remove].
   Future<void> _enqueue(Future<void> Function() task) {
     final next = _writeQueue.then((_) => task());
     _writeQueue = next.catchError((_) {});
     return next;
   }
 
+  /// Reads a pending in-session value from [_overlay], returning `null` if deleted in [_removed].
+  ///
+  /// Called internally by [getString], [getInt], and [getBool].
   T? _readOverlay<T>(String key) {
     if (_removed.contains(key)) return null;
     if (_overlay.containsKey(key)) return _overlay[key] as T?;
     return null;
   }
 
+  /// Returns `true` when [key] has an in-session write or deletion shadowing [_prefs].
+  ///
+  /// Called internally by [getString], [getInt], and [getBool].
   bool _hasOverride(String key) => _removed.contains(key) || _overlay.containsKey(key);
 
   @override

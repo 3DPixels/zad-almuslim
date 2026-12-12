@@ -19,21 +19,29 @@ sealed class AzkarCacheService {
   static DateTime Function() nowProvider = DateTime.now;
 
   /// Returns today's local calendar key (`YYYY-M-D`) using [nowProvider].
-  /// Shared with Home widgets so midnight-rollover detection stays consistent and testable.
+  ///
+  /// Called internally by [cacheDailyProgress] and [getDailyProgress], and by Home Azkar
+  /// widgets to detect midnight rollovers consistently.
   static String todayKey() {
     final now = nowProvider();
     return '${now.year}-${now.month}-${now.day}';
   }
 
-  /// Storage key for a daily category's serialized completion snapshot.
+  /// Builds the storage key for a daily category's serialized completion snapshot.
+  ///
+  /// Called internally by [cacheDailyProgress] and [getDailyProgress].
   static String _dailyKey(DuaTime duaTime) => 'daily_azkar_${duaTime.name}';
 
   // --- Lifetime Total ---
 
-  /// Returns the user's cumulative lifetime azkar repetition total.
+  /// Returns the user's cumulative lifetime azkar repetition total across all categories.
+  ///
+  /// Called by [addToLifetimeAzkarCount] and Home summary/progress widgets.
   static int getLifetimeAzkarCount() => _store.getInt(_lifetimeCountKey) ?? 0;
 
   /// Adds [delta] to the persisted lifetime azkar count, clamping at zero.
+  ///
+  /// Called by `AzkarCubit` whenever a zekr repetition is incremented or reset.
   static Future<void> addToLifetimeAzkarCount(int delta) async {
     if (delta == 0) return;
     final next = getLifetimeAzkarCount() + delta;
@@ -43,6 +51,8 @@ sealed class AzkarCacheService {
   // --- Daily Per-Category Progress ---
 
   /// Saves today's [completedFlags] snapshot for [duaTime] if it supports daily persistence.
+  ///
+  /// Called by `AzkarCubit` when the user completes, skips, or resets items in Morning/Evening Azkar.
   static Future<void> cacheDailyProgress({
     required DuaTime duaTime,
     required List<bool> completedFlags,
@@ -55,7 +65,9 @@ sealed class AzkarCacheService {
     await _store.setString(_dailyKey(duaTime), payload);
   }
 
-  /// Reads today's progress for [duaTime], clearing stale or corrupted cache automatically.
+  /// Reads today's progress for [duaTime], clearing stale (previous-day) or corrupted cache automatically.
+  ///
+  /// Called by `AzkarCubit` when loading Morning/Evening Azkar and by `HomeAzkarGrid` to show progress.
   static CachedCategoryProgress getDailyProgress(DuaTime duaTime, int totalZekr) {
     if (!duaTime.canPersistDaily) {
       return CachedCategoryProgress.empty(totalZekr);

@@ -31,6 +31,7 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
   /// Timestamp when the active fetch started, used on resume to detect OS-stalled fetches (>= 5s).
   DateTime? _fetchStartedAt;
 
+  /// Creates the cubit (via `BlocProvider` in `main()`) and triggers [initialize] unless [autoInit] is false in tests.
   PrayerTimesCubit(
     this._locationService,
     this._adhanService, {
@@ -44,12 +45,16 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
   }
 
   /// Emits [newState] only if this cubit has not already been disposed.
+  ///
+  /// Called internally after every async location/prayer calculation step.
   void _safeEmit(PrayerTimesState newState) {
     if (!isClosed) emit(newState);
   }
 
   /// Loads any cached location immediately, then fetches live GPS unless
-  /// the user previously selected a manual location.
+  /// the user previously selected a manual location or first-launch permission isn't granted yet.
+  ///
+  /// Called once automatically from the constructor on app startup (`autoInit: true`).
   Future<void> initialize() async {
     // Persisted GPS or manual location, or null on first launch.
     final cached = CacheService.getUserLocation();
@@ -93,6 +98,8 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
 
   /// Persists a manually chosen [city] and [country] as [LocationSource.manual],
   /// cancels any pending GPS fetch, and recalculates prayer times immediately.
+  ///
+  /// Called when the user taps a city inside `LocationPickerSheet`.
   Future<void> selectManualLocation({
     required PresetCountry country,
     required PresetCity city,
@@ -126,6 +133,8 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
   }
 
   /// Runs the GPS permission/position/geocoding pipeline and returns the resulting [LocationStatus].
+  ///
+  /// Called by [initialize], [refreshLocation], [useGpsLocation], and [onAppResumed].
   Future<LocationStatus> _fetchGpsLocation({
     required bool isManualRefresh,
     bool preserveManualOnFailure = false,
@@ -228,10 +237,7 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
 
       // Calculate prayers for the resolved location and emit everything atomically.
       final nextState = _buildStateWithPrayers(
-        baseState: state.copyWith(
-          locationStatus: LocationStatus.success,
-          location: location,
-        ),
+        baseState: state.copyWith(locationStatus: LocationStatus.success, location: location),
         location: location,
       );
       _safeEmit(nextState);
@@ -255,6 +261,8 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
 
   /// Pure helper that resolves clean city/country/countryCode strings from [place] or nearby [cached] data
   /// and indicates whether the resolved record should be persisted to [CacheService].
+  ///
+  /// Called internally by [_fetchGpsLocation] once GPS coordinates succeed.
   ({UserLocation location, bool shouldCache}) _resolveLocation({
     required Position position, // Live GPS coordinates returned by Geolocator.
     required Placemark? place, // Reverse-geocoded address metadata, or null if offline.
@@ -308,10 +316,7 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
     }
 
     // Case 2b: Offline / HMS device without Geocoder backend -> match nearest preset city within 100 km.
-    final nearestMatch = PresetLocationsRepo.findNearestCity(
-      position.latitude,
-      position.longitude,
-    );
+    final nearestMatch = PresetLocationsRepo.findNearestCity(position.latitude, position.longitude);
     if (nearestMatch != null) {
       final resolved = UserLocation(
         latitude: position.latitude,
@@ -339,6 +344,10 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
 
   /// Recalculates prayer times and current/next prayer state for the active location
   /// using the latest calculation method and Hijri offset persisted in [CacheService].
+  ///
+  /// Called by `HomePage`'s `BlocListener<SettingsCubit>` when method/Hijri offset changes,
+  /// by `SummaryCard`'s `TimeRemainingContainer.onTimerComplete` when a prayer countdown hits 0,
+  /// and by [onAppResumed] to refresh across midnight/background pauses.
   void calculatePrayers() {
     // Skip calculation cleanly when no location exists yet.
     final location = state.location;
@@ -349,6 +358,8 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
 
   /// Pure helper that computes prayer rows, post-Adhan status, and countdown target
   /// on top of [baseState] so callers can emit location + prayers in one atomic update.
+  ///
+  /// Called by [initialize], [selectManualLocation], [_fetchGpsLocation], and [calculatePrayers].
   PrayerTimesState _buildStateWithPrayers({
     required PrayerTimesState
     baseState, // State envelope carrying the desired locationStatus & location.
@@ -382,7 +393,7 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
         time: todayPrayers.sunrise,
       ),
       PrayerTimeModel(
-        name: 'صلاة الظهر',
+        name: now.weekday == DateTime.friday ? 'صلاة الجمعة' : 'صلاة الظهر',
         timeString: todayPrayers.dhuhr.format12Hour(),
         time: todayPrayers.dhuhr,
       ),
@@ -491,8 +502,10 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
     );
   }
 
-  /// Pull-to-refresh or explicit retry to fetch live GPS and force schedule sync.
+  /// Pull-to-refresh or explicit retry to fetch live GPS and force notification schedule sync.
   /// If currently in manual mode and GPS fails, preserves the manual location.
+  ///
+  /// Called by `Body`'s `CupertinoSliverRefreshControl.onRefresh` when the user pulls down on Home.
   Future<LocationStatus> refreshLocation() async {
     return _fetchGpsLocation(
       isManualRefresh: true,
@@ -500,8 +513,11 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
     );
   }
 
-  /// Explicitly switches back to live GPS from `LocationPickerSheet` (or retries GPS).
-  /// Preserves any existing manual location if GPS is unavailable.
+  /// Explicitly switches back to live GPS (or retries GPS). Preserves any existing manual
+  /// location if GPS is unavailable.
+  ///
+  /// Called from the welcome location dialog, `SummaryCard`'s empty-state action buttons,
+  /// `SettingsDialogs.showLocationRequired`, and `LocationPickerSheet`'s GPS card.
   Future<LocationStatus> useGpsLocation() async {
     return _fetchGpsLocation(
       isManualRefresh: false,
@@ -510,7 +526,9 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
   }
 
   /// Recovers from stale in-flight fetches, refreshes prayers across day boundaries,
-  /// and retries silently if the user enabled location/permissions in Settings.
+  /// and retries silently if the user enabled location service or permissions in OS Settings.
+  ///
+  /// Called by `HomePage.didChangeAppLifecycleState` when `AppLifecycleState.resumed` fires.
   Future<void> onAppResumed() async {
     // 1. Exit safely if cubit is already closed.
     if (isClosed) return;
@@ -556,6 +574,11 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
         if (enabled &&
             (permission == LocationPermission.whileInUse ||
                 permission == LocationPermission.always)) {
+          await _fetchGpsLocation(isManualRefresh: false);
+        } else if (state.locationStatus == LocationStatus.serviceDisabled && enabled) {
+          // On first launch with Location Service OFF, _fetchGpsLocation() exits at serviceDisabled
+          // before ever calling requestPermission() (so permission is still `denied`). Once Location
+          // Service is turned ON and the user returns, resume fetching so permission + GPS proceed.
           await _fetchGpsLocation(isManualRefresh: false);
         }
       } catch (_) {}

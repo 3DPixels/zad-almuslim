@@ -39,7 +39,11 @@ class NotificationScheduler {
   }) : _nowProvider = nowProvider ?? DateTime.now,
        _distanceBetween = distanceBetween ?? Geolocator.distanceBetween;
 
-  /// Queues [action] behind any pending scheduling/cancellation work and returns its typed result.
+  /// Queues [action] behind any pending scheduling/cancellation work on [_operationQueue]
+  /// and returns its typed result.
+  ///
+  /// Called by [cancelAll] and [sync] so rapid switch taps, HomePage resume events, and
+  /// setting changes always execute sequentially in FIFO order.
   Future<T> _enqueue<T>(Future<T> Function() action) {
     final completer = Completer<T>();
 
@@ -54,18 +58,29 @@ class NotificationScheduler {
     return completer.future;
   }
 
+  /// Cancels both the prayer (`1000..1045`) and Azkar (`2000..2014`) notification ID ranges.
+  ///
+  /// Called inside [_enqueue] by [cancelAll] and [sync] before rebuilding the 7-day schedule.
   Future<void> _cancelAllScheduledRanges() async {
     await _notificationService.cancelRange(prayerIdStart, prayerIdEnd);
     await _notificationService.cancelRange(azkarIdStart, azkarIdEnd);
   }
 
+  /// Cancels all prayer and Azkar alarms and clears the saved [ScheduleFingerprint].
+  ///
+  /// Called by [SettingsCubit._init] when startup invariants fail and by
+  /// [SettingsCubit._disableTogglesAndCancel] when OS permissions are revoked on resume.
   Future<void> cancelAll() => _enqueue(() async {
     await _cancelAllScheduledRanges();
     await CacheService.clearScheduleFingerprint();
   });
 
   /// Synchronizes the 7-day notification schedule (<=56 notifications) with
-  /// the current [location], [selectedMethod], [hijriOffset], timezone, and toggles.
+  /// the current [location], [selectedMethod], [hijriOffset], timezone, sound, and toggles.
+  ///
+  /// Skips OS rescheduling if `!force` and `ScheduleFingerprint.isStillValid()` holds.
+  /// Called by [SettingsCubit.scheduleNotifications] (on cold start, location settle/refresh,
+  /// app resume, and method/offset/sound updates) and [SettingsCubit._handleNotificationToggle] (`force: true`).
   Future<void> sync({
     required UserLocation? location,
     required CalculationMethod? selectedMethod,
@@ -133,10 +148,11 @@ class NotificationScheduler {
 
         // Schedule the 6 prayer notifications for this day.
         if (enablePrayers) {
+          final dhuhrName = date.weekday == DateTime.friday ? 'صلاة الجمعة' : 'صلاة الظهر';
           final dailyPrayers = [
             ('صلاة الفجر', prayers.fajr),
             ('الشروق', prayers.sunrise),
-            ('صلاة الظهر', prayers.dhuhr),
+            (dhuhrName, prayers.dhuhr),
             ('صلاة العصر', prayers.asr),
             ('صلاة المغرب', prayers.maghrib),
             ('صلاة العشاء', prayers.isha),

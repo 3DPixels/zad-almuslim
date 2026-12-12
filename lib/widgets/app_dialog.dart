@@ -72,10 +72,9 @@ class AppDialog extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -85,24 +84,34 @@ class AppDialog extends StatelessWidget {
           (content != null
               ? Text(
                   content!,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Colors.white70,
-                    height: 1.6,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: Colors.white70, height: 1.6),
                 )
               : null),
+      actionsAlignment: MainAxisAlignment.end,
       actions: [
-        // Force actions to stay horizontal in a single row instead of OverflowBar stacking vertically.
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          spacing: 6,
-          children: actions
-              .map(
-                (action) => Flexible(
-                  child: FittedBox(fit: BoxFit.scaleDown, child: action),
-                ),
-              )
-              .toList(),
+        // Apply a uniform button text size and wrap the entire Row in a single FittedBox.
+        // Wrapping each button individually in Flexible+FittedBox previously kept short labels
+        // ("لاحقاً") at 16sp while shrinking longer labels ("تحديد عبر GPS") down to ~11sp.
+        Theme(
+          data: Theme.of(context).copyWith(
+            textButtonTheme: TextButtonThemeData(
+              style: TextButton.styleFrom(
+                textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
+            ),
+            filledButtonTheme: FilledButtonThemeData(
+              style: FilledButton.styleFrom(
+                textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerEnd,
+            child: Row(mainAxisSize: MainAxisSize.min, spacing: 6, children: actions),
+          ),
         ),
       ],
     );

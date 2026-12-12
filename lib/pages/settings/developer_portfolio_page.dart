@@ -326,7 +326,7 @@ class _DeveloperPortfolioPageState extends State<DeveloperPortfolioPage> {
                       fontWeight: FontWeight.w700,
                     ),
                     options: const ReelTextOptions(
-                      stagger: Duration(microseconds: 100),
+                      stagger: Duration(microseconds: 50),
                     ).withChromatic(),
                   ),
                 ],

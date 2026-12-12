@@ -30,7 +30,9 @@ sealed class CacheService {
   static const _scheduleMetaKey = 'schedule_meta';
   static const _locationPromptSeenKey = 'location_prompt_seen';
 
-  /// Initializes [SharedPreferencesWithCache] and binds the production store before `runApp()`.
+  /// Initializes [SharedPreferencesWithCache] and binds [SharedPrefsStore] to [_store].
+  ///
+  /// Called once from `main()` before `runApp()`.
   static Future<void> init() async {
     final prefsWithCache = await SharedPreferencesWithCache.create(
       cacheOptions: const SharedPreferencesWithCacheOptions(),
@@ -38,7 +40,9 @@ sealed class CacheService {
     _store = SharedPrefsStore(prefsWithCache);
   }
 
-  /// Initializes an isolated in-memory backing store for unit tests.
+  /// Initializes an isolated [InMemoryStore] backing [_store] for unit and widget tests.
+  ///
+  /// Called in `setUp()` of cubit/service tests.
   @visibleForTesting
   static void initForTesting([Map<String, Object>? initialValues]) {
     _store = InMemoryStore(initialValues);
@@ -46,6 +50,10 @@ sealed class CacheService {
 
   // --- Location ---
 
+  /// Persists the resolved GPS or manually selected [location] to disk.
+  ///
+  /// Called by [PrayerTimesCubit.selectManualLocation] when a city is picked manually and by
+  /// [PrayerTimesCubit._fetchGpsLocation] when live GPS resolves (and `shouldCache` is true).
   static Future<void> cacheUserLocation(
     UserLocation location, // Resolved GPS or manually chosen location to save to disk.
   ) async {
@@ -64,6 +72,10 @@ sealed class CacheService {
     }
   }
 
+  /// Reads the persisted [UserLocation] from disk, or returns `null` if any mandatory field is missing.
+  ///
+  /// Any non-manual record is downgraded to [LocationSource.cachedGps] until live GPS resolves.
+  /// Called by [PrayerTimesCubit.initialize], [PrayerTimesCubit._fetchGpsLocation], and [SettingsCubit._init].
   static UserLocation? getUserLocation() {
     final lat = _store.getDouble(_latKey);
     final lng = _store.getDouble(_lngKey);
@@ -95,6 +107,8 @@ sealed class CacheService {
   // --- Calculation Method ---
 
   /// Persists the user's chosen [method], or removes the key when `null` (Auto mode).
+  ///
+  /// Called by [SettingsCubit.updateCalculationMethod] when changed in `CalculationMethodDialog`.
   static Future<void> cacheCalculationMethod(CalculationMethod? method) async {
     // Remove stored key in Auto mode so future launches resolve dynamically by country.
     if (method == null) {
@@ -105,6 +119,8 @@ sealed class CacheService {
   }
 
   /// Reads the persisted [CalculationMethod] override, or `null` if Auto mode is active.
+  ///
+  /// Called by [SettingsCubit._init] and [PrayerTimesCubit._buildStateWithPrayers].
   static CalculationMethod? getCalculationMethod() {
     final saved = _store.getString(_calcMethodKey); // Stored CalculationMethod enum name.
     if (saved == null) return null;
@@ -118,28 +134,54 @@ sealed class CacheService {
 
   // --- Hijri Calendar Offset ---
 
+  /// Persists the signed Hijri calendar day [offset] (`-2..+2`).
+  ///
+  /// Called by [SettingsCubit.updateHijriOffset] when changed in `HijriOffsetDialog`.
   static Future<void> cacheHijriOffset(int offset) async =>
       await _store.setInt(_hijriOffsetKey, offset);
 
+  /// Reads the persisted Hijri calendar day offset, defaulting to `0`.
+  ///
+  /// Called by [SettingsCubit._init] and [PrayerTimesCubit._buildStateWithPrayers].
   static int getHijriOffset() => _store.getInt(_hijriOffsetKey) ?? 0;
 
   // --- Notifications Toggles ---
 
+  /// Persists whether daily prayer notifications are enabled.
+  ///
+  /// Called by [SettingsCubit._init], [SettingsCubit._disableTogglesAndCancel], and
+  /// [SettingsCubit._handleNotificationToggle].
   static Future<void> cachePrayerToggle(bool val) async =>
       await _store.setBool(_prayerToggleKey, val);
 
+  /// Reads whether prayer notifications were enabled (`false` by default).
+  ///
+  /// Called by [SettingsCubit._init].
   static bool getPrayerToggle() => _store.getBool(_prayerToggleKey) ?? false;
 
+  /// Persists whether morning/evening Azkar notifications are enabled.
+  ///
+  /// Called by [SettingsCubit._init], [SettingsCubit._disableTogglesAndCancel], and
+  /// [SettingsCubit._handleNotificationToggle].
   static Future<void> cacheMorningNightAzkarToggle(bool val) async =>
       await _store.setBool(_solarToggleKey, val);
 
+  /// Reads whether morning/evening Azkar notifications were enabled (`false` by default).
+  ///
+  /// Called by [SettingsCubit._init].
   static bool getMorningNightAzkarToggle() => _store.getBool(_solarToggleKey) ?? false;
 
   // --- Prayer Notification Sound ---
 
+  /// Persists the selected [PrayerNotificationSound] enum name.
+  ///
+  /// Called by [SettingsCubit.updatePrayerNotificationSound] when applied in `PrayerSoundDialog`.
   static Future<void> cachePrayerNotificationSound(PrayerNotificationSound sound) async =>
       await _store.setString(_prayerSoundKey, sound.name);
 
+  /// Reads the persisted [PrayerNotificationSound], defaulting to [PrayerNotificationSound.systemDefault].
+  ///
+  /// Called by [SettingsCubit._init].
   static PrayerNotificationSound getPrayerNotificationSound() {
     final saved = _store.getString(_prayerSoundKey);
     if (saved == null) return PrayerNotificationSound.systemDefault;
@@ -152,10 +194,16 @@ sealed class CacheService {
 
   // --- Notification Scheduler Fingerprint ---
 
+  /// Serializes and saves [fingerprint] to disk after a 7-day notification batch is scheduled.
+  ///
+  /// Called at the end of [NotificationScheduler.sync].
   static Future<void> cacheScheduleFingerprint(ScheduleFingerprint fingerprint) async {
     await _store.setString(_scheduleMetaKey, jsonEncode(fingerprint.toJson()));
   }
 
+  /// Reads and validates the cached [ScheduleFingerprint], returning `null` if absent or malformed.
+  ///
+  /// Called by [NotificationScheduler.sync] to check whether OS alarms can be reused without re-scheduling.
   static ScheduleFingerprint? getScheduleFingerprint() {
     final raw = _store.getString(_scheduleMetaKey);
     if (raw == null) return null;
@@ -170,15 +218,24 @@ sealed class CacheService {
     }
   }
 
-  /// Removes the cached [ScheduleFingerprint] (called when notifications are cancelled/disabled).
+  /// Removes the cached [ScheduleFingerprint].
+  ///
+  /// Called by [NotificationScheduler.cancelAll] and [NotificationScheduler.sync] when notifications
+  /// are disabled or `location == null`.
   static Future<void> clearScheduleFingerprint() async {
     await _store.remove(_scheduleMetaKey);
   }
 
   // --- First-Launch Location Prompt ---
 
+  /// Persists whether the first-launch welcome location dialog has been shown.
+  ///
+  /// Called by `HomePage._maybeShowWelcomeLocationDialog` when the welcome prompt opens.
   static Future<void> cacheLocationPromptSeen(bool val) async =>
       await _store.setBool(_locationPromptSeenKey, val);
 
+  /// Reads whether the first-launch welcome location dialog was already shown (`false` by default).
+  ///
+  /// Called by `HomePage._maybeShowWelcomeLocationDialog` on initial build and status changes.
   static bool getLocationPromptSeen() => _store.getBool(_locationPromptSeenKey) ?? false;
 }

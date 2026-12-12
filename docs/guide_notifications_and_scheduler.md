@@ -63,33 +63,36 @@ flowchart TD
 
 ---
 
-## 4. `SettingsCubit` — Hydration & Toggles (`lib/pages/settings/cubits/settings_cubit.dart`)
+## 4. `SettingsCubit` — Hydration, Resume Reconciliation & Toggles (`lib/pages/settings/cubits/settings_cubit.dart`)
 
-- **What it does:** Loads cached settings on startup (`_init`), resets notification toggles if OS permissions were revoked outside the app, gates early `scheduleNotifications()` calls via `_initCompleter`, and handles Settings switches.
+- **What it does:** Loads cached settings on startup (`_init`), enforces both OS permission and cached-location invariants (alongside `android:allowBackup="false"` in `AndroidManifest.xml`), resets ON toggles if OS permissions are revoked externally on resume, prevents overlapping taps via `isBusy`/`_isToggling`, and schedules a 5-second test notification (`testNotificationId = 9999`).
 - **What it takes:**
   - `scheduleNotifications({required UserLocation? location, bool force = false})`
   - `togglePrayerNotifications(bool value, {required UserLocation? location})`
   - `toggleMorningNightAzkar(bool value, {required UserLocation? location})`
-- **What it produces:** Emits updated `SettingsState`, updates `CacheService`, returns `bool` (`false` if blocked by `location == null` or denied permission on enable), and triggers `NotificationScheduler.sync(...)`.
+  - `scheduleTestNotification()`
+- **What it produces:** Emits updated `SettingsState` (including `isBusy`), updates `CacheService` (with rollback on scheduling errors), returns `NotificationToggleResult` (`updated`, `missingLocation`, `permissionDenied`, `busy`, `error`), and triggers `NotificationScheduler.sync(...)`.
 
 ```mermaid
 flowchart TD
-    A["App launch -> SettingsCubit._init()"] --> B["Read toggles, method, hijriOffset from CacheService"]
-    B --> C["NotificationService.checkPermissions()"]
-    C -- "Revoked externally" --> D["Set cached toggles OFF -> scheduler.cancelAll()"]
-    C -- "Granted" --> E["Keep cached toggles"]
-    D --> F["Emit SettingsState -> Complete _initCompleter"]
+    A["App launch -> SettingsCubit._init() (isBusy=true)"] --> B["Read toggles, method, hijriOffset from CacheService"]
+    B --> C{"checkPermissions() AND getUserLocation() != null?"}
+    C -- "No" --> D["Set cached toggles OFF -> scheduler.cancelAll()"]
+    C -- "Yes" --> E["Keep cached toggles"]
+    D --> F["Emit SettingsState (isBusy=false) -> Complete _initCompleter"]
     E --> F
-    F --> G["HomePage listener calls scheduleNotifications(location, force: isManualRefresh)"]
+    F --> G["HomePage listener / resume calls scheduleNotifications(location, force: isManualRefresh)"]
 ```
 
 ```mermaid
 flowchart TD
-    A["User flips Prayer or Azkar toggle (value)"] --> B["Await _initCompleter.future"]
+    A["User flips Prayer or Azkar toggle (value)"] --> B["Await _initCompleter.future & guard _isToggling (isBusy=true)"]
     B --> C{"value == true?"}
-    C -- "Yes" --> D{"location != null AND requestPermissions() granted?"}
-    D -- "No" --> E["Return false (switch remains OFF)"]
-    D -- "Yes" --> F["Emit value -> Cache toggle -> scheduler.sync(force: true)"]
-    C -- "No (turning OFF)" --> F
-    F --> G["Return true"]
+    C -- "Yes" --> D{"location != null?"}
+    D -- "No" --> E["Return missingLocation (switch stays OFF)"]
+    D -- "Yes" --> F{"requestPermissions() granted?"}
+    F -- "No" --> G["Return permissionDenied (dialog guides to App Settings)"]
+    F -- "Yes" --> H["Emit value -> Cache toggle -> scheduler.sync(force: true) (rollback on error)"]
+    C -- "No (turning OFF)" --> H
+    H --> I["Clear isBusy -> Return updated / error"]
 ```

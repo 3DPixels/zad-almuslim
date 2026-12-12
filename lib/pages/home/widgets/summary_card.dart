@@ -304,10 +304,12 @@ class _EmptyLocationContent extends StatelessWidget {
         : switch (state.locationStatus) {
             LocationStatus.awaitingSetup =>
               'اسمح بتحديد موقعك تلقائياً أو اختر مدينتك يدوياً لحساب مواقيت الصلاة بدقة',
-            LocationStatus.serviceDisabled => 'يرجى تفعيل خدمة الموقع لحساب مواقيت الصلاة بدقة',
+            LocationStatus.serviceDisabled =>
+              'يرجى تفعيل خدمة الموقع لحساب مواقيت الصلاة بدقة، أو اسحب للأسفل للتحديث',
             LocationStatus.permissionDenied || LocationStatus.permissionPermanentlyDenied =>
-              'يرجى السماح بصلاحية الموقع لحساب مواقيت الصلاة بدقة',
-            _ => 'تعذر تحديد موقعك تلقائياً، يمكنك إعادة المحاولة أو اختيار مدينتك يدوياً',
+              'يرجى السماح بصلاحية الموقع لحساب مواقيت الصلاة بدقة، أو اسحب للأسفل للتحديث',
+            _ =>
+              'تعذر تحديد موقعك تلقائياً، اسحب للأسفل لإعادة المحاولة أو اختر مدينتك يدوياً',
           };
 
     return Column(

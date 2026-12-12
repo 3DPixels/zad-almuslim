@@ -333,10 +333,13 @@ void main() {
 
     final prayerEntries = fakeNotif.scheduled.where((e) => e.id >= 1000 && e.id <= 1045);
     final azkarEntries = fakeNotif.scheduled.where((e) => e.id >= 2000 && e.id <= 2014);
-    expect(
-      prayerEntries.every((e) => e.sound == PrayerNotificationSound.shortTakbeer),
-      isTrue,
-    );
+    // Sunrise ('الشروق') intentionally stays systemDefault since it is not an Adhan prayer.
+    final sunriseEntries = prayerEntries.where((e) => e.title == 'الشروق');
+    final obligatoryEntries = prayerEntries.where((e) => e.title != 'الشروق');
+    expect(sunriseEntries.length, 7);
+    expect(sunriseEntries.every((e) => e.sound == PrayerNotificationSound.systemDefault), isTrue);
+    expect(obligatoryEntries.length, 35);
+    expect(obligatoryEntries.every((e) => e.sound == PrayerNotificationSound.shortTakbeer), isTrue);
     expect(azkarEntries.every((e) => e.sound == null), isTrue);
     expect(
       CacheService.getScheduleFingerprint()!.prayerSoundName,
@@ -363,10 +366,12 @@ void main() {
       prayerSound: PrayerNotificationSound.fullAdhan,
     );
     final updatedPrayers = fakeNotif.scheduled.where((e) => e.id >= 1000 && e.id <= 1045);
+    final updatedSunrise = updatedPrayers.where((e) => e.title == 'الشروق');
+    final updatedObligatory = updatedPrayers.where((e) => e.title != 'الشروق');
     expect(updatedPrayers.length, 42);
-    expect(
-      updatedPrayers.every((e) => e.sound == PrayerNotificationSound.fullAdhan),
-      isTrue,
-    );
+    expect(updatedSunrise.length, 7);
+    expect(updatedSunrise.every((e) => e.sound == PrayerNotificationSound.systemDefault), isTrue);
+    expect(updatedObligatory.length, 35);
+    expect(updatedObligatory.every((e) => e.sound == PrayerNotificationSound.fullAdhan), isTrue);
   });
 }

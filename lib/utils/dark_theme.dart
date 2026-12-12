@@ -33,19 +33,6 @@ ThemeData darkTheme() {
       selectionColor: AppColors.secondary,
       selectionHandleColor: AppColors.primary,
     ),
-    // navigationBarTheme: NavigationBarThemeData(
-    //   backgroundColor: AppColors.darkGreenNavBarBG,
-    //   // indicatorColor: AppColors.primary.withAlpha(100), // Toned down primary
-    //   // iconTheme: WidgetStateProperty.all(
-    //   //   const IconThemeData(color: Colors.white),
-    //   // ),
-    // ),
-    // pageTransitionsTheme: PageTransitionsTheme(
-    //   builders: {
-    //     TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-    //     TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-    //   },
-    // ),
     appBarTheme: AppBarTheme(
       centerTitle: true,
       backgroundColor: Colors.transparent,

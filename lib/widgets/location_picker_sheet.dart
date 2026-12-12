@@ -66,13 +66,13 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
       if (outcome == LocationStatus.serviceDisabled) {
         action = SnackBarAction(
           label: 'الإعدادات',
-          textColor: AppColors.primary,
+          textColor: Colors.orange,
           onPressed: Geolocator.openLocationSettings,
         );
       } else if (outcome == LocationStatus.permissionPermanentlyDenied) {
         action = SnackBarAction(
           label: 'الإعدادات',
-          textColor: AppColors.primary,
+          textColor: Colors.orange,
           onPressed: Geolocator.openAppSettings,
         );
       }
@@ -108,153 +108,166 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
       expand: false,
       builder: (context, scrollController) {
         final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-        return Container(
-          padding: EdgeInsets.only(bottom: bottomInset),
-          decoration: const BoxDecoration(
-            color: AppColors.darkPageBG,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: Column(
-            children: [
-              const SizedBox(height: 12),
-              Container(
-                width: 44,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.darkBorder,
-                  borderRadius: BorderRadius.circular(2),
+        // Use Material (not an opaque Container) as the sheet background so ListTiles in
+        // search results and country lists render ink splashes cleanly without Flutter's
+        // "ListTile background color or ink splashes may be invisible" debug warning.
+        return Material(
+          color: AppColors.darkPageBG,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: EdgeInsets.only(bottom: bottomInset),
+            child: Column(
+              children: [
+                const SizedBox(height: 12),
+                Container(
+                  width: 44,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.darkBorder,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 12,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 2,
-                          children: [
-                            Text('اختيار الموقع', style: Theme.of(context).textTheme.titleMedium),
-                            const Text(
-                              'اختر مدينتك يدوياً أو استخدم الموقع التلقائي (GPS)',
-                              style: TextStyle(fontSize: 12, color: AppColors.hint),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 12,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 2,
+                            children: [
+                              Text('اختيار الموقع', style: Theme.of(context).textTheme.titleMedium),
+                              const Text(
+                                'اختر مدينتك يدوياً أو استخدم الموقع التلقائي (GPS)',
+                                style: TextStyle(fontSize: 12, color: AppColors.hint),
+                              ),
+                            ],
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.pop(context),
+                            icon: const Icon(Icons.close, color: AppColors.hint),
+                          ),
+                        ],
+                      ),
+
+                      // Automatic GPS Card
+                      Material(
+                        color: AppColors.darkGreenSurface,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: BorderSide(
+                            color: isGpsActive
+                                ? AppColors.primary.withValues(alpha: 0.6)
+                                : AppColors.darkGreenBorder.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: ListTile(
+                          leading: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(10),
                             ),
-                          ],
-                        ),
-                        IconButton(
-                          onPressed: () => Navigator.pop(context),
-                          icon: const Icon(Icons.close, color: AppColors.hint),
-                        ),
-                      ],
-                    ),
-
-                    // Automatic GPS Card
-                    Material(
-                      color: AppColors.darkGreenSurface,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        side: BorderSide(
-                          color: isGpsActive
-                              ? AppColors.primary.withValues(alpha: 0.6)
-                              : AppColors.darkGreenBorder.withValues(alpha: 0.35),
-                        ),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: ListTile(
-                        leading: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(10),
+                            child: const Icon(
+                              Icons.my_location_rounded,
+                              color: AppColors.primary,
+                              size: 20,
+                            ),
                           ),
-                          child: const Icon(
-                            Icons.my_location_rounded,
-                            color: AppColors.primary,
-                            size: 20,
+                          title: const Text(
+                            'استخدام الموقع الحالي تلقائياً (GPS)',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
                           ),
-                        ),
-                        title: const Text(
-                          'استخدام الموقع الحالي تلقائياً (GPS)',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
-                        trailing: isGpsActive
-                            ? Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primary.withValues(alpha: 0.18),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: const Text(
-                                  'مفعّل',
-                                  style: TextStyle(
-                                    color: AppColors.primary,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
+                          trailing: isGpsActive
+                              ? Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primary.withValues(alpha: 0.18),
+                                    borderRadius: BorderRadius.circular(20),
                                   ),
-                                ),
-                              )
-                            : const Icon(Icons.arrow_forward_ios, size: 14, color: AppColors.hint),
-                        onTap: () => _onUseGpsPressed(context),
-                      ),
-                    ),
-
-                    // Search Bar
-                    TextField(
-                      controller: _searchController,
-                      onChanged: (value) => setState(() => _query = value),
-                      style: const TextStyle(color: Colors.white, fontSize: 14),
-                      decoration: InputDecoration(
-                        hintText: 'ابحث عن دولة أو مدينة (عربي أو English)...',
-                        hintStyle: const TextStyle(color: AppColors.hint, fontSize: 13),
-                        prefixIcon: const Icon(Icons.search_rounded, color: AppColors.hint),
-                        suffixIcon: _query.isNotEmpty
-                            ? IconButton(
-                                icon: const Icon(
-                                  Icons.clear_rounded,
+                                  child: const Text(
+                                    'مفعّل',
+                                    style: TextStyle(
+                                      color: AppColors.primary,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.arrow_forward_ios,
+                                  size: 14,
                                   color: AppColors.hint,
-                                  size: 18,
                                 ),
-                                onPressed: () {
-                                  _searchController.clear();
-                                  setState(() => _query = '');
-                                },
-                              )
-                            : null,
-                        filled: true,
-                        fillColor: AppColors.darkSurface,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: AppColors.darkBorder),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: AppColors.darkBorder),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: AppColors.primary),
+                          onTap: () => _onUseGpsPressed(context),
                         ),
                       ),
-                    ),
-                  ],
+
+                      // Search Bar
+                      TextField(
+                        controller: _searchController,
+                        onChanged: (value) => setState(() => _query = value),
+                        style: const TextStyle(color: Colors.white, fontSize: 14),
+                        decoration: InputDecoration(
+                          hintText: 'ابحث عن دولة أو مدينة (عربي أو English)...',
+                          hintStyle: const TextStyle(color: AppColors.hint, fontSize: 13),
+                          prefixIcon: const Icon(Icons.search_rounded, color: AppColors.hint),
+                          suffixIcon: _query.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(
+                                    Icons.clear_rounded,
+                                    color: AppColors.hint,
+                                    size: 18,
+                                  ),
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    setState(() => _query = '');
+                                  },
+                                )
+                              : null,
+                          filled: true,
+                          fillColor: AppColors.darkSurface,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: const BorderSide(color: AppColors.darkBorder),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: const BorderSide(color: AppColors.darkBorder),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: const BorderSide(color: AppColors.primary),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const Divider(color: AppColors.darkBorder, height: 1),
-              Expanded(
-                child: _query.trim().isNotEmpty
-                    ? _buildSearchResults(context, scrollController, searchResults, currentLocation)
-                    : _buildCountryList(context, scrollController, currentLocation),
-              ),
-            ],
+                const Divider(color: AppColors.darkBorder, height: 1),
+                Expanded(
+                  child: _query.trim().isNotEmpty
+                      ? _buildSearchResults(
+                          context,
+                          scrollController,
+                          searchResults,
+                          currentLocation,
+                        )
+                      : _buildCountryList(context, scrollController, currentLocation),
+                ),
+              ],
+            ),
           ),
         );
       },

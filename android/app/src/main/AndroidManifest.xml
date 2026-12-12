@@ -8,10 +8,14 @@
     <!-- Required for prayer times notifications -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Disable Android Auto Backup so uninstall/reinstall starts clean instead of restoring stale
+         notification toggles & ScheduleFingerprint (which caused toggles to start ON on Android <= 12
+         devices where permissions are pre-granted, while AlarmManager had 0 scheduled alarms). -->
     <application
         android:label="زاد المسلم"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false">
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -15,8 +15,15 @@ class NotificationService {
   /// `PlatformException(permissionRequestInProgress)`.
   bool _isRequestingPermissions = false;
 
+  /// Exposes whether an OS permission dialog or Settings intent is currently active,
+  /// so lifecycle-resume checks in `SettingsCubit` do not race an in-flight permission prompt.
+  bool get isRequestingPermissions => _isRequestingPermissions;
+
   /// Refreshes [tz.local] from the OS timezone and returns the active IANA identifier,
   /// falling back safely to `'UTC'` if an OEM reports an unrecognized alias.
+  ///
+  /// Called during [init] on cold start, at the start of [NotificationScheduler.sync],
+  /// and before scheduling a 5-second test alert in [SettingsCubit.scheduleTestNotification].
   Future<String> refreshLocalTimezone() async {
     try {
       final tzInfo = await FlutterTimezone.getLocalTimezone(); // Native timezone metadata from OS.
@@ -30,7 +37,9 @@ class NotificationService {
     }
   }
 
-  /// Initializes the timezone database, sets local timezone, and initializes the notification plugin.
+  /// Initializes the timezone database, sets [tz.local], and initializes [FlutterLocalNotificationsPlugin].
+  ///
+  /// Called once from `main()` before `runApp()`.
   Future<void> init() async {
     tz.initializeTimeZones();
     await refreshLocalTimezone();
@@ -43,7 +52,11 @@ class NotificationService {
     await _plugin.initialize(settings: settings);
   }
 
-  /// Quietly checks if BOTH notification and exact alarm permissions are granted without prompting dialogs.
+  /// Quietly checks if BOTH notification (`POST_NOTIFICATIONS` / OS toggle) and exact-alarm
+  /// (`SCHEDULE_EXACT_ALARM`) permissions are granted without showing any OS dialog.
+  ///
+  /// Called on startup in [SettingsCubit._init], on app resume / location settle in
+  /// [SettingsCubit.scheduleNotifications], and before scheduling in [SettingsCubit.scheduleTestNotification].
   Future<bool> checkPermissions() async {
     final androidImplementation = _plugin
         .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
@@ -63,6 +76,9 @@ class NotificationService {
 
   /// Prompts the user with the system notification dialog, then redirects to the
   /// system "Alarms & reminders" settings page if exact alarms are not yet allowed.
+  ///
+  /// Guarded by [_isRequestingPermissions] so overlapping taps or resume events cannot race it.
+  /// Called only when the user taps a notification switch ON in [SettingsCubit._handleNotificationToggle].
   Future<bool> requestPermissions() async {
     if (_isRequestingPermissions) return false;
     _isRequestingPermissions = true;
@@ -96,14 +112,19 @@ class NotificationService {
   }
 
   /// Cancels all pending notifications whose IDs fall within `[startId]..[endId]` inclusive.
+  ///
+  /// Called by [NotificationScheduler._cancelAllScheduledRanges] when clearing prayer (`1000..1045`)
+  /// and Azkar (`2000..2014`) alarm slots before re-scheduling or disabling notifications.
   Future<void> cancelRange(int startId, int endId) async {
     for (int i = startId; i <= endId; i++) {
       await _plugin.cancel(id: i);
     }
   }
 
-  /// Single source of truth mapping [PrayerNotificationSound] to its dedicated Android
-  /// notification channel and raw audio resource (`null` defaults to system notification sound).
+  /// Maps [PrayerNotificationSound] to its dedicated Android notification channel and raw audio resource
+  /// (`null` uses the system default notification sound).
+  ///
+  /// Called internally by [showImmediate] and [scheduleZoned].
   NotificationDetails _buildNotificationDetails({PrayerNotificationSound? sound}) {
     final effectiveSound = sound ?? PrayerNotificationSound.systemDefault;
     final (channelId, channelName, rawResource) = switch (effectiveSound) {
@@ -140,6 +161,7 @@ class NotificationService {
   /// Immediately displays a notification under [id].
   ///
   /// Defaults to [PrayerNotificationSound.systemDefault] when [sound] is omitted or `null`.
+  /// Exposed as a utility for immediate alerts (not used by the 7-day background scheduler).
   Future<void> showImmediate({
     String? title,
     String? body,
@@ -150,9 +172,12 @@ class NotificationService {
     await _plugin.show(id: id, title: title, body: body, notificationDetails: details);
   }
 
-  /// Schedules a single notification for future local [time] under [id].
+  /// Schedules a single notification for future local [time] under [id] using `exactAllowWhileIdle`,
+  /// falling back to `inexactAllowWhileIdle` if `exact_alarms_not_permitted` is thrown.
   ///
   /// Defaults to [PrayerNotificationSound.systemDefault] when [sound] is omitted or `null`.
+  /// Called by [NotificationScheduler.sync] for the 7-day prayer/Azkar batch and by
+  /// [SettingsCubit.scheduleTestNotification] for the 5-second test alert (`id: 9999`).
   Future<void> scheduleZoned({
     String? title,
     String? body,

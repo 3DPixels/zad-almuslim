@@ -135,18 +135,17 @@ class _HomeAzkarGridState extends State<HomeAzkarGrid> with WidgetsBindingObserv
     if (_isNavigating) return;
     _isNavigating = true;
 
+    final route = MaterialPageRoute<int>(
+      builder: (_) => AzkarPage(
+        allSupplications: ZekrRepo.getAzkarByTime(card.duaTime),
+        title: card.title,
+        duaTime: card.duaTime,
+      ),
+    );
+
     final int? readInSession;
     try {
-      readInSession = await Navigator.push<int>(
-        context,
-        MaterialPageRoute(
-          builder: (_) => AzkarPage(
-            allSupplications: ZekrRepo.getAzkarByTime(card.duaTime),
-            title: card.title,
-            duaTime: card.duaTime,
-          ),
-        ),
-      );
+      readInSession = await Navigator.push<int>(context, route);
     } finally {
       _isNavigating = false;
     }
@@ -155,6 +154,12 @@ class _HomeAzkarGridState extends State<HomeAzkarGrid> with WidgetsBindingObserv
     setState(_refreshDailyProgress);
 
     if (readInSession != null && readInSession > 0) {
+      // Wait for AzkarPage's pop transition and Scaffold disposal to finish so the SnackBar
+      // anchors directly above MainPage's NavigationBar instead of starting over it and jumping up.
+      await route.completed;
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+
       final message = card.duaTime.canPersistDaily
           ? 'أحسنت! قرأت ${readInSession.toArabic()} ذكر وتم حفظ تقدمك'
           : 'أحسنت! قرأت ${readInSession.toArabic()} ذكر وتمت إضافتها لمجموعك';

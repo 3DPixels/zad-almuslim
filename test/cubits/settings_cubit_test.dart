@@ -11,9 +11,13 @@ import 'package:project_azkar/utils/enums.dart';
 class _StubNotificationService extends NotificationService {
   bool hasPermissions = true;
   bool grantOnRequest = true;
+  bool throwOnSchedule = false;
   int scheduledCount = 0;
   int cancelRangeCalls = 0;
+  int? lastScheduledId;
+  DateTime? lastScheduledTime;
   final List<PrayerNotificationSound?> scheduledSounds = [];
+  final List<(String?, PrayerNotificationSound?)> scheduledRecords = [];
 
   @override
   Future<String> refreshLocalTimezone() async => 'Africa/Cairo';
@@ -37,8 +41,14 @@ class _StubNotificationService extends NotificationService {
     required DateTime time,
     PrayerNotificationSound? sound,
   }) async {
+    if (throwOnSchedule) {
+      throw StateError('Simulated schedule failure');
+    }
     scheduledCount++;
+    lastScheduledId = id;
+    lastScheduledTime = time;
     scheduledSounds.add(sound);
+    scheduledRecords.add((title, sound));
   }
 }
 
@@ -66,7 +76,8 @@ void main() {
     );
   });
 
-  test('_init loads cached toggles and calculation method when permissions granted', () async {
+  test('_init loads cached toggles and calculation method when permissions and location exist', () async {
+    await CacheService.cacheUserLocation(cairo);
     await CacheService.cachePrayerToggle(true);
     await CacheService.cacheMorningNightAzkarToggle(true);
     await CacheService.cacheCalculationMethod(CalculationMethod.umm_al_qura);
@@ -74,6 +85,7 @@ void main() {
     final cubit = SettingsCubit(scheduler, notif);
     await cubit.scheduleNotifications(location: cairo);
 
+    expect(cubit.state.isBusy, isFalse);
     expect(cubit.state.prayerNotifications, isTrue);
     expect(cubit.state.morningNightAzkarNotifications, isTrue);
     expect(cubit.state.selectedCalculationMethod, CalculationMethod.umm_al_qura);
@@ -81,14 +93,15 @@ void main() {
     await cubit.close();
   });
 
-  test('_init disables cached toggles and cancels alarms if OS permissions were revoked', () async {
+  test('_init resets cached toggles to false when no location is cached even if permissions are granted', () async {
     await CacheService.cachePrayerToggle(true);
     await CacheService.cacheMorningNightAzkarToggle(true);
-    notif.hasPermissions = false;
+    notif.hasPermissions = true;
 
     final cubit = SettingsCubit(scheduler, notif);
-    await cubit.scheduleNotifications(location: cairo);
+    await cubit.scheduleNotifications(location: null);
 
+    expect(cubit.state.isBusy, isFalse);
     expect(cubit.state.prayerNotifications, isFalse);
     expect(cubit.state.morningNightAzkarNotifications, isFalse);
     expect(CacheService.getPrayerToggle(), isFalse);
@@ -98,16 +111,83 @@ void main() {
     await cubit.close();
   });
 
-  test('toggling notifications ON with null location is blocked', () async {
+  test('_init disables cached toggles and cancels alarms if OS permissions were revoked', () async {
+    await CacheService.cacheUserLocation(cairo);
+    await CacheService.cachePrayerToggle(true);
+    await CacheService.cacheMorningNightAzkarToggle(true);
+    notif.hasPermissions = false;
+
+    final cubit = SettingsCubit(scheduler, notif);
+    await cubit.scheduleNotifications(location: cairo);
+
+    expect(cubit.state.isBusy, isFalse);
+    expect(cubit.state.prayerNotifications, isFalse);
+    expect(cubit.state.morningNightAzkarNotifications, isFalse);
+    expect(CacheService.getPrayerToggle(), isFalse);
+    expect(CacheService.getMorningNightAzkarToggle(), isFalse);
+    expect(notif.cancelRangeCalls, greaterThanOrEqualTo(2));
+    expect(notif.scheduledCount, 0);
+    await cubit.close();
+  });
+
+  test('scheduleNotifications resets ON toggles when OS permissions are revoked on resume', () async {
+    final cubit = SettingsCubit(scheduler, notif);
+    await cubit.togglePrayerNotifications(true, location: cairo);
+    await cubit.toggleMorningNightAzkar(true, location: cairo);
+    expect(cubit.state.prayerNotifications, isTrue);
+    expect(cubit.state.morningNightAzkarNotifications, isTrue);
+
+    notif.hasPermissions = false;
+    notif.cancelRangeCalls = 0;
+    await cubit.scheduleNotifications(location: cairo);
+
+    expect(cubit.state.prayerNotifications, isFalse);
+    expect(cubit.state.morningNightAzkarNotifications, isFalse);
+    expect(CacheService.getPrayerToggle(), isFalse);
+    expect(CacheService.getMorningNightAzkarToggle(), isFalse);
+    expect(notif.cancelRangeCalls, greaterThanOrEqualTo(2));
+    await cubit.close();
+  });
+
+  test('toggling notifications ON with null location returns missingLocation', () async {
     final cubit = SettingsCubit(scheduler, notif);
 
     final prayerResult = await cubit.togglePrayerNotifications(true, location: null);
     final azkarResult = await cubit.toggleMorningNightAzkar(true, location: null);
 
-    expect(prayerResult, isFalse);
-    expect(azkarResult, isFalse);
+    expect(prayerResult, NotificationToggleResult.missingLocation);
+    expect(azkarResult, NotificationToggleResult.missingLocation);
     expect(cubit.state.prayerNotifications, isFalse);
     expect(cubit.state.morningNightAzkarNotifications, isFalse);
+    expect(cubit.state.isBusy, isFalse);
+    await cubit.close();
+  });
+
+  test('toggling notifications ON when permissions denied returns permissionDenied', () async {
+    notif.grantOnRequest = false;
+    final cubit = SettingsCubit(scheduler, notif);
+
+    final prayerResult = await cubit.togglePrayerNotifications(true, location: cairo);
+    final azkarResult = await cubit.toggleMorningNightAzkar(true, location: cairo);
+
+    expect(prayerResult, NotificationToggleResult.permissionDenied);
+    expect(azkarResult, NotificationToggleResult.permissionDenied);
+    expect(cubit.state.prayerNotifications, isFalse);
+    expect(cubit.state.morningNightAzkarNotifications, isFalse);
+    expect(cubit.state.isBusy, isFalse);
+    await cubit.close();
+  });
+
+  test('toggle rolls back state and cache and clears isBusy if scheduling throws', () async {
+    final cubit = SettingsCubit(scheduler, notif);
+    notif.throwOnSchedule = true;
+
+    final result = await cubit.togglePrayerNotifications(true, location: cairo);
+
+    expect(result, NotificationToggleResult.error);
+    expect(cubit.state.prayerNotifications, isFalse);
+    expect(CacheService.getPrayerToggle(), isFalse);
+    expect(cubit.state.isBusy, isFalse);
     await cubit.close();
   });
 
@@ -118,14 +198,34 @@ void main() {
     await cubit.toggleMorningNightAzkar(true, location: cairo);
     notif.scheduledCount = 0;
 
-    await cubit.togglePrayerNotifications(false, location: cairo);
+    final offResult = await cubit.togglePrayerNotifications(false, location: cairo);
 
+    expect(offResult, NotificationToggleResult.updated);
     expect(cubit.state.prayerNotifications, isFalse);
     expect(cubit.state.morningNightAzkarNotifications, isTrue);
     expect(CacheService.getPrayerToggle(), isFalse);
     expect(CacheService.getMorningNightAzkarToggle(), isTrue);
     // Re-synced 7 days * 2 azkar = 14
     expect(notif.scheduledCount, 14);
+    await cubit.close();
+  });
+
+  test('scheduleTestNotification schedules ID 9999 five seconds ahead with chosen prayer sound', () async {
+    final cubit = SettingsCubit(scheduler, notif);
+    await cubit.updatePrayerNotificationSound(PrayerNotificationSound.shortTakbeer, location: cairo);
+    notif.scheduledCount = 0;
+
+    final before = DateTime.now();
+    final ok = await cubit.scheduleTestNotification();
+    expect(ok, isTrue);
+    expect(notif.scheduledCount, 1);
+    expect(notif.lastScheduledId, SettingsCubit.testNotificationId);
+    expect(notif.scheduledSounds.single, PrayerNotificationSound.shortTakbeer);
+    expect(notif.lastScheduledTime!.difference(before).inSeconds, inInclusiveRange(4, 6));
+
+    notif.hasPermissions = false;
+    final denied = await cubit.scheduleTestNotification();
+    expect(denied, isFalse);
     await cubit.close();
   });
 
@@ -225,6 +325,7 @@ void main() {
     await cubit.togglePrayerNotifications(true, location: cairo);
     notif.scheduledCount = 0;
     notif.scheduledSounds.clear();
+    notif.scheduledRecords.clear();
 
     await cubit.updatePrayerNotificationSound(
       PrayerNotificationSound.shortTakbeer,
@@ -233,13 +334,17 @@ void main() {
     expect(cubit.state.prayerNotificationSound, PrayerNotificationSound.shortTakbeer);
     expect(CacheService.getPrayerNotificationSound(), PrayerNotificationSound.shortTakbeer);
     expect(notif.scheduledCount, 42);
-    expect(
-      notif.scheduledSounds.every((s) => s == PrayerNotificationSound.shortTakbeer),
-      isTrue,
-    );
+    // Sunrise ('الشروق') intentionally stays systemDefault since it is not an Adhan prayer.
+    final shortSunrise = notif.scheduledRecords.where((r) => r.$1 == 'الشروق');
+    final shortObligatory = notif.scheduledRecords.where((r) => r.$1 != 'الشروق');
+    expect(shortSunrise.length, 7);
+    expect(shortSunrise.every((r) => r.$2 == PrayerNotificationSound.systemDefault), isTrue);
+    expect(shortObligatory.length, 35);
+    expect(shortObligatory.every((r) => r.$2 == PrayerNotificationSound.shortTakbeer), isTrue);
 
     notif.scheduledCount = 0;
     notif.scheduledSounds.clear();
+    notif.scheduledRecords.clear();
     await cubit.updatePrayerNotificationSound(
       PrayerNotificationSound.fullAdhan,
       location: cairo,
@@ -247,10 +352,12 @@ void main() {
     expect(cubit.state.prayerNotificationSound, PrayerNotificationSound.fullAdhan);
     expect(CacheService.getPrayerNotificationSound(), PrayerNotificationSound.fullAdhan);
     expect(notif.scheduledCount, 42);
-    expect(
-      notif.scheduledSounds.every((s) => s == PrayerNotificationSound.fullAdhan),
-      isTrue,
-    );
+    final fullSunrise = notif.scheduledRecords.where((r) => r.$1 == 'الشروق');
+    final fullObligatory = notif.scheduledRecords.where((r) => r.$1 != 'الشروق');
+    expect(fullSunrise.length, 7);
+    expect(fullSunrise.every((r) => r.$2 == PrayerNotificationSound.systemDefault), isTrue);
+    expect(fullObligatory.length, 35);
+    expect(fullObligatory.every((r) => r.$2 == PrayerNotificationSound.fullAdhan), isTrue);
 
     await cubit.close();
   });

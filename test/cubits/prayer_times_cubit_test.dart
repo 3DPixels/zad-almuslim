@@ -520,4 +520,60 @@ void main() {
     expect(egyptianFajr, isNot(equals(karachiFajr)));
     await cubit.close();
   });
+
+  test('onAppResumed recovers from serviceDisabled once service is enabled even if permission is still denied', () async {
+    fakeLoc.serviceEnabled = false;
+    fakeLoc.checkPermResult = LocationPermission.denied;
+    fakeLoc.requestPermResult = LocationPermission.whileInUse;
+    fakeLoc.positionResult = _pos(30.0444, 31.2357);
+    fakeLoc.placemarkResult = const Placemark(
+      locality: 'القاهرة',
+      country: 'مصر',
+      isoCountryCode: 'EG',
+    );
+
+    final cubit = createCubit();
+    await cubit.useGpsLocation();
+    expect(cubit.state.locationStatus, LocationStatus.serviceDisabled);
+    expect(fakeLoc.requestPermissionCalls, 0);
+
+    // User turns Location Service ON in Settings and returns to app:
+    fakeLoc.serviceEnabled = true;
+    await cubit.onAppResumed();
+
+    expect(fakeLoc.requestPermissionCalls, 1);
+    expect(cubit.state.locationStatus, LocationStatus.success);
+    expect(cubit.state.location!.city, 'القاهرة');
+    await cubit.close();
+  });
+
+  test('onAppResumed stays at serviceDisabled if location service remains off', () async {
+    fakeLoc.serviceEnabled = false;
+    fakeLoc.checkPermResult = LocationPermission.denied;
+
+    final cubit = createCubit();
+    await cubit.useGpsLocation();
+    expect(cubit.state.locationStatus, LocationStatus.serviceDisabled);
+
+    await cubit.onAppResumed();
+
+    expect(fakeLoc.requestPermissionCalls, 0);
+    expect(cubit.state.locationStatus, LocationStatus.serviceDisabled);
+    await cubit.close();
+  });
+
+  test('onAppResumed does not auto-request permission while in awaitingSetup', () async {
+    fakeLoc.serviceEnabled = true;
+    fakeLoc.checkPermResult = LocationPermission.denied;
+
+    final cubit = createCubit();
+    await cubit.initialize();
+    expect(cubit.state.locationStatus, LocationStatus.awaitingSetup);
+
+    await cubit.onAppResumed();
+
+    expect(fakeLoc.requestPermissionCalls, 0);
+    expect(cubit.state.locationStatus, LocationStatus.awaitingSetup);
+    await cubit.close();
+  });
 }
