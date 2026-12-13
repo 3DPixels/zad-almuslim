@@ -276,7 +276,7 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
     required UserLocation? cached, // Previously saved location on disk, if any.
     required bool isNearCache, // True when live GPS is < 30 km from cached coordinates.
   }) {
-    // Case 1: Online reverse geocoding succeeded.
+    // Case 1: Online reverse geocoding returned at least one usable address field.
     if (place != null) {
       final String rawCity = (place.locality != null && place.locality!.trim().isNotEmpty)
           ? place.locality!
@@ -288,28 +288,48 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
           .replaceAll(_cityEdgeTrimRegex, '')
           .trim();
 
-      if (city.isEmpty) {
-        city = (cached != null && isNearCache) ? cached.city : 'موقعك الحالي';
-      }
-
-      final String country = (place.country != null && place.country!.trim().isNotEmpty)
-          ? place.country!.trim()
-          : ((cached != null && isNearCache) ? cached.country : 'غير معروف');
-
-      final rawCode = place.isoCountryCode?.trim();
-      final String? countryCode = (rawCode != null && rawCode.isNotEmpty)
+      final String rawCountry = place.country?.trim() ?? '';
+      final String? rawCode = place.isoCountryCode?.trim();
+      final String? normalizedCode = (rawCode != null && rawCode.isNotEmpty)
           ? rawCode.toUpperCase()
-          : ((cached != null && isNearCache) ? cached.countryCode : null);
+          : null;
 
-      final resolved = UserLocation(
-        latitude: position.latitude,
-        longitude: position.longitude,
-        city: city,
-        country: country,
-        countryCode: countryCode,
-        source: LocationSource.gps,
-      ); // Live GPS location ready to persist.
-      return (location: resolved, shouldCache: true);
+      // If the geocoder returned a completely empty Placemark, fall through to the offline
+      // fallback chain (nearby cache -> nearest preset city -> non-cached placeholder) so good
+      // cached cities on disk are never overwritten.
+      if (city.isNotEmpty || rawCountry.isNotEmpty || normalizedCode != null) {
+        final nearestFallback = (city.isEmpty || rawCountry.isEmpty || normalizedCode == null) &&
+                !(cached != null && isNearCache)
+            ? PresetLocationsRepo.findNearestCity(position.latitude, position.longitude)
+            : null;
+
+        if (city.isEmpty) {
+          city = (cached != null && isNearCache)
+              ? cached.city
+              : (nearestFallback?.city.nameAr ?? 'موقعك الحالي');
+        }
+
+        final String country = rawCountry.isNotEmpty
+            ? rawCountry
+            : ((cached != null && isNearCache)
+                  ? cached.country
+                  : (nearestFallback?.country.nameAr ?? 'غير معروف'));
+
+        final String? countryCode =
+            normalizedCode ??
+            ((cached != null && isNearCache) ? cached.countryCode : nearestFallback?.country.code);
+
+        final hasKnownPlace = city != 'موقعك الحالي' || country != 'غير معروف';
+        final resolved = UserLocation(
+          latitude: position.latitude,
+          longitude: position.longitude,
+          city: city,
+          country: country,
+          countryCode: countryCode,
+          source: LocationSource.gps,
+        ); // Live GPS location ready to persist when at least city or country is known.
+        return (location: resolved, shouldCache: hasKnownPlace);
+      }
     }
 
     // Case 2: Offline, but user is still within 30 km of cached spot -> preserve known names & countryCode.

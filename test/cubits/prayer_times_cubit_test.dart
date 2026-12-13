@@ -638,4 +638,36 @@ void main() {
     await sub.cancel();
     await cubit.close();
   });
+
+  test('sparse online Placemark falls back to nearest preset or preserves cache without overwriting', () async {
+    await CacheService.cacheUserLocation(
+      const UserLocation(
+        latitude: 30.0444,
+        longitude: 31.2357,
+        city: 'القاهرة',
+        country: 'مصر',
+        countryCode: 'EG',
+        source: LocationSource.gps,
+      ),
+    );
+
+    final cubit = createCubit();
+    // 1. Empty Placemark near Alexandria (>30km from Cairo, within 100km of preset): uses Alexandria.
+    fakeLoc.positionResult = _pos(31.2001, 29.9187);
+    fakeLoc.placemarkResult = const Placemark();
+    await cubit.initialize();
+    expect(cubit.state.location!.city, 'الإسكندرية');
+    expect(cubit.state.location!.country, 'مصر');
+    expect(cubit.state.location!.countryCode, 'EG');
+    expect(CacheService.getUserLocation()!.city, 'الإسكندرية');
+
+    // 2. Empty Placemark far from any preset (ocean 0,0): does NOT overwrite cached Alexandria.
+    fakeLoc.positionResult = _pos(0.0, 0.0);
+    fakeLoc.placemarkResult = const Placemark();
+    await cubit.refreshLocation();
+    expect(cubit.state.location!.city, 'موقعك الحالي');
+    expect(cubit.state.location!.country, 'غير معروف');
+    expect(CacheService.getUserLocation()!.city, 'الإسكندرية');
+    await cubit.close();
+  });
 }

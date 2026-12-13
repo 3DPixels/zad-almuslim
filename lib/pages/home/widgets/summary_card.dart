@@ -46,6 +46,15 @@ class _SummaryCardState extends State<SummaryCard> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    final initialIndex = context.read<PrayerTimesCubit>().state.currentPrayerIndex;
+    if (initialIndex != -1) {
+      _scrollToCurrentPrayer(initialIndex);
+    }
+  }
+
+  @override
   void dispose() {
     _scrollController.dispose();
     super.dispose();
@@ -71,12 +80,12 @@ class _SummaryCardState extends State<SummaryCard> {
       (SettingsCubit cubit) => cubit.state.hijriOffset,
     );
 
-    return BlocBuilder<PrayerTimesCubit, PrayerTimesState>(
+    return BlocConsumer<PrayerTimesCubit, PrayerTimesState>(
+      listenWhen: (previous, current) =>
+          current.currentPrayerIndex != -1 &&
+          previous.currentPrayerIndex != current.currentPrayerIndex,
+      listener: (context, state) => _scrollToCurrentPrayer(state.currentPrayerIndex),
       builder: (context, state) {
-        if (state.currentPrayerIndex != -1) {
-          _scrollToCurrentPrayer(state.currentPrayerIndex);
-        }
-
         final locationStyle = Theme.of(context).textTheme.titleLarge?.copyWith(
           color: Theme.of(context).colorScheme.primary,
           fontSize: 22 * fontMultiplier,

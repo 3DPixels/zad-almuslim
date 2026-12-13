@@ -30,6 +30,7 @@ class _PrayerSoundDialogState extends State<PrayerSoundDialog> with WidgetsBindi
   late PrayerNotificationSound _selectedSound;
   PrayerNotificationSound? _previewingSound;
   bool _hasStartedPreview = false;
+  int _previewRequestId = 0;
 
   @override
   void initState() {
@@ -47,6 +48,7 @@ class _PrayerSoundDialogState extends State<PrayerSoundDialog> with WidgetsBindi
   }
 
   void _stopPreview() {
+    _previewRequestId++;
     if (_hasStartedPreview) {
       _hasStartedPreview = false;
       unawaited(_audioService.stop());
@@ -63,12 +65,13 @@ class _PrayerSoundDialogState extends State<PrayerSoundDialog> with WidgetsBindi
       return;
     }
 
+    final requestId = ++_previewRequestId;
     _hasStartedPreview = true;
     setState(() => _previewingSound = sound);
     unawaited(
       _audioService.playAsset(assetPath).then((started) {
-        // Hide the visualizer if loading failed while this option was still active.
-        if (!started && mounted && _previewingSound == sound) {
+        // Hide the visualizer only if this exact preview request failed (not a superseded one).
+        if (!started && mounted && requestId == _previewRequestId) {
           setState(() => _previewingSound = null);
         }
       }),

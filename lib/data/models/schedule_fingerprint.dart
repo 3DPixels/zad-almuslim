@@ -129,7 +129,8 @@ class ScheduleFingerprint extends Equatable {
     if (this.prayersEnabled != prayersEnabled) return false;
     if (this.azkarEnabled != azkarEnabled) return false;
     if (this.hijriOffset != hijriOffset) return false;
-    if (this.prayerSoundName != prayerSoundName) return false;
+    // Prayer notification sound only affects prayer alarms; Azkar alarms always use systemDefault.
+    if (prayersEnabled && this.prayerSoundName != prayerSoundName) return false;
 
     // Parse the saved calendar date string; bail out if unparseable.
     final parsedLastDate = DateTime.tryParse(lastScheduledDate); // Local midnight of the last scheduled day.

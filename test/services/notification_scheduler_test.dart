@@ -417,4 +417,26 @@ void main() {
     expect(fakeNotif.scheduled.length, 56);
     expect(CacheService.getScheduleFingerprint(), isNotNull);
   });
+
+  test('changing prayerSound does not invalidate an Azkar-only ScheduleFingerprint', () async {
+    await scheduler.sync(
+      location: cairoLocation,
+      selectedMethod: null,
+      enablePrayers: false,
+      enableAzkar: true,
+      prayerSound: PrayerNotificationSound.systemDefault,
+    );
+    expect(fakeNotif.scheduled.length, 14);
+
+    fakeNotif.resetLogs();
+    await scheduler.sync(
+      location: cairoLocation,
+      selectedMethod: null,
+      enablePrayers: false,
+      enableAzkar: true,
+      prayerSound: PrayerNotificationSound.fullAdhan,
+    );
+    expect(fakeNotif.scheduled, isEmpty);
+    expect(fakeNotif.cancelAllPendingCalls, 0);
+  });
 }

@@ -155,11 +155,16 @@ class _HomePageState extends State<HomePage>
     super.dispose();
   }
 
+  Future<void> _handleAppResumed() async {
+    await context.read<PrayerTimesCubit>().onAppResumed();
+    if (!mounted) return;
+    _syncNotificationsIfSettled();
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      context.read<PrayerTimesCubit>().onAppResumed();
-      _syncNotificationsIfSettled();
+      _handleAppResumed();
     }
   }
 

@@ -37,7 +37,12 @@ class _TimeRemainingContainerState extends State<TimeRemainingContainer> {
         widget.isPostAdhan != oldWidget.isPostAdhan) {
       _completionNotified = false;
       _updateDuration();
-      if (widget.targetTime != null && _timer == null) _startTimer();
+      if (widget.targetTime == null) {
+        _timer?.cancel();
+        _timer = null;
+      } else if (_timer == null) {
+        _startTimer();
+      }
     }
   }
 

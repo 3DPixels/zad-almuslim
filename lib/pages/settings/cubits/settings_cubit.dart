@@ -29,10 +29,18 @@ class SettingsCubit extends Cubit<SettingsState> {
   /// so early `scheduleNotifications()` calls never read uninitialized default `false` state.
   final Completer<void> _initCompleter = Completer<void>();
 
-  /// Creates the cubit (via `BlocProvider(lazy: false)` in `main()`) and immediately
-  /// starts [_init] so settings are hydrated before HomePage settles.
+  /// Creates the cubit (via `BlocProvider(lazy: false)` in `main()`), immediately hydrates
+  /// synchronous preferences from [CacheService] so Frame 1 never flickers, and starts [_init]
+  /// to verify notification permissions and location invariants.
   SettingsCubit(this._scheduler, this._notificationService)
-    : super(const SettingsState(isBusy: true)) {
+    : super(
+        SettingsState(
+          selectedCalculationMethod: CacheService.getCalculationMethod(),
+          hijriOffset: CacheService.getHijriOffset(),
+          prayerNotificationSound: CacheService.getPrayerNotificationSound(),
+          isBusy: true,
+        ),
+      ) {
     _init();
   }
 
@@ -41,17 +49,14 @@ class SettingsCubit extends Cubit<SettingsState> {
     if (!isClosed) emit(newState);
   }
 
-  /// Hydrates toggles, calculation method, Hijri offset, and prayer sound from [CacheService],
-  /// resetting toggles to `false` if OS permissions are revoked or no location is cached.
+  /// Hydrates notification toggles from [CacheService], resetting them to `false` if OS
+  /// permissions are revoked or no location is cached.
   ///
   /// Called once from the [SettingsCubit] constructor at app startup.
   Future<void> _init() async {
     try {
       bool isPrayersOn = CacheService.getPrayerToggle();
       bool isMorningNightOn = CacheService.getMorningNightAzkarToggle();
-      final savedMethod = CacheService.getCalculationMethod();
-      final savedHijriOffset = CacheService.getHijriOffset();
-      final savedPrayerSound = CacheService.getPrayerNotificationSound();
 
       // Enforce both invariants on startup: toggles can stay ON only if a location is saved AND
       // OS permissions are granted. Prevents restored/uncached toggles from starting ON on first
@@ -76,12 +81,9 @@ class SettingsCubit extends Cubit<SettingsState> {
       }
 
       _safeEmit(
-        SettingsState(
+        state.copyWith(
           prayerNotifications: isPrayersOn,
           morningNightAzkarNotifications: isMorningNightOn,
-          selectedCalculationMethod: savedMethod,
-          hijriOffset: savedHijriOffset,
-          prayerNotificationSound: savedPrayerSound,
           isBusy: false,
         ),
       );
@@ -247,11 +249,11 @@ class SettingsCubit extends Cubit<SettingsState> {
   /// prayer sound so users on restrictive OEMs (e.g., Honor/Samsung) can verify background delivery.
   ///
   /// Called when tapping "اختبار الإشعار (بعد ٥ ثوانٍ)" in `SettingsDialogs.showNotificationTroubleshooting`.
-  Future<bool> scheduleTestNotification() async {
+  Future<TestNotificationResult> scheduleTestNotification() async {
     await _initCompleter.future;
     try {
       final hasPermissions = await _notificationService.checkPermissions();
-      if (!hasPermissions) return false;
+      if (!hasPermissions) return TestNotificationResult.permissionDenied;
 
       await _notificationService.refreshLocalTimezone();
       await _notificationService.scheduleZoned(
@@ -261,9 +263,9 @@ class SettingsCubit extends Cubit<SettingsState> {
         time: DateTime.now().add(const Duration(seconds: 5)),
         sound: state.prayerNotificationSound,
       );
-      return true;
+      return TestNotificationResult.scheduled;
     } catch (_) {
-      return false;
+      return TestNotificationResult.error;
     }
   }
 

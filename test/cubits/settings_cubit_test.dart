@@ -210,14 +210,14 @@ void main() {
     await cubit.close();
   });
 
-  test('scheduleTestNotification schedules ID 9999 five seconds ahead with chosen prayer sound', () async {
+  test('scheduleTestNotification distinguishes scheduled, permissionDenied, and platform error', () async {
     final cubit = SettingsCubit(scheduler, notif);
     await cubit.updatePrayerNotificationSound(PrayerNotificationSound.shortTakbeer, location: cairo);
     notif.scheduledCount = 0;
 
     final before = DateTime.now();
     final ok = await cubit.scheduleTestNotification();
-    expect(ok, isTrue);
+    expect(ok, TestNotificationResult.scheduled);
     expect(notif.scheduledCount, 1);
     expect(notif.lastScheduledId, SettingsCubit.testNotificationId);
     expect(notif.scheduledSounds.single, PrayerNotificationSound.shortTakbeer);
@@ -225,7 +225,12 @@ void main() {
 
     notif.hasPermissions = false;
     final denied = await cubit.scheduleTestNotification();
-    expect(denied, isFalse);
+    expect(denied, TestNotificationResult.permissionDenied);
+
+    notif.hasPermissions = true;
+    notif.throwOnSchedule = true;
+    final error = await cubit.scheduleTestNotification();
+    expect(error, TestNotificationResult.error);
     await cubit.close();
   });
 
@@ -402,6 +407,27 @@ void main() {
     await cubit.scheduleNotifications(location: cairo);
     expect(notif.scheduledCount, 42);
     expect(CacheService.getScheduleFingerprint(), isNotNull);
+    await cubit.close();
+  });
+
+  test('constructor hydrates calculation method, Hijri offset, and sound synchronously before _init completes', () async {
+    await CacheService.cacheCalculationMethod(CalculationMethod.karachi);
+    await CacheService.cacheHijriOffset(2);
+    await CacheService.cachePrayerNotificationSound(PrayerNotificationSound.fullAdhan);
+
+    final cubit = SettingsCubit(scheduler, notif);
+
+    // Immediately readable on Frame 1 before async _init() finishes.
+    expect(cubit.state.selectedCalculationMethod, CalculationMethod.karachi);
+    expect(cubit.state.hijriOffset, 2);
+    expect(cubit.state.prayerNotificationSound, PrayerNotificationSound.fullAdhan);
+    expect(cubit.state.isBusy, isTrue);
+
+    await cubit.scheduleNotifications(location: null);
+    expect(cubit.state.isBusy, isFalse);
+    expect(cubit.state.selectedCalculationMethod, CalculationMethod.karachi);
+    expect(cubit.state.hijriOffset, 2);
+    expect(cubit.state.prayerNotificationSound, PrayerNotificationSound.fullAdhan);
     await cubit.close();
   });
 }

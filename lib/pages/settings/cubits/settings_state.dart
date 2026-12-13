@@ -10,6 +10,9 @@ enum NotificationToggleResult {
   error,
 }
 
+/// Outcome returned when scheduling the 5-second troubleshooting test notification.
+enum TestNotificationResult { scheduled, permissionDenied, error }
+
 /// Immutable state managed by [SettingsCubit] for notification toggles, calculation method,
 /// Hijri offset, prayer notification sound, and busy state during hydration/scheduling.
 class SettingsState extends Equatable {

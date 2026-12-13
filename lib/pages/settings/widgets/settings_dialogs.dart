@@ -147,12 +147,12 @@ sealed class SettingsDialogs {
                   // Capture messenger and cubit synchronously before awaiting so closing the dialog stays safe.
                   final messenger = ScaffoldMessenger.of(context);
                   final settingsCubit = context.read<SettingsCubit>();
-                  final scheduled = await settingsCubit.scheduleTestNotification();
+                  final result = await settingsCubit.scheduleTestNotification();
 
                   if (dialogContext.mounted) {
                     Navigator.pop(dialogContext);
                   }
-                  if (scheduled) {
+                  if (result == TestNotificationResult.scheduled) {
                     AppSnackBar.show(
                       messenger: messenger,
                       message: 'سيصل إشعار تجريبي خلال ٥ ثوانٍ (يمكنك إغلاق الشاشة للاختبار)',
@@ -160,8 +160,15 @@ sealed class SettingsDialogs {
                       iconColor: AppColors.primary,
                       duration: const Duration(seconds: 4),
                     );
-                  } else if (context.mounted) {
+                  } else if (result == TestNotificationResult.permissionDenied && context.mounted) {
                     await showNotificationPermissionRequired(context);
+                  } else if (result == TestNotificationResult.error) {
+                    AppSnackBar.show(
+                      messenger: messenger,
+                      message: 'تعذر جدولة الإشعار التجريبي، يرجى المحاولة مرة أخرى',
+                      icon: Icons.error_outline_rounded,
+                      iconColor: Colors.orange,
+                    );
                   }
                 },
                 icon: const Icon(Icons.notifications_active_outlined, size: 18),
