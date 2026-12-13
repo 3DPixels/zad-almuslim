@@ -20,18 +20,33 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage>
     with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
-  BuildContext? _welcomeDialogContext;
+  bool _isLocationDialogOpen = false;
 
   // Setting this to true tells Flutter not to destroy the widget
   @override
   bool get wantKeepAlive => true;
 
-  void _dismissWelcomeDialogIfOpen() {
-    final dialogContext = _welcomeDialogContext;
-    if (dialogContext != null && dialogContext.mounted) {
-      _welcomeDialogContext = null;
-      Navigator.of(dialogContext).pop();
+  void _dismissLocationDialogIfOpen() {
+    if (_isLocationDialogOpen && mounted && Navigator.of(context).canPop()) {
+      _isLocationDialogOpen = false;
+      Navigator.of(context).pop();
     }
+  }
+
+  void _showPermissionDialog({
+    required String title,
+    required String content,
+    bool isPermanent = false,
+    bool isServiceDisabled = false,
+  }) {
+    _isLocationDialogOpen = true;
+    PermissionDialog.show(
+      context,
+      title: title,
+      content: content,
+      isPermanent: isPermanent,
+      isServiceDisabled: isServiceDisabled,
+    ).whenComplete(() => _isLocationDialogOpen = false);
   }
 
   /// We call this function because the home bloc listener might not
@@ -60,65 +75,68 @@ class _HomePageState extends State<HomePage>
 
     CacheService.cacheLocationPromptSeen(true);
 
+    _isLocationDialogOpen = true;
     showDialog<void>(
       context: context,
-      builder: (dialogContext) {
-        _welcomeDialogContext = dialogContext;
-        return AppDialog(
-          icon: Icons.location_on_outlined,
-          iconColor: AppColors.primary,
-          title: 'تحديد موقعك لمواقيت الصلاة',
-          content:
-              'لحساب مواقيت الصلاة بدقة وتفعيل تنبيهات الأذان، يمكنك السماح بتحديد موقعك تلقائياً أو اختيار مدينتك يدوياً.\n\nيُحفظ موقعك على جهازك فقط ولا يُرسل لأي خادم خارجي.',
-          actions: [
-            TextButton(
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('لاحقاً', style: TextStyle(color: AppColors.hint)),
+      builder: (dialogContext) => AppDialog(
+        icon: Icons.location_on_outlined,
+        iconColor: AppColors.primary,
+        title: 'تحديد موقعك لمواقيت الصلاة',
+        content:
+            'لحساب مواقيت الصلاة بدقة وتفعيل تنبيهات الأذان، يمكنك السماح بتحديد موقعك تلقائياً أو اختيار مدينتك يدوياً.\n\nيُحفظ موقعك على جهازك فقط ولا يُرسل لأي خادم خارجي.',
+        actions: [
+          TextButton(
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            TextButton.icon(
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                if (mounted) {
-                  LocationPickerSheet.show(context);
-                }
-              },
-              icon: const Icon(
-                Icons.edit_location_alt_outlined,
-                size: 16,
-                color: AppColors.primary,
-              ),
-              label: const Text('اختيار يدوياً', style: TextStyle(color: AppColors.primary)),
+            onPressed: () {
+              _isLocationDialogOpen = false;
+              Navigator.of(dialogContext).pop();
+            },
+            child: const Text('لاحقاً', style: TextStyle(color: AppColors.hint)),
+          ),
+          TextButton.icon(
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.black,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                if (mounted) {
-                  context.read<PrayerTimesCubit>().useGpsLocation();
-                }
-              },
-              child: const Text('تحديد عبر GPS'),
+            onPressed: () {
+              _isLocationDialogOpen = false;
+              Navigator.of(dialogContext).pop();
+              if (mounted) {
+                LocationPickerSheet.show(context);
+              }
+            },
+            icon: const Icon(
+              Icons.edit_location_alt_outlined,
+              size: 16,
+              color: AppColors.primary,
             ),
-          ],
-        );
-      },
-    ).whenComplete(() => _welcomeDialogContext = null);
+            label: const Text('اختيار يدوياً', style: TextStyle(color: AppColors.primary)),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.black,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: () {
+              _isLocationDialogOpen = false;
+              Navigator.of(dialogContext).pop();
+              if (mounted) {
+                context.read<PrayerTimesCubit>().useGpsLocation();
+              }
+            },
+            child: const Text('تحديد عبر GPS'),
+          ),
+        ],
+      ),
+    ).whenComplete(() => _isLocationDialogOpen = false);
   }
 
   @override
@@ -154,30 +172,25 @@ class _HomePageState extends State<HomePage>
         BlocListener<PrayerTimesCubit, PrayerTimesState>(
           listenWhen: (previous, current) => previous.locationStatus != current.locationStatus,
           listener: (context, state) {
-            if (state.locationStatus != LocationStatus.awaitingSetup) {
-              _dismissWelcomeDialogIfOpen();
-            }
+            _dismissLocationDialogIfOpen();
 
             if (state.location?.source == LocationSource.manual) return;
 
             if (state.locationStatus == LocationStatus.awaitingSetup) {
               _maybeShowWelcomeLocationDialog();
             } else if (state.locationStatus == LocationStatus.serviceDisabled) {
-              PermissionDialog.show(
-                context,
+              _showPermissionDialog(
                 title: 'خدمة الموقع معطلة',
                 content: 'يرجى تفعيل خدمة الموقع.',
                 isServiceDisabled: true,
               );
             } else if (state.locationStatus == LocationStatus.permissionDenied) {
-              PermissionDialog.show(
-                context,
+              _showPermissionDialog(
                 title: 'صلاحية مطلوبة',
                 content: 'التطبيق يحتاج إلى صلاحية الموقع.',
               );
             } else if (state.locationStatus == LocationStatus.permissionPermanentlyDenied) {
-              PermissionDialog.show(
-                context,
+              _showPermissionDialog(
                 title: 'صلاحية مرفوضة نهائياً',
                 content:
                     'تم رفض صلاحية الموقع نهائياً. يمكنك تفعيلها من الإعدادات أو اختيار مدينتك يدوياً.',
@@ -203,7 +216,7 @@ class _HomePageState extends State<HomePage>
           listener: (context, state) {
             context.read<SettingsCubit>().scheduleNotifications(
               location: state.location,
-              force: state.isManualRefresh,
+              force: state.isManualRefresh && state.locationStatus == LocationStatus.success,
             );
           },
         ),

@@ -26,6 +26,8 @@ class _FakeNotificationService extends NotificationService {
   final List<_ScheduledEntry> scheduled = [];
   int cancelAllPendingCalls = 0;
   Duration artificialDelay = Duration.zero;
+  int? throwOnScheduleCallNumber;
+  int _scheduleAttempts = 0;
 
   @override
   Future<String> refreshLocalTimezone() async => fakeTimezone;
@@ -49,6 +51,10 @@ class _FakeNotificationService extends NotificationService {
     required DateTime time,
     PrayerNotificationSound? sound,
   }) async {
+    _scheduleAttempts++;
+    if (throwOnScheduleCallNumber != null && _scheduleAttempts == throwOnScheduleCallNumber) {
+      throw StateError('Simulated mid-batch schedule failure');
+    }
     if (artificialDelay > Duration.zero) {
       await Future<void>.delayed(artificialDelay);
     }
@@ -58,6 +64,7 @@ class _FakeNotificationService extends NotificationService {
   void resetLogs() {
     scheduled.clear();
     cancelAllPendingCalls = 0;
+    _scheduleAttempts = 0;
   }
 }
 
@@ -372,5 +379,42 @@ void main() {
     expect(updatedSunrise.every((e) => e.sound == PrayerNotificationSound.systemDefault), isTrue);
     expect(updatedObligatory.length, 35);
     expect(updatedObligatory.every((e) => e.sound == PrayerNotificationSound.fullAdhan), isTrue);
+  });
+
+  test('mid-batch scheduling failure clears stale ScheduleFingerprint so next sync self-heals', () async {
+    await scheduler.sync(
+      location: cairoLocation,
+      selectedMethod: null,
+      enablePrayers: true,
+      enableAzkar: true,
+    );
+    expect(CacheService.getScheduleFingerprint(), isNotNull);
+
+    fakeNotif.resetLogs();
+    fakeNotif.throwOnScheduleCallNumber = 3;
+
+    await expectLater(
+      scheduler.sync(
+        location: cairoLocation,
+        selectedMethod: null,
+        enablePrayers: true,
+        enableAzkar: true,
+        force: true,
+      ),
+      throwsA(isA<StateError>()),
+    );
+    expect(CacheService.getScheduleFingerprint(), isNull);
+
+    // Subsequent non-forced sync sees missing fingerprint and rebuilds the full batch.
+    fakeNotif.resetLogs();
+    fakeNotif.throwOnScheduleCallNumber = null;
+    await scheduler.sync(
+      location: cairoLocation,
+      selectedMethod: null,
+      enablePrayers: true,
+      enableAzkar: true,
+    );
+    expect(fakeNotif.scheduled.length, 56);
+    expect(CacheService.getScheduleFingerprint(), isNotNull);
   });
 }

@@ -361,4 +361,47 @@ void main() {
 
     await cubit.close();
   });
+
+  test('fresh install and OFF toggles perform zero cancel or schedule calls on startup and resume', () async {
+    // 1. Fresh install with permissions denied and no location.
+    notif.hasPermissions = false;
+    final freshCubit = SettingsCubit(scheduler, notif);
+    await freshCubit.scheduleNotifications(location: null);
+    expect(notif.cancelAllPendingCalls, 0);
+    expect(notif.scheduledCount, 0);
+    await freshCubit.close();
+
+    // 2. Android <= 12 scenario: permissions pre-granted + location cached, both toggles OFF.
+    await CacheService.cacheUserLocation(cairo);
+    notif.hasPermissions = true;
+    final offCubit = SettingsCubit(scheduler, notif);
+    await offCubit.scheduleNotifications(location: cairo);
+    await offCubit.scheduleNotifications(location: cairo);
+    expect(notif.cancelAllPendingCalls, 0);
+    expect(notif.scheduledCount, 0);
+    await offCubit.close();
+  });
+
+  test('rollback after scheduling failure clears fingerprint so next resume rebuilds active alarms', () async {
+    final cubit = SettingsCubit(scheduler, notif);
+    await cubit.togglePrayerNotifications(true, location: cairo);
+    expect(notif.scheduledCount, 42);
+    expect(CacheService.getScheduleFingerprint(), isNotNull);
+
+    // Enabling Azkar fails mid-sync after alarms were cancelled; Azkar rolls back while Prayer stays ON.
+    notif.scheduledCount = 0;
+    notif.throwOnSchedule = true;
+    final result = await cubit.toggleMorningNightAzkar(true, location: cairo);
+    expect(result, NotificationToggleResult.error);
+    expect(cubit.state.prayerNotifications, isTrue);
+    expect(cubit.state.morningNightAzkarNotifications, isFalse);
+    expect(CacheService.getScheduleFingerprint(), isNull);
+
+    // Next non-forced scheduleNotifications (e.g. app resume) rebuilds Prayer alarms cleanly.
+    notif.throwOnSchedule = false;
+    await cubit.scheduleNotifications(location: cairo);
+    expect(notif.scheduledCount, 42);
+    expect(CacheService.getScheduleFingerprint(), isNotNull);
+    await cubit.close();
+  });
 }

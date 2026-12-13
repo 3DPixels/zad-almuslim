@@ -118,8 +118,10 @@ class NotificationScheduler {
         }
       }
 
-      // 4. Clear pending alarms before writing the new 7-day batch so no stale alarms survive.
+      // 4. Clear pending alarms AND existing fingerprint before writing the new 7-day batch so
+      // no stale alarms survive and a mid-batch scheduling error never leaves a valid fingerprint.
       await _notificationService.cancelAllPendingNotifications();
+      await CacheService.clearScheduleFingerprint();
 
       int prayerIdCounter = prayerIdStart;
       int azkarIdCounter = azkarIdStart;

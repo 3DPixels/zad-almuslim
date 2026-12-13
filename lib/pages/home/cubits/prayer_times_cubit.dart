@@ -145,10 +145,11 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
     // Guard against duplicate overlapping GPS requests.
     if (_isFetching) return LocationStatus.loading;
 
-    // Register a new fetch generation token and record start time for stall detection.
+    // Register a new fetch generation token; stall timer starts only once GPS acquisition begins
+    // so slow user responses on OS permission prompts are never mistaken for stalled GPS calls.
     final int token = ++_fetchToken;
     _isFetching = true;
-    _fetchStartedAt = _nowProvider();
+    _fetchStartedAt = null;
 
     // Local helper to emit either a preserved manual success state or the raw GPS failure status.
     LocationStatus emitFailure(
@@ -157,7 +158,7 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
       if (preserveManualOnFailure && state.location?.source == LocationSource.manual) {
         _safeEmit(state.copyWith(locationStatus: LocationStatus.success, isManualRefresh: false));
       } else {
-        _safeEmit(state.copyWith(locationStatus: failureStatus));
+        _safeEmit(state.copyWith(locationStatus: failureStatus, isManualRefresh: false));
       }
       return failureStatus;
     }
@@ -188,6 +189,9 @@ class PrayerTimesCubit extends Cubit<PrayerTimesState> {
       if (permission == LocationPermission.deniedForever) {
         return emitFailure(LocationStatus.permissionPermanentlyDenied);
       }
+
+      // Start stall-detection clock only for actual GPS/geocoding I/O (after OS permission dialogs).
+      _fetchStartedAt = _nowProvider();
 
       // Fetch GPS coordinates (pair manual pull-to-refresh with a 900ms min spinner duration).
       final Position? position; // Resolved GPS coordinates, or null on timeout/failure.

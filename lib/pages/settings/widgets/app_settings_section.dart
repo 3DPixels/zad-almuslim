@@ -102,8 +102,9 @@ class AppSettingsSection extends StatelessWidget {
                   isPrayer: true,
                 ),
         ),
-        // Prayer Notification Sound Dialog
+        // Prayer Notification Sound Dialog (locked while busy so sound changes never race a toggle)
         ListTile(
+          enabled: !settingsState.isBusy,
           title: const Text(
             'صوت إشعارات الصلاة',
             style: TextStyle(fontWeight: FontWeight.w600),
@@ -113,7 +114,7 @@ class AppSettingsSection extends StatelessWidget {
             style: const TextStyle(fontSize: 12, color: AppColors.hint),
           ),
           trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
-          onTap: () => PrayerSoundDialog.show(context),
+          onTap: settingsState.isBusy ? null : () => PrayerSoundDialog.show(context),
         ),
         // Morning & Night Azkar Notifications
         SwitchListTile.adaptive(
@@ -190,18 +191,20 @@ class AppSettingsSection extends StatelessWidget {
           trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
           onTap: () => LocationPickerSheet.show(context),
         ),
-        // Calculation Method
+        // Calculation Method (locked while busy so method changes never race a toggle)
         ListTile(
+          enabled: !settingsState.isBusy,
           title: const Text('طريقة الحساب', style: TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(
             _calculationSubtitle(settingsState, location),
             style: const TextStyle(fontSize: 12, color: AppColors.hint),
           ),
           trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
-          onTap: () => CalculationMethodDialog.show(context),
+          onTap: settingsState.isBusy ? null : () => CalculationMethodDialog.show(context),
         ),
-        // Hijri Offset
+        // Hijri Offset (locked while busy so offset changes never race a toggle)
         ListTile(
+          enabled: !settingsState.isBusy,
           title: const Text(
             'تعديل التاريخ الهجري',
             style: TextStyle(fontWeight: FontWeight.w600),
@@ -211,7 +214,7 @@ class AppSettingsSection extends StatelessWidget {
             style: const TextStyle(fontSize: 12, color: AppColors.hint),
           ),
           trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
-          onTap: () => HijriOffsetDialog.show(context),
+          onTap: settingsState.isBusy ? null : () => HijriOffsetDialog.show(context),
         ),
       ],
     );

@@ -19,6 +19,7 @@ class _FakeLocationService extends LocationService {
   Placemark? placemarkResult;
 
   Completer<Position?>? pendingPositionCompleter;
+  Completer<LocationPermission>? pendingPermissionCompleter;
   int getCurrentPositionCalls = 0;
   int requestPermissionCalls = 0;
   bool throwOnCheckPermission = false;
@@ -39,6 +40,9 @@ class _FakeLocationService extends LocationService {
   @override
   Future<LocationPermission> requestPermission() async {
     requestPermissionCalls++;
+    if (pendingPermissionCompleter != null) {
+      return pendingPermissionCompleter!.future;
+    }
     return requestPermResult;
   }
 
@@ -573,6 +577,65 @@ void main() {
 
     expect(fakeLoc.requestPermissionCalls, 0);
     expect(cubit.state.locationStatus, LocationStatus.awaitingSetup);
+    await cubit.close();
+  });
+
+  test('onAppResumed does not supersede an active OS permission dialog after 5+ seconds', () async {
+    final permissionCompleter = Completer<LocationPermission>();
+    fakeLoc.checkPermResult = LocationPermission.denied;
+    fakeLoc.pendingPermissionCompleter = permissionCompleter;
+
+    final cubit = createCubit();
+    final gpsFuture = cubit.useGpsLocation();
+    await Future<void>.delayed(Duration.zero);
+    expect(fakeLoc.requestPermissionCalls, 1);
+
+    // User takes 10 seconds to tap Deny on the OS permission dialog, firing AppLifecycleState.resumed.
+    fakeNow = fakeNow.add(const Duration(seconds: 10));
+    await cubit.onAppResumed();
+
+    // Must not cancel the active prompt or re-prompt a second time.
+    expect(fakeLoc.requestPermissionCalls, 1);
+
+    permissionCompleter.complete(LocationPermission.denied);
+    final outcome = await gpsFuture;
+    expect(outcome, LocationStatus.permissionDenied);
+    expect(cubit.state.locationStatus, LocationStatus.permissionDenied);
+    expect(fakeLoc.requestPermissionCalls, 1);
+    await cubit.close();
+  });
+
+  test('failed pull-to-refresh on cached GPS resets isManualRefresh on the failure emission', () async {
+    await CacheService.cacheUserLocation(
+      const UserLocation(
+        latitude: 30.0444,
+        longitude: 31.2357,
+        city: 'القاهرة',
+        country: 'مصر',
+        countryCode: 'EG',
+        source: LocationSource.gps,
+      ),
+    );
+    fakeLoc.serviceEnabled = false;
+
+    final cubit = createCubit();
+    await cubit.initialize();
+    expect(cubit.state.locationStatus, LocationStatus.serviceDisabled);
+
+    final emittedStates = <PrayerTimesState>[];
+    final sub = cubit.stream.listen(emittedStates.add);
+
+    final outcome = await cubit.refreshLocation();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(outcome, LocationStatus.serviceDisabled);
+    final failureEmissions = emittedStates
+        .where((s) => s.locationStatus == LocationStatus.serviceDisabled)
+        .toList();
+    expect(failureEmissions, hasLength(1));
+    expect(failureEmissions.single.isManualRefresh, isFalse);
+
+    await sub.cancel();
     await cubit.close();
   });
 }

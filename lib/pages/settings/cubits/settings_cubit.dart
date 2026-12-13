@@ -58,6 +58,8 @@ class SettingsCubit extends Cubit<SettingsState> {
       // launch (especially on Android <= 12 where notification & exact-alarm permissions are pre-granted).
       final hasLocation = CacheService.getUserLocation() != null;
       final hasPermissions = await _notificationService.checkPermissions();
+      final hadScheduledState =
+          isPrayersOn || isMorningNightOn || CacheService.getScheduleFingerprint() != null;
 
       if (!hasPermissions || !hasLocation) {
         if (isPrayersOn) {
@@ -68,7 +70,9 @@ class SettingsCubit extends Cubit<SettingsState> {
           isMorningNightOn = false;
           await CacheService.cacheMorningNightAzkarToggle(false);
         }
-        await _scheduler.cancelAll();
+        if (hadScheduledState) {
+          await _scheduler.cancelAll();
+        }
       }
 
       _safeEmit(
@@ -126,6 +130,13 @@ class SettingsCubit extends Cubit<SettingsState> {
     // Skip resume/listener reconciliation while an OS permission prompt or toggle sync is in flight,
     // so AppLifecycleState.resumed between Push Notification and Alarms & Reminders dialogs never races it.
     if (_notificationService.isRequestingPermissions || state.isBusy) return;
+
+    // If both toggles are already OFF and no stale fingerprint remains, nothing needs checking or cancelling.
+    if (!state.prayerNotifications &&
+        !state.morningNightAzkarNotifications &&
+        CacheService.getScheduleFingerprint() == null) {
+      return;
+    }
 
     // Reconcile externally revoked OS permissions (e.g., revoking Alarms & Reminders or Notifications
     // on Android <= 12 without the OS killing the app process) so switches never stay stuck ON.
