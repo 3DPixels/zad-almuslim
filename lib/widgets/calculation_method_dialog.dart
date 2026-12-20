@@ -1,5 +1,5 @@
 import 'package:adhan/adhan.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../pages/home/cubits/prayer_times_cubit.dart';

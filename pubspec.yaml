@@ -2,7 +2,7 @@ name: project_azkar
 description: "My azkar app"
 publish_to: 'none'
 
-version: 2.2.2+10
+version: 2.3.0+11
 
 environment:
   sdk: ^3.10.0
@@ -13,6 +13,9 @@ dependencies:
   flutter_localizations:
     sdk: flutter
 
+  material_ui: any
+  cupertino_ui: any
+  
   adhan: ^2.0.0+1
   animations: ^3.0.0
   cupertino_icons: ^2.0.0

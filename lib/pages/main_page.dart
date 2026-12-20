@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:project_azkar/pages/settings/settings_view.dart';
 import 'package:project_azkar/utils/app_colors.dart';
 

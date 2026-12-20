@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:project_azkar/data/repos/azkar/zekr_repo.dart';
 import 'package:project_azkar/extensions/num_extension.dart';
 import 'package:project_azkar/pages/azkar/azkar_page.dart';

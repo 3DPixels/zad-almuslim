@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'widgets/carousel_prayers.dart';
 import 'widgets/prayers_grid.dart';

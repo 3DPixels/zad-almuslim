@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:project_azkar/pages/prayers/models/prayer_model.dart';
 
 import '../../extensions/num_extension.dart';
