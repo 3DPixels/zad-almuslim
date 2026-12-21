@@ -42,7 +42,10 @@ class PrayerCard extends StatelessWidget {
         highlightColor: Colors.transparent,
         onTap: () {
           Navigator.of(context).push(
-            MaterialPageRoute(builder: (context) => PrayerDetails(prayer)),
+            MaterialPageRoute(
+              allowSnapshotting: false,
+              builder: (context) => PrayerDetails(prayer),
+            ),
           );
         },
         borderRadius: BorderRadius.circular(16),

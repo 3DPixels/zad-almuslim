@@ -4,6 +4,7 @@ import 'package:project_azkar/data/repos/prayers_repo.dart';
 import 'package:project_azkar/pages/prayers/prayer_details.dart';
 import 'package:project_azkar/utils/app_colors.dart';
 import 'package:project_azkar/utils/enums.dart';
+import 'package:project_azkar/widgets/fade_in_asset_image.dart';
 
 class CarouselPrayers extends StatefulWidget {
   const CarouselPrayers({super.key});
@@ -37,6 +38,7 @@ class _CarouselPrayersState extends State<CarouselPrayers> {
               Navigator.push(
                 context,
                 MaterialPageRoute(
+                  allowSnapshotting: false,
                   builder: (context) => PrayerDetails(prayers[value]),
                 ),
               );
@@ -70,7 +72,7 @@ class UncontainedLayoutCard extends StatelessWidget {
         OverflowBox(
           maxWidth: width * 7 / 8,
           minWidth: width * 7 / 8,
-          child: Image(fit: BoxFit.cover, image: AssetImage(prayer.imagePath)),
+          child: FadeInAssetImage(assetPath: prayer.imagePath),
         ),
 
         // LAYER 2: The Gradient Overlay

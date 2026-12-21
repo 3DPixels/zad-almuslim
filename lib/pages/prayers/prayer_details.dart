@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:project_azkar/pages/prayers/models/prayer_model.dart';
+import 'package:project_azkar/widgets/fade_in_asset_image.dart';
 
 import '../../extensions/num_extension.dart';
 import '../../utils/app_fonts.dart';
@@ -72,7 +73,7 @@ class _PrayerDetailsState extends State<PrayerDetails> {
               background: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image.asset(widget.prayer.imagePath, fit: BoxFit.cover),
+                  FadeInAssetImage(assetPath: widget.prayer.imagePath),
                   Container(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
