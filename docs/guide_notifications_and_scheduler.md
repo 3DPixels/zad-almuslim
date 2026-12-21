@@ -1,97 +1,57 @@
 # Local Notifications & `NotificationScheduler`
 
 **Key Files:**
+- `lib/utils/app_sounds.dart`
+- `lib/utils/enums.dart` (`NotificationBehaviour`, `AdhanReciter`)
+- `lib/services/audio_service.dart`
 - `lib/services/notification_service.dart`
 - `lib/services/notification_scheduler.dart`
 - `lib/data/models/schedule_fingerprint.dart`
 - `lib/pages/settings/cubits/settings_cubit.dart`
+- `lib/pages/settings/notification_settings_page.dart`
+- `lib/pages/settings/widgets/notification_behaviour_selector.dart`
+- `lib/pages/settings/widgets/adhan_reciter_dialog.dart`
 - `lib/pages/home/view.dart`
 - `docs/guide_safe_notification_boot_receiver.md` *(for reboot/app-update handling)*
 
 ---
 
-## 1. `NotificationService` (`lib/services/notification_service.dart`)
+## 1. Single-Copy Audio Storage (`android/app/src/main/res/raw/`)
 
-- **What it does:** Wraps `FlutterLocalNotificationsPlugin`, timezone database initialization (`tz.local`), OS notification + exact-alarm permission checks/prompts, range cancellations, and zoned alarm registration.
-- **What it takes:**
-  - `init()`, `refreshLocalTimezone()`, `checkPermissions()`, `requestPermissions()`, `cancelAllPendingNotifications()` → no arguments.
-  - `scheduleZoned({String? title, String? body, required int id, required DateTime time})` → notification text, unique alarm ID, and future local `DateTime`.
-- **What it produces:**
-  - `refreshLocalTimezone()` updates `tz.local` from OS (`FlutterTimezone`) with `'UTC'` fallback on unknown OEM aliases and returns the IANA string.
-  - `checkPermissions()` returns `true` only if both `POST_NOTIFICATIONS` and `SCHEDULE_EXACT_ALARM` are granted (no dialog shown).
-  - `requestPermissions()` prompts the user (guarded by `_isRequestingPermissions`) and returns `true` if both are granted.
-  - `scheduleZoned()` skips timestamps in the past, schedules with `exactAllowWhileIdle`, and falls back to `inexactAllowWhileIdle` if `exact_alarms_not_permitted` is thrown.
+- All 6 Adhan `.mp3` files (`adhan_naser_alqattamy[_short]`, `adhan_makah[_short]`, `adhan_nakshabandi[_short]`) live **exclusively** in `android/app/src/main/res/raw/` (protected by `keep.xml`'s `@raw/*`).
+- `flutter_local_notifications` plays them via `RawResourceAndroidNotificationSound(<resourceName>)`.
+- `AudioService.playRawResource(<resourceName>)` previews the exact same files via Media3's `android.resource:///raw/<resourceName>` URI — avoiding ~7.4 MB of duplicated Flutter assets while keeping `AudioService.playAsset(...)` available for future Azkar audio assets.
 
 ---
 
-## 2. `ScheduleFingerprint` (`lib/data/models/schedule_fingerprint.dart`)
+## 2. `NotificationService` (`lib/services/notification_service.dart`)
 
-- **What it does:** Immutable snapshot of the last scheduled notification batch (`lastScheduledDate`, `latitude`, `longitude`, `effectiveMethodName`, `timezone`, `prayersEnabled`, `azkarEnabled`, `hijriOffset`) used to avoid cancelling/re-scheduling OS alarms unnecessarily.
-- **What it takes:** `isStillValid({now, effectiveMethodName, timezone, prayersEnabled, azkarEnabled, distanceMeters, hijriOffset})`.
-- **What it produces:** `bool` — returns `true` only if `distanceMeters < 20000`, all settings/method/timezone/toggles/`hijriOffset` match, and `3..7` UTC-normalized calendar days remain until `lastScheduledDate`.
-
----
-
-## 3. `NotificationScheduler` (`lib/services/notification_scheduler.dart`)
-
-- **What it does:** Serializes all notification scheduling/cancellation operations through a FIFO queue (`_operationQueue`) and maintains a rolling 7-day window (`<= 56` alarms total: prayer IDs `1000..1045`, Azkar IDs `2000..2014`).
-- **What it takes:**
-  - `cancelAll()` → no arguments.
-  - `sync({required UserLocation? location, required CalculationMethod? selectedMethod, required bool enablePrayers, required bool enableAzkar, int hijriOffset = 0, bool force = false})`.
-- **What it produces:**
-  - Enqueues work sequentially via `_enqueue`.
-  - When `location == null` or both toggles are `false`: cancels both ID ranges and clears `ScheduleFingerprint`.
-  - Otherwise refreshes timezone, checks `ScheduleFingerprint.isStillValid` (unless `force == true`), cancels stale alarms, schedules up to 7 calendar days (`DateTime(year, month, day + i)` for DST safety) of future prayers and Morning (`Fajr + 10m`) / Evening (`Asr + 10m`) Azkar, and saves the new `ScheduleFingerprint` to `CacheService`.
-
-```mermaid
-flowchart TD
-    A["sync(location, selectedMethod, enablePrayers, enableAzkar, hijriOffset, force)"] --> B["Enqueue in _operationQueue (FIFO)"]
-    B --> C{"location == null OR (!enablePrayers && !enableAzkar)?"}
-    C -- "Yes" --> D["cancelAllPendingNotifications() -> Clear ScheduleFingerprint"]
-    C -- "No" --> E["refreshLocalTimezone() + compute effectiveMethod + read now"]
-    E --> F{"!force AND cached ScheduleFingerprint != null?"}
-    F -- "Yes" --> G{"isStillValid (distance < 20km, same method, TZ, toggles, offset, 3..7 days left)?"}
-    G -- "Yes" --> H["Skip scheduling (keep existing OS alarms)"]
-    G -- "No" --> I["cancelAllPendingNotifications()"]
-    F -- "No" --> I
-    I --> J["For i = 0..6: date = DateTime(now.year, now.month, now.day + i)"]
-    J --> K["Calculate prayers via AdhanService(..., hijriOffset)"]
-    K --> L["Schedule future prayers (1000..) & Azkar (2000..) via scheduleZoned"]
-    L --> M["Save updated ScheduleFingerprint to CacheService"]
-```
+- **What it does:** Wraps `FlutterLocalNotificationsPlugin`, timezone database initialization (`tz.local`), OS notification + exact-alarm permission checks/prompts, legacy channel cleanup, and zoned alarm registration.
+- **Channel mapping:** Each `(NotificationBehaviour, AdhanReciter)` combination maps to an immutable Android notification channel:
+  - `systemDefault` → `prayer_channel` (default OS notification sound)
+  - `shortTakbeer` → `prayer_channel_short_<reciter.channelKey>` (`<reciter.shortRawResource>`)
+  - `fullAdhan` → `prayer_channel_full_<reciter.channelKey>` (`<reciter.fullRawResource>`)
+- **Legacy upgrade cleanup:** `init()` deletes deprecated pre-v2.4 channels (`prayer_channel_adhan_short`, `prayer_channel_adhan_full`) on Android 8+.
 
 ---
 
-## 4. `SettingsCubit` — Hydration, Resume Reconciliation & Toggles (`lib/pages/settings/cubits/settings_cubit.dart`)
+## 3. `ScheduleFingerprint` (`lib/data/models/schedule_fingerprint.dart`)
 
-- **What it does:** Loads cached settings on startup (`_init`), enforces both OS permission and cached-location invariants (alongside `android:allowBackup="false"` in `AndroidManifest.xml`), resets ON toggles if OS permissions are revoked externally on resume, prevents overlapping taps via `state.isBusy`, and schedules a 5-second test notification (`testNotificationId = 9999`).
-- **What it takes:**
-  - `scheduleNotifications({required UserLocation? location, bool force = false})`
-  - `togglePrayerNotifications(bool value, {required UserLocation? location})`
-  - `toggleMorningNightAzkar(bool value, {required UserLocation? location})`
-  - `scheduleTestNotification()`
-- **What it produces:** Emits updated `SettingsState` (including `isBusy`), updates `CacheService` (with rollback on scheduling errors), returns `NotificationToggleResult` (`updated`, `missingLocation`, `permissionDenied`, `busy`, `error`), and triggers `NotificationScheduler.sync(...)`.
+- Immutable snapshot of the last scheduled notification batch (`lastScheduledDate`, `latitude`, `longitude`, `effectiveMethodName`, `timezone`, `prayersEnabled`, `azkarEnabled`, `hijriOffset`, `notificationBehaviourName`, `adhanReciterName`).
+- `isStillValid(...)` returns `true` only when `distanceMeters < 20000`, all active schedule settings match (`adhanReciterName` is checked only when `prayersEnabled && notificationBehaviourName != 'systemDefault'`), and `3..7` UTC-normalized calendar days remain.
+- **Legacy migration:** `tryFromJson()` requires both `notificationBehaviourName` and `adhanReciterName` so pre-v2.4 fingerprints return `null`, triggering an automatic one-time reschedule onto the new valid per-reciter channels on first launch after update.
 
-```mermaid
-flowchart TD
-    A["App launch -> SettingsCubit._init() (isBusy=true)"] --> B["Read toggles, method, hijriOffset from CacheService"]
-    B --> C{"checkPermissions() AND getUserLocation() != null?"}
-    C -- "No" --> D["Set cached toggles OFF -> scheduler.cancelAll()"]
-    C -- "Yes" --> E["Keep cached toggles"]
-    D --> F["Emit SettingsState (isBusy=false) -> Complete _initCompleter"]
-    E --> F
-    F --> G["HomePage listener / resume calls scheduleNotifications(location, force: isManualRefresh)"]
-```
+---
 
-```mermaid
-flowchart TD
-    A["User flips Prayer or Azkar toggle (value)"] --> B["Await _initCompleter.future & guard state.isBusy (set isBusy=true)"]
-    B --> C{"value == true?"}
-    C -- "Yes" --> D{"location != null?"}
-    D -- "No" --> E["Return missingLocation (switch stays OFF)"]
-    D -- "Yes" --> F{"requestPermissions() granted?"}
-    F -- "No" --> G["Return permissionDenied (dialog guides to App Settings)"]
-    F -- "Yes" --> H["Emit value -> Cache toggle -> scheduler.sync(force: true) (rollback on error)"]
-    C -- "No (turning OFF)" --> H
-    H --> I["Clear isBusy -> Return updated / error"]
-```
+## 4. `NotificationScheduler` (`lib/services/notification_scheduler.dart`)
+
+- Serializes all notification scheduling/cancellation operations through a FIFO queue (`_operationQueue`) and maintains a rolling 7-day window (`<= 56` alarms total: prayer IDs `1000..1045`, Azkar IDs `2000..2014`).
+- Invokes optional `onWillReschedule` only after the fingerprint check confirms real OS rescheduling is about to run, so valid-fingerprint app resumes never flash a progress bar.
+- Obligatory prayers use `(notificationBehaviour, adhanReciter)`; Sunrise (`الشروق`) and Morning/Evening Azkar always use `systemDefault`.
+
+---
+
+## 5. `SettingsCubit` & `NotificationSettingsPage`
+
+- **Draft-and-Apply UI:** `NotificationSettingsPage` edits prayer/Azkar toggles, `NotificationBehaviourSelector` (`صوت النظام` | `تكبير قصير` | `أذان كامل`), and Adhan reciter (`AdhanReciterDialog` with live audio preview) in local UI state, committing everything in a single `SettingsCubit.applyNotificationSettings(...)` call when the user taps **تطبيق**. Tapping the page's **تطبيق** button saves and stays on the page; leaving with unsaved changes opens a confirmation dialog (**تجاهل** or **تطبيق**, both popping back once done).
+- **Main Settings busy feedback:** `updateCalculationMethod`, `updateHijriOffset`, and location-change `scheduleNotifications` raise `state.isBusy` via `onWillReschedule` only while an actual reschedule is running, locking `AppSettingsSection` tiles and displaying the top progress bar.

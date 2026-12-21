@@ -3,9 +3,9 @@
 **Key Files:**
 - `lib/services/audio_service.dart` — Reusable app-wide wrapper around `just_audio`
 - `lib/main.dart` — Global lazy registration via `RepositoryProvider<AudioService>`
-- `lib/utils/app_sounds.dart` — Pure Flutter asset path registry (`adhanShort`, `adhanFull`)
-- `lib/utils/enums.dart` — `PrayerNotificationSound` enum holding `label`, `subtitle`, and `assetPath`
-- `lib/widgets/prayer_sound_dialog.dart` — Live sound preview consumer in Settings
+- `lib/utils/app_sounds.dart` — Android `res/raw/` resource names and `rawResourceUri` helper
+- `lib/utils/enums.dart` — `NotificationBehaviour` & `AdhanReciter` enums
+- `lib/pages/settings/widgets/adhan_reciter_dialog.dart` — Live Adhan preview consumer in Settings
 - `lib/widgets/audio_visualizer_bars.dart` — Decorative 3-bar animated equalizer shown while playing
 
 ---
@@ -20,7 +20,7 @@
 
 1. **`AudioPlayer`:** Controller object that loads and controls one audio stream at a time.
 2. **Loading a source:**
-   - `await player.setAsset('assets/sounds/notifications/adhan_short.mp3')` — bundled Flutter asset
+   - `await player.setAsset('assets/sounds/azkar/morning_1.mp3')` — bundled Flutter asset
    - `await player.setUrl('https://example.com/audio.mp3')` — remote URL
    - `await player.setFilePath('/path/to/file.mp3')` — file on disk
 3. **Playback controls:** `play()`, `pause()`, `stop()`, `seek(Duration)`, `setSpeed(double)`.
@@ -44,7 +44,7 @@ import 'package:just_audio/just_audio.dart';
 final player = AudioPlayer();
 
 // Load bundled asset and play
-await player.setAsset('assets/sounds/notifications/adhan_short.mp3');
+await player.setAsset('assets/sounds/azkar/morning_1.mp3');
 player.play();
 
 // Pause, adjust speed, resume
@@ -68,8 +68,8 @@ await player.dispose();
 ## 2. Why We Wrapped `just_audio` in `AudioService`
 
 Wrapping `AudioPlayer` in `lib/services/audio_service.dart` keeps the rest of the app clean and decoupled:
-1. **No `just_audio` imports in UI:** Widgets like `PrayerSoundDialog` only depend on `AudioService`.
-2. **Clean separation of concerns for Azkar:** `AudioService` is a lean low-level player (`playAsset`, `play`, `pause`, `stop`, `setSpeed`, `onCompletedStream`, `isPlaying`). Feature-specific rules (counting down a Zekr's reps from `10 → 0`, marking it read, finding the next unread Zekr in autoplay) belong in an Azkar Cubit/Controller later that simply calls `AudioService`.
+1. **No `just_audio` imports in UI:** Widgets like `AdhanReciterDialog` only depend on `AudioService`.
+2. **Clean separation of concerns for Azkar:** `AudioService` is a lean low-level player (`playAsset`, `playRawResource`, `play`, `pause`, `stop`, `setSpeed`, `onCompletedStream`, `isPlaying`). Feature-specific rules (counting down a Zekr's reps from `10 → 0`, marking it read, finding the next unread Zekr in autoplay) belong in an Azkar Cubit/Controller later that simply calls `AudioService`.
 3. **Resetting speed between features:** `playAsset()` defaults `speed = 1.0`, so Azkar running at `1.25x` never leaks speed into Settings previews.
 4. **Race-condition safety (`_requestId`):** Rapidly tapping between two tracks cancels any in-flight `setAsset()`.
 5. **Centralized error handling & debug logging:** Every call and native stream error is caught and logged via `debugPrint('[AudioService] ...')` in debug mode.
@@ -102,7 +102,7 @@ Think of a Stream like a **doorbell / radio broadcast**:
 | **`StreamSubscription<T>`** | Your **active listener handle** returned by `.listen(...)`. | Keeps receiving events until you call `.cancel()` in `dispose()` (preventing memory leaks and `setState()` after unmount). |
 
 - `_completedController` + `_stateSub` in `AudioService`: listens to `just_audio`'s raw `playerStateStream`, filters out spurious `stop()`/`completed` glitches, and rings `onCompletedStream` once on genuine completion.
-- `_completedSub` in `PrayerSoundDialog`: listens to `onCompletedStream` to hide `AudioVisualizerBars` when the preview ends, and cancels in `dispose()`.
+- `_completedSub` in `AdhanReciterDialog`: listens to `onCompletedStream` to hide `AudioVisualizerBars` when the preview ends, and cancels in `dispose()`.
 
 ---
 
@@ -134,7 +134,8 @@ Think of a Stream like a **doorbell / radio broadcast**:
 | `AudioService` | `AudioService({AudioPlayer? player})` | Initializes `_player` and subscribes `_stateSub` to filter genuine completions into `_completedController`. |
 | `_log` | `void _log(String message)` | Prints `[AudioService] ...` via `debugPrint` only when `kDebugMode` is `true` (silent in release builds). |
 | `_isStateActive` | `static bool _isStateActive(PlayerState state)` | Returns `state.playing && state.processingState != idle && state.processingState != completed`. Needed because `just_audio` leaves `state.playing == true` after completion. |
-| `playAsset` | `Future<bool> playAsset(String assetPath, {double speed = 1.0})` | Stops any active track, loads `assetPath`, sets `speed` (default `1.0`), starts playback via `unawaited(_player.play())`, and returns `true` if started or `false` if cancelled/failed. |
+| `playAsset` | `Future<bool> playAsset(String assetPath, {double speed = 1.0})` | Stops any active track, loads a Flutter asset `assetPath`, sets `speed` (default `1.0`), starts playback via `unawaited(_player.play())`, and returns `true` if started or `false` if cancelled/failed. |
+| `playRawResource` | `Future<bool> playRawResource(String resourceName, {double speed = 1.0})` | Stops any active track, loads an Android `res/raw/` audio clip via `android.resource:///raw/<name>`, sets `speed` (default `1.0`), and starts playback without duplicating files into Flutter assets. |
 | `play` | `Future<void> play()` | Resumes paused audio, or rewinds to `Duration.zero` if `processingState == completed` before playing (enabling instant counted Azkar repeats without reloading the file!). |
 | `pause` | `Future<void> pause()` | Pauses playback at the current position. |
 | `stop` | `Future<void> stop()` | Increments `_requestId` (cancelling in-flight loads) and stops playback cleanly. |
@@ -179,93 +180,62 @@ When a track finishes naturally, `just_audio`'s two internal `BehaviorSubject`s 
 
 **Fix:**
 1. `AudioService.onCompletedStream` ignores events when `_isTransitioning == true`, `state.playing == false`, or `prev == ProcessingState.completed` — so Step A is 100% suppressed.
-2. `PrayerSoundDialog` listens to `onCompletedStream` and tracks `_hasStartedPreview` so Cancel / Apply / System Default / dismiss / Home screen always call `_audioService.stop()` whenever a preview was started.
+2. `AdhanReciterDialog` listens to `onCompletedStream` and tracks `_hasStartedPreview` so Cancel / Confirm / dismiss / Home screen always call `_audioService.stop()` whenever a preview was started.
 
 ---
 
 ## 8. Case-by-Case Code Walkthroughs
 
-### Case 1: Opening `PrayerSoundDialog` & Tapping "تكبير قصير" (`shortTakbeer`)
+### Case 1: Opening `AdhanReciterDialog` & Previewing a Reciter
 
 ```dart
-// 1. PrayerSoundDialog.initState():
-WidgetsBinding.instance.addObserver(this);                           // Watch Home/Lock lifecycle
-_selectedSound = context.read<SettingsCubit>().state.prayerNotificationSound;
+// 1. AdhanReciterDialog.initState():
+WidgetsBinding.instance.addObserver(this);
+_selectedReciter = widget.initialReciter;
 _audioService = context.read<AudioService>();                        // Lazy-creates global singleton on 1st use
 _completedSub = _audioService.onCompletedStream.listen((_) { ... }); // Hide visualizer when clip ends
 
-// 2. User taps PrayerNotificationSound.shortTakbeer:
-_onOptionChanged(PrayerNotificationSound.shortTakbeer);
-  setState(() => _selectedSound = PrayerNotificationSound.shortTakbeer);
-  _startPreview(PrayerNotificationSound.shortTakbeer);
-    final assetPath = sound.assetPath;                               // AppSounds.adhanShort ('assets/.../adhan_short.mp3')
+// 2. User taps AdhanReciter.makah (with NotificationBehaviour.shortTakbeer active):
+_onOptionChanged(AdhanReciter.makah);
+  setState(() => _selectedReciter = AdhanReciter.makah);
+  _startPreview(AdhanReciter.makah);
+    final resourceName = reciter.rawResourceFor(widget.notificationBehaviour); // 'adhan_makah_short'
     _hasStartedPreview = true;
-    setState(() => _previewingSound = shortTakbeer);                 // Shows 3-bar visualizer
-    unawaited(_audioService.playAsset(assetPath).then((started) {    // Plays asset; hides bars if load failed
-      if (!started && mounted && _previewingSound == shortTakbeer) {
-        setState(() => _previewingSound = null);
-      }
-    }));
+    setState(() => _previewingReciter = AdhanReciter.makah);                   // Shows 3-bar visualizer
+    unawaited(_audioService.playRawResource(resourceName)...);
 
-// 3. Inside AudioService.playAsset('assets/.../adhan_short.mp3', speed: 1.0):
-final requestId = ++_requestId;                                      // requestId = 1
-_isTransitioning = true;
-await _player.stop();
-await _player.setAsset('assets/.../adhan_short.mp3');
-await _player.setSpeed(1.0);
-_isTransitioning = false;
-unawaited(_player.play().catchError(...));                           // Starts 6s clip without blocking
-return true;
+// 3. Inside AudioService.playRawResource('adhan_makah_short', speed: 1.0):
+//    Calls _playSource(() => _player.setAudioSource(AudioSource.uri(Uri.parse('android.resource:///raw/adhan_makah_short'))))
 ```
 
-### Case 2: Rapidly Switching from "تكبير قصير" to "أذان كامل" Mid-Load / Mid-Play
+### Case 2: Rapidly Switching Between Reciters Mid-Load / Mid-Play
 
 ```dart
-// Call #1 (shortTakbeer, requestId = 1) is playing or still loading.
-// User immediately taps PrayerNotificationSound.fullAdhan:
-_onOptionChanged(PrayerNotificationSound.fullAdhan);
-  setState(() => _selectedSound = fullAdhan);
-  _startPreview(fullAdhan);
-    setState(() => _previewingSound = fullAdhan);                    // Visualizer moves to fullAdhan row
-    unawaited(_audioService.playAsset('assets/.../adhan.mp3')...);   // Call #2: _requestId becomes 2
-
-// If Call #1 resumes from any await:
-//   if (_isDisposed || 1 != 2) return false;                        // Aborts cleanly!
-//   Note: Call #1's .then((started=false)) checks `_previewingSound == shortTakbeer` -> FALSE
-//   (because _previewingSound is already fullAdhan), so it does NOT hide fullAdhan's visualizer!
-// Call #2 finishes stop() -> setAsset() -> setSpeed(1.0) -> play() cleanly.
+// Call #1 (requestId = 1) is playing or still loading.
+// User immediately taps another AdhanReciter -> Call #2 increments _requestId to 2.
+// When Call #1 resumes from any await, `requestId != _requestId` aborts cleanly and its
+// `.then((started=false))` checks `requestId == _previewRequestId` so it never hides Call #2's visualizer.
 ```
 
-### Case 3: Waiting for "تكبير قصير" (6s) to Finish, Then Tapping "أذان كامل"
+### Case 3: Waiting for a Short Clip to Finish, Then Tapping Another Reciter
 
 ```dart
-// 1. After 6s, adhan_short.mp3 ends naturally:
-//    _stateSub sees: !_isTransitioning (true) && playing (true) && completed && prev=ready
-//    -> _completedController.add(null) -> PrayerSoundDialog sets _previewingSound = null (visualizer hides).
-
-// 2. User taps PrayerNotificationSound.fullAdhan:
-//    _previewingSound = fullAdhan, _hasStartedPreview = true
-//    playAsset() sets _isTransitioning = true -> calls _player.stop()
-//    just_audio emits stale PlayerState(playing: false, processingState: completed) -> IGNORED!
-//    setAsset('assets/.../adhan.mp3') -> _isTransitioning = false -> _player.play()
-//    Full Adhan plays with visualizer ON and stops cleanly on dismiss/Cancel/Apply/Home screen!
+// 1. Short clip ends naturally -> onCompletedStream clears _previewingReciter (visualizer hides).
+// 2. User taps another reciter -> _isTransitioning = true during stop() suppresses just_audio's stale
+//    completed emission, then loads and plays the new res/raw clip cleanly.
 ```
 
-### Case 4: Re-Tapping Already-Selected Option, System Default, Cancel/Apply, or Home/Lock Screen
+### Case 4: Re-Tapping Selected Reciter, Cancel/Confirm, or Home/Lock Screen
 
 ```dart
 // Re-tapping currently selected radio (toggleable: true passes value == null):
 _onOptionChanged(null);
-  if (_previewingSound == _selectedSound) _stopPreview();            // Playing -> stop
-  else _startPreview(_selectedSound);                                // Silent -> replay (no-op if systemDefault)
+  if (_previewingReciter == _selectedReciter) _stopPreview();        // Playing -> stop
+  else _startPreview(_selectedReciter);                              // Silent -> replay
 
-// Selecting systemDefault:
-_startPreview(PrayerNotificationSound.systemDefault);
-  sound.assetPath == null -> _stopPreview();                         // Stops any preview, plays nothing
-
-// Cancel / Apply / Home / Lock / Barrier dismiss:
+// Cancel / Confirm / Home / Lock / Barrier dismiss:
 //   didChangeAppLifecycleState(inactive/paused/hidden) -> _stopPreview()
-//   _onCancel() / _onApply()                           -> _stopPreview() -> Navigator.pop(context)
+//   _onCancel() / _onConfirm()                         -> _stopPreview() -> Navigator.pop(...)
 //   dispose()                                          -> if (_hasStartedPreview) _audioService.stop()
 //   (NEVER calls _audioService.dispose() because AudioService is shared globally via RepositoryProvider.)
 ```

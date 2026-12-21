@@ -13,11 +13,20 @@ class _ScheduledEntry {
   final String? title;
   final String? body;
   final DateTime time;
-  final PrayerNotificationSound? sound;
+  final NotificationBehaviour? notificationBehaviour;
+  final AdhanReciter reciter;
 
-  _ScheduledEntry(this.id, this.title, this.body, this.time, this.sound);
+  _ScheduledEntry(
+    this.id,
+    this.title,
+    this.body,
+    this.time,
+    this.notificationBehaviour,
+    this.reciter,
+  );
 }
 
+/// TEST DOUBLE: Records scheduled alarms in memory without invoking platform channels.
 class _FakeNotificationService extends NotificationService {
   String fakeTimezone = 'Africa/Cairo';
   bool hasPermissions = true;
@@ -49,7 +58,8 @@ class _FakeNotificationService extends NotificationService {
     String? body,
     required int id,
     required DateTime time,
-    PrayerNotificationSound? sound,
+    NotificationBehaviour? notificationBehaviour,
+    AdhanReciter reciter = AdhanReciter.naserAlQattamy,
   }) async {
     _scheduleAttempts++;
     if (throwOnScheduleCallNumber != null && _scheduleAttempts == throwOnScheduleCallNumber) {
@@ -58,7 +68,7 @@ class _FakeNotificationService extends NotificationService {
     if (artificialDelay > Duration.zero) {
       await Future<void>.delayed(artificialDelay);
     }
-    scheduled.add(_ScheduledEntry(id, title, body, time, sound));
+    scheduled.add(_ScheduledEntry(id, title, body, time, notificationBehaviour, reciter));
   }
 
   void resetLogs() {
@@ -125,6 +135,8 @@ void main() {
     expect(fp.timezone, 'Africa/Cairo');
     expect(fp.prayersEnabled, isTrue);
     expect(fp.azkarEnabled, isTrue);
+    expect(fp.notificationBehaviourName, NotificationBehaviour.systemDefault.name);
+    expect(fp.adhanReciterName, AdhanReciter.naserAlQattamy.name);
   });
 
   test('skips past prayers on day 0 relative to now', () async {
@@ -140,13 +152,16 @@ void main() {
     expect(fakeNotif.scheduled.length, 36);
   });
 
-  test('skips rescheduling when fingerprint is valid and !force', () async {
+  test('skips rescheduling and omits onWillReschedule when fingerprint is valid and !force', () async {
+    int willRescheduleCalls = 0;
     await scheduler.sync(
       location: cairoLocation,
       selectedMethod: null,
       enablePrayers: true,
       enableAzkar: true,
+      onWillReschedule: () => willRescheduleCalls++,
     );
+    expect(willRescheduleCalls, 1);
     fakeNotif.resetLogs();
 
     // Advance 2 days (daysLeft = 4, still in 3..7) and move 5km (<20km)
@@ -158,8 +173,10 @@ void main() {
       selectedMethod: null,
       enablePrayers: true,
       enableAzkar: true,
+      onWillReschedule: () => willRescheduleCalls++,
     );
 
+    expect(willRescheduleCalls, 1);
     expect(fakeNotif.scheduled, isEmpty);
     expect(fakeNotif.cancelAllPendingCalls, 0);
   });
@@ -323,18 +340,17 @@ void main() {
       ),
     ]);
 
-    // The second enqueued call (both disabled) runs after the first finishes,
-    // leaving fingerprint cleared and no stale state.
     expect(CacheService.getScheduleFingerprint(), isNull);
   });
 
-  test('passes prayerSound to prayer alarms only and invalidates fingerprint on sound change', () async {
+  test('passes notificationBehaviour and adhanReciter to prayer alarms and invalidates fingerprint on changes', () async {
     await scheduler.sync(
       location: cairoLocation,
       selectedMethod: null,
       enablePrayers: true,
       enableAzkar: true,
-      prayerSound: PrayerNotificationSound.shortTakbeer,
+      notificationBehaviour: NotificationBehaviour.shortTakbeer,
+      adhanReciter: AdhanReciter.makah,
     );
 
     final prayerEntries = fakeNotif.scheduled.where((e) => e.id >= 1000 && e.id <= 1045);
@@ -343,42 +359,117 @@ void main() {
     final sunriseEntries = prayerEntries.where((e) => e.title == 'الشروق');
     final obligatoryEntries = prayerEntries.where((e) => e.title != 'الشروق');
     expect(sunriseEntries.length, 7);
-    expect(sunriseEntries.every((e) => e.sound == PrayerNotificationSound.systemDefault), isTrue);
-    expect(obligatoryEntries.length, 35);
-    expect(obligatoryEntries.every((e) => e.sound == PrayerNotificationSound.shortTakbeer), isTrue);
-    expect(azkarEntries.every((e) => e.sound == null), isTrue);
     expect(
-      CacheService.getScheduleFingerprint()!.prayerSoundName,
-      PrayerNotificationSound.shortTakbeer.name,
+      sunriseEntries.every((e) => e.notificationBehaviour == NotificationBehaviour.systemDefault),
+      isTrue,
+    );
+    expect(obligatoryEntries.length, 35);
+    expect(
+      obligatoryEntries.every((e) => e.notificationBehaviour == NotificationBehaviour.shortTakbeer),
+      isTrue,
+    );
+    expect(obligatoryEntries.every((e) => e.reciter == AdhanReciter.makah), isTrue);
+    expect(azkarEntries.every((e) => e.notificationBehaviour == null), isTrue);
+    expect(
+      CacheService.getScheduleFingerprint()!.notificationBehaviourName,
+      NotificationBehaviour.shortTakbeer.name,
+    );
+    expect(
+      CacheService.getScheduleFingerprint()!.adhanReciterName,
+      AdhanReciter.makah.name,
     );
 
-    // Same sound -> fingerprint still valid -> skip.
+    // Same behaviour & reciter -> fingerprint still valid -> skip.
     fakeNotif.resetLogs();
     await scheduler.sync(
       location: cairoLocation,
       selectedMethod: null,
       enablePrayers: true,
       enableAzkar: true,
-      prayerSound: PrayerNotificationSound.shortTakbeer,
+      notificationBehaviour: NotificationBehaviour.shortTakbeer,
+      adhanReciter: AdhanReciter.makah,
     );
     expect(fakeNotif.scheduled, isEmpty);
 
-    // Different sound -> fingerprint invalidated -> reschedules with new sound.
+    // Different reciter with custom behaviour -> fingerprint invalidated -> reschedules with new reciter.
     await scheduler.sync(
       location: cairoLocation,
       selectedMethod: null,
       enablePrayers: true,
       enableAzkar: true,
-      prayerSound: PrayerNotificationSound.fullAdhan,
+      notificationBehaviour: NotificationBehaviour.shortTakbeer,
+      adhanReciter: AdhanReciter.nakshabandi,
+    );
+    final reciterObligatory = fakeNotif.scheduled
+        .where((e) => e.id >= 1000 && e.id <= 1045 && e.title != 'الشروق');
+    expect(reciterObligatory.length, 35);
+    expect(reciterObligatory.every((e) => e.reciter == AdhanReciter.nakshabandi), isTrue);
+
+    // Different behaviour -> fingerprint invalidated -> reschedules with new behaviour & reciter.
+    fakeNotif.resetLogs();
+    await scheduler.sync(
+      location: cairoLocation,
+      selectedMethod: null,
+      enablePrayers: true,
+      enableAzkar: true,
+      notificationBehaviour: NotificationBehaviour.fullAdhan,
+      adhanReciter: AdhanReciter.nakshabandi,
     );
     final updatedPrayers = fakeNotif.scheduled.where((e) => e.id >= 1000 && e.id <= 1045);
     final updatedSunrise = updatedPrayers.where((e) => e.title == 'الشروق');
     final updatedObligatory = updatedPrayers.where((e) => e.title != 'الشروق');
     expect(updatedPrayers.length, 42);
     expect(updatedSunrise.length, 7);
-    expect(updatedSunrise.every((e) => e.sound == PrayerNotificationSound.systemDefault), isTrue);
+    expect(
+      updatedSunrise.every((e) => e.notificationBehaviour == NotificationBehaviour.systemDefault),
+      isTrue,
+    );
     expect(updatedObligatory.length, 35);
-    expect(updatedObligatory.every((e) => e.sound == PrayerNotificationSound.fullAdhan), isTrue);
+    expect(
+      updatedObligatory.every((e) => e.notificationBehaviour == NotificationBehaviour.fullAdhan),
+      isTrue,
+    );
+    expect(updatedObligatory.every((e) => e.reciter == AdhanReciter.nakshabandi), isTrue);
+  });
+
+  test('changing adhanReciter does not invalidate fingerprint when notificationBehaviour is systemDefault', () async {
+    await scheduler.sync(
+      location: cairoLocation,
+      selectedMethod: null,
+      enablePrayers: true,
+      enableAzkar: false,
+      notificationBehaviour: NotificationBehaviour.systemDefault,
+      adhanReciter: AdhanReciter.naserAlQattamy,
+    );
+    fakeNotif.resetLogs();
+
+    await scheduler.sync(
+      location: cairoLocation,
+      selectedMethod: null,
+      enablePrayers: true,
+      enableAzkar: false,
+      notificationBehaviour: NotificationBehaviour.systemDefault,
+      adhanReciter: AdhanReciter.makah,
+    );
+
+    expect(fakeNotif.scheduled, isEmpty);
+    expect(fakeNotif.cancelAllPendingCalls, 0);
+  });
+
+  test('LEGACY MIGRATION: pre-v2.4 fingerprint JSON returns null so upgrade auto-reschedules', () {
+    final legacyJson = <String, dynamic>{
+      'lastScheduledDate': '2026-06-07',
+      'latitude': 30.0444,
+      'longitude': 31.2357,
+      'effectiveMethodName': CalculationMethod.egyptian.name,
+      'timezone': 'Africa/Cairo',
+      'prayersEnabled': true,
+      'azkarEnabled': false,
+      'hijriOffset': 0,
+      'prayerSoundName': NotificationBehaviour.fullAdhan.name,
+    };
+
+    expect(ScheduleFingerprint.tryFromJson(legacyJson), isNull);
   });
 
   test('mid-batch scheduling failure clears stale ScheduleFingerprint so next sync self-heals', () async {
@@ -418,13 +509,14 @@ void main() {
     expect(CacheService.getScheduleFingerprint(), isNotNull);
   });
 
-  test('changing prayerSound does not invalidate an Azkar-only ScheduleFingerprint', () async {
+  test('changing notificationBehaviour or adhanReciter does not invalidate an Azkar-only ScheduleFingerprint', () async {
     await scheduler.sync(
       location: cairoLocation,
       selectedMethod: null,
       enablePrayers: false,
       enableAzkar: true,
-      prayerSound: PrayerNotificationSound.systemDefault,
+      notificationBehaviour: NotificationBehaviour.systemDefault,
+      adhanReciter: AdhanReciter.naserAlQattamy,
     );
     expect(fakeNotif.scheduled.length, 14);
 
@@ -434,7 +526,8 @@ void main() {
       selectedMethod: null,
       enablePrayers: false,
       enableAzkar: true,
-      prayerSound: PrayerNotificationSound.fullAdhan,
+      notificationBehaviour: NotificationBehaviour.fullAdhan,
+      adhanReciter: AdhanReciter.makah,
     );
     expect(fakeNotif.scheduled, isEmpty);
     expect(fakeNotif.cancelAllPendingCalls, 0);

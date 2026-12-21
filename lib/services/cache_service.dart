@@ -26,7 +26,9 @@ sealed class CacheService {
   static const _hijriOffsetKey = 'hijri_offset';
   static const _prayerToggleKey = 'toggle_prayers';
   static const _solarToggleKey = 'toggle_solar';
-  static const _prayerSoundKey = 'prayer_notification_sound';
+  // LEGACY KEY: Keeps the existing SharedPreferences key name so upgrading users keep their saved behaviour.
+  static const _notificationBehaviourKey = 'prayer_notification_sound';
+  static const _adhanReciterKey = 'adhan_reciter';
   static const _scheduleMetaKey = 'schedule_meta';
   static const _locationPromptSeenKey = 'location_prompt_seen';
 
@@ -171,25 +173,38 @@ sealed class CacheService {
   /// Called by [SettingsCubit._init].
   static bool getMorningNightAzkarToggle() => _store.getBool(_solarToggleKey) ?? false;
 
-  // --- Prayer Notification Sound ---
+  // --- Notification Behaviour ---
 
-  /// Persists the selected [PrayerNotificationSound] enum name.
-  ///
-  /// Called by [SettingsCubit.updatePrayerNotificationSound] when applied in `PrayerSoundDialog`.
-  static Future<void> cachePrayerNotificationSound(PrayerNotificationSound sound) async =>
-      await _store.setString(_prayerSoundKey, sound.name);
+  /// Persists the selected [NotificationBehaviour] enum name.
+  static Future<void> cacheNotificationBehaviour(NotificationBehaviour behaviour) async =>
+      await _store.setString(_notificationBehaviourKey, behaviour.name);
 
-  /// Reads the persisted [PrayerNotificationSound], defaulting to [PrayerNotificationSound.systemDefault].
-  ///
-  /// Called by [SettingsCubit._init].
-  static PrayerNotificationSound getPrayerNotificationSound() {
-    final saved = _store.getString(_prayerSoundKey);
-    if (saved == null) return PrayerNotificationSound.systemDefault;
+  /// Reads the persisted [NotificationBehaviour], defaulting to [NotificationBehaviour.systemDefault].
+  static NotificationBehaviour getNotificationBehaviour() {
+    final saved = _store.getString(_notificationBehaviourKey);
+    if (saved == null) return NotificationBehaviour.systemDefault;
 
-    for (final sound in PrayerNotificationSound.values) {
-      if (sound.name == saved) return sound;
+    for (final behaviour in NotificationBehaviour.values) {
+      if (behaviour.name == saved) return behaviour;
     }
-    return PrayerNotificationSound.systemDefault;
+    return NotificationBehaviour.systemDefault;
+  }
+
+  // --- Adhan Reciter ---
+
+  /// Persists the selected [AdhanReciter] enum name.
+  static Future<void> cacheAdhanReciter(AdhanReciter reciter) async =>
+      await _store.setString(_adhanReciterKey, reciter.name);
+
+  /// Reads the persisted [AdhanReciter], defaulting to [AdhanReciter.naserAlQattamy].
+  static AdhanReciter getAdhanReciter() {
+    final saved = _store.getString(_adhanReciterKey);
+    if (saved == null) return AdhanReciter.naserAlQattamy;
+
+    for (final reciter in AdhanReciter.values) {
+      if (reciter.name == saved) return reciter;
+    }
+    return AdhanReciter.naserAlQattamy;
   }
 
   // --- Notification Scheduler Fingerprint ---

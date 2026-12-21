@@ -5,48 +5,32 @@ import '../../../data/models/user_location.dart';
 import '../../../extensions/date_time_extensions.dart';
 import '../../../services/adhan_service.dart';
 import '../../../utils/app_colors.dart';
-import '../../../widgets/app_snack_bar.dart';
 import '../../../widgets/calculation_method_dialog.dart';
 import '../../../widgets/hijri_offset_dialog.dart';
 import '../../../widgets/location_picker_sheet.dart';
 import '../../home/cubits/prayer_times_cubit.dart';
 import '../cubits/settings_cubit.dart';
-import 'prayer_sound_dialog.dart';
-import 'settings_dialogs.dart';
+import '../notification_settings_page.dart';
 import 'settings_section_card.dart';
 
-/// Primary settings section controlling prayer/Azkar notifications, notification sound,
-/// OEM delivery troubleshooting, location, calculation method, and Hijri calendar offset.
+/// Primary settings section linking to [NotificationSettingsPage] and controlling
+/// location, calculation method, and Hijri calendar offset.
 class AppSettingsSection extends StatelessWidget {
   const AppSettingsSection({super.key});
 
-  Future<void> _handleNotificationToggle(
-    BuildContext context, {
-    required bool value,
-    required UserLocation? location,
-    required bool isPrayer,
-  }) async {
-    if (value && location == null) {
-      await SettingsDialogs.showLocationRequired(context);
-      return;
+  String _notificationsSubtitle(SettingsState state) {
+    final prayers = state.prayerNotifications;
+    final azkar = state.morningNightAzkarNotifications;
+    if (prayers && azkar) {
+      return 'الصلاة والأذكار • ${state.notificationBehaviour.label}';
     }
-
-    final cubit = context.read<SettingsCubit>();
-    final messenger = ScaffoldMessenger.of(context);
-    final result = isPrayer
-        ? await cubit.togglePrayerNotifications(value, location: location)
-        : await cubit.toggleMorningNightAzkar(value, location: location);
-
-    if (result == NotificationToggleResult.permissionDenied && context.mounted) {
-      await SettingsDialogs.showNotificationPermissionRequired(context);
-    } else if (result == NotificationToggleResult.error) {
-      AppSnackBar.show(
-        messenger: messenger,
-        message: 'تعذر جدولة الإشعارات، يرجى المحاولة مرة أخرى',
-        icon: Icons.error_outline_rounded,
-        iconColor: Colors.orange,
-      );
+    if (prayers) {
+      return 'إشعارات الصلاة • ${state.notificationBehaviour.label}';
     }
+    if (azkar) {
+      return 'أذكار الصباح والمساء';
+    }
+    return 'متوقفة';
   }
 
   String _calculationSubtitle(SettingsState settingsState, UserLocation? location) {
@@ -77,91 +61,30 @@ class AppSettingsSection extends StatelessWidget {
           (location: c.state.location, locationStatus: c.state.locationStatus),
     );
     final isFetchingLocation = locationStatus == LocationStatus.loading;
-    final hasActiveNotifications =
-        settingsState.prayerNotifications || settingsState.morningNightAzkarNotifications;
+    final isBusy = settingsState.isBusy;
 
     return SettingsSectionCard(
-      isBusy: settingsState.isBusy,
+      isBusy: isBusy,
       children: [
-        // Prayer Notifications (locked while `_init` or toggle scheduling runs)
-        SwitchListTile.adaptive(
-          activeThumbColor: Colors.white,
-          activeTrackColor: AppColors.secondary,
-          inactiveTrackColor: AppColors.darkPageBG,
-          title: const Text(
-            'تفعيل إشعارات الصلاة',
-            style: TextStyle(fontWeight: FontWeight.w600),
-          ),
-          value: settingsState.prayerNotifications,
-          onChanged: settingsState.isBusy
-              ? null
-              : (val) => _handleNotificationToggle(
-                  context,
-                  value: val,
-                  location: location,
-                  isPrayer: true,
-                ),
-        ),
-        // Prayer Notification Sound Dialog (locked while busy so sound changes never race a toggle)
+        // Dedicated Notification Settings entry point
         ListTile(
-          enabled: !settingsState.isBusy,
-          title: const Text(
-            'صوت إشعارات الصلاة',
-            style: TextStyle(fontWeight: FontWeight.w600),
-          ),
+          enabled: !isBusy,
+          title: const Text('الإشعارات', style: TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(
-            settingsState.prayerNotificationSound.label,
+            _notificationsSubtitle(settingsState),
             style: const TextStyle(fontSize: 12, color: AppColors.hint),
           ),
           trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
-          onTap: settingsState.isBusy ? null : () => PrayerSoundDialog.show(context),
-        ),
-        // Morning & Night Azkar Notifications
-        SwitchListTile.adaptive(
-          activeThumbColor: Colors.white,
-          activeTrackColor: AppColors.secondary,
-          inactiveTrackColor: AppColors.darkPageBG,
-          title: const Text(
-            'أذكار الصباح والمساء',
-            style: TextStyle(fontWeight: FontWeight.w600),
-          ),
-          subtitle: const Text(
-            'بعد الفجر والعصر بـ ١٠ دقائق',
-            style: TextStyle(fontSize: 12, color: AppColors.hint),
-          ),
-          value: settingsState.morningNightAzkarNotifications,
-          onChanged: settingsState.isBusy
+          onTap: isBusy
               ? null
-              : (val) => _handleNotificationToggle(
+              : () => Navigator.push(
                   context,
-                  value: val,
-                  location: location,
-                  isPrayer: false,
+                  MaterialPageRoute(builder: (_) => const NotificationSettingsPage()),
                 ),
         ),
-        // Quiet OEM guidance & test notification entry point, shown only when notifications are ON.
-        if (hasActiveNotifications)
-          ListTile(
-            // Force LTR so Material's `?` icon (which sets matchTextDirection: true) is not mirrored in RTL.
-            leading: const Icon(
-              Icons.help_outline_rounded,
-              color: Colors.orange,
-              size: 22,
-              textDirection: TextDirection.ltr,
-            ),
-            title: const Text(
-              'لا تصلك الإشعارات؟',
-              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-            ),
-            subtitle: const Text(
-              'حل مشاكل التأخير واختبار الإشعارات',
-              style: TextStyle(fontSize: 12, color: AppColors.hint),
-            ),
-            trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
-            onTap: () => SettingsDialogs.showNotificationTroubleshooting(context),
-          ),
-        // Location Picker (shows live GPS progress while LocationStatus.loading is active)
+        // Location Picker (locked while busy rescheduling; shows live GPS progress while fetching)
         ListTile(
+          enabled: !isBusy,
           title: const Text('الموقع', style: TextStyle(fontWeight: FontWeight.w600)),
           subtitle: isFetchingLocation
               ? const Row(
@@ -189,22 +112,22 @@ class AppSettingsSection extends StatelessWidget {
                   style: const TextStyle(fontSize: 12, color: AppColors.hint),
                 ),
           trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
-          onTap: () => LocationPickerSheet.show(context),
+          onTap: isBusy ? null : () => LocationPickerSheet.show(context),
         ),
-        // Calculation Method (locked while busy so method changes never race a toggle)
+        // Calculation Method (locked while busy rescheduling alarms)
         ListTile(
-          enabled: !settingsState.isBusy,
+          enabled: !isBusy,
           title: const Text('طريقة الحساب', style: TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(
             _calculationSubtitle(settingsState, location),
             style: const TextStyle(fontSize: 12, color: AppColors.hint),
           ),
           trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
-          onTap: settingsState.isBusy ? null : () => CalculationMethodDialog.show(context),
+          onTap: isBusy ? null : () => CalculationMethodDialog.show(context),
         ),
-        // Hijri Offset (locked while busy so offset changes never race a toggle)
+        // Hijri Offset (locked while busy rescheduling alarms)
         ListTile(
-          enabled: !settingsState.isBusy,
+          enabled: !isBusy,
           title: const Text(
             'تعديل التاريخ الهجري',
             style: TextStyle(fontWeight: FontWeight.w600),
@@ -214,7 +137,7 @@ class AppSettingsSection extends StatelessWidget {
             style: const TextStyle(fontSize: 12, color: AppColors.hint),
           ),
           trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.hint, size: 16),
-          onTap: settingsState.isBusy ? null : () => HijriOffsetDialog.show(context),
+          onTap: isBusy ? null : () => HijriOffsetDialog.show(context),
         ),
       ],
     );

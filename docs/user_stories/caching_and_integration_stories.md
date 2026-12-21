@@ -33,7 +33,7 @@ Covers `CacheService`, `AzkarCacheService`, `SharedPrefsStore`, `AndroidManifest
 - **Preconditions:** Cached location + cached toggles ON on cold start.
 - **Flow:** `HomePage._syncNotificationsIfSettled()` or `BlocListener<PrayerTimesCubit>` calls `SettingsCubit.scheduleNotifications(location)` before `SettingsCubit._init()` finishes its async `checkPermissions()` call.
 - **Expected Result:**
-  - `scheduleNotifications()` awaits `_initCompleter.future` before reading `state.prayerNotifications`, `selectedCalculationMethod`, `hijriOffset`, or `prayerNotificationSound`, preventing startup default `false` values from cancelling alarms.
+  - `scheduleNotifications()` awaits `_initCompleter.future` before reading `state.prayerNotifications`, `selectedCalculationMethod`, `hijriOffset`, `notificationBehaviour`, or `adhanReciter`, preventing startup default `false` values from cancelling alarms.
 
 ## US-INT-02: Lifecycle Resume During Interactive Permission Flow
 - **Preconditions:** User taps a notification toggle ON on Android 14+.

@@ -137,6 +137,11 @@ sealed class SettingsDialogs {
                 title: 'الصلاحيات:',
                 body: 'تأكد من تفعيل الإشعارات وصلاحية "المنبهات والتذكيرات" في إعدادات التطبيق.',
               ),
+              const _GuidanceTip(
+                title: 'مستوى الصوت:',
+                body:
+                    'يعمل الأذان بمستوى صوت الإشعارات في الهاتف، تأكد من رفعه وعدم تفعيل الوضع الصامت.',
+              ),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.primary,

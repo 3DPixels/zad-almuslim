@@ -2,40 +2,38 @@ import 'package:equatable/equatable.dart';
 
 import '../../utils/enums.dart';
 
-/// Captures the exact parameters used for the last scheduled notification batch
-/// so redundant re-scheduling can be skipped safely without stale alarms.
+/// Captures the parameters of the last scheduled notification batch so
+/// redundant re-scheduling can be skipped when nothing relevant changed.
 class ScheduleFingerprint extends Equatable {
-  /// Calendar date (`yyyy-MM-dd`) of the furthest scheduled day (`today + 6`),
-  /// used to detect when fewer than 3 days of alarms remain.
+  /// Calendar date (`yyyy-MM-dd`) of the furthest scheduled day (`today + 6`).
   final String lastScheduledDate;
 
-  /// Latitude at the time notifications were scheduled (used for 20 km drift checks).
+  /// Latitude used when this batch was scheduled.
   final double latitude;
 
-  /// Longitude at the time notifications were scheduled (used for 20 km drift checks).
+  /// Longitude used when this batch was scheduled.
   final double longitude;
 
-  /// Name of the effective `CalculationMethod` used (e.g., `'egyptian'`),
-  /// so changing method or country invalidates the old schedule.
+  /// Name of the effective `CalculationMethod` used (e.g., `'egyptian'`).
   final String effectiveMethodName;
 
-  /// IANA timezone identifier active during scheduling (e.g., `'Africa/Cairo'`),
-  /// so traveling across timezones forces a reschedule.
+  /// IANA timezone identifier active during scheduling (e.g., `'Africa/Cairo'`).
   final String timezone;
 
-  /// Whether prayer notifications were enabled in this scheduled batch.
+  /// Whether prayer notifications were enabled in this batch.
   final bool prayersEnabled;
 
-  /// Whether morning/evening Azkar notifications were enabled in this scheduled batch.
+  /// Whether morning/evening Azkar notifications were enabled in this batch.
   final bool azkarEnabled;
 
-  /// User-configured Hijri calendar day offset (`-2..+2`) active during scheduling,
-  /// so changing Hijri offset invalidates Ramadan Isha schedules when applicable.
+  /// Signed Hijri calendar day offset (`-2..+2`) active during scheduling.
   final int hijriOffset;
 
-  /// Name of the active [PrayerNotificationSound] enum used for prayer alarms,
-  /// so switching sound options invalidates the old channel schedule.
-  final String prayerSoundName;
+  /// Name of the active [NotificationBehaviour] enum used for prayer alarms.
+  final String notificationBehaviourName;
+
+  /// Name of the active [AdhanReciter] enum used for custom Adhan prayer alarms.
+  final String adhanReciterName;
 
   const ScheduleFingerprint({
     required this.lastScheduledDate,
@@ -46,18 +44,19 @@ class ScheduleFingerprint extends Equatable {
     required this.prayersEnabled,
     required this.azkarEnabled,
     this.hijriOffset = 0,
-    this.prayerSoundName = 'systemDefault',
+    this.notificationBehaviourName = 'systemDefault',
+    this.adhanReciterName = 'naserAlQattamy',
   });
 
-  /// Formats a local calendar [date] as a zero-padded `yyyy-MM-dd` string for safe ISO parsing.
+  /// Formats [date] as a zero-padded `yyyy-MM-dd` calendar date string.
   static String formatCalendarDate(DateTime date) {
-    final y = date.year.toString().padLeft(4, '0'); // 4-digit calendar year.
+    final y = date.year.toString().padLeft(4, '0');
     final m = date.month.toString().padLeft(2, '0');
     final d = date.day.toString().padLeft(2, '0');
     return '$y-$m-$d';
   }
 
-  /// Serializes this fingerprint to a JSON-encodable map for disk persistence in `CacheService`.
+  /// Serializes this fingerprint to a JSON-encodable map.
   Map<String, dynamic> toJson() => {
     'lastScheduledDate': lastScheduledDate,
     'latitude': latitude,
@@ -67,23 +66,26 @@ class ScheduleFingerprint extends Equatable {
     'prayersEnabled': prayersEnabled,
     'azkarEnabled': azkarEnabled,
     'hijriOffset': hijriOffset,
-    'prayerSoundName': prayerSoundName,
+    'notificationBehaviourName': notificationBehaviourName,
+    'adhanReciterName': adhanReciterName,
   };
 
-  /// Safely parses a decoded [json] map into [ScheduleFingerprint], returning `null` if malformed.
+  /// Parses [json] into a [ScheduleFingerprint], returning `null` if malformed or legacy.
   static ScheduleFingerprint? tryFromJson(Map<String, dynamic> json) {
-    // Extract each raw JSON field before validating its runtime type.
-    final lastDate = json['lastScheduledDate']; // Expected String (`yyyy-MM-dd`).
-    final lat = json['latitude']; // Expected num latitude.
-    final lng = json['longitude']; // Expected num longitude.
-    final method = json['effectiveMethodName']; // Expected String enum name.
-    final tz = json['timezone']; // Expected String IANA timezone ID.
-    final prayers = json['prayersEnabled']; // Expected bool prayer toggle state.
-    final azkar = json['azkarEnabled']; // Expected bool Azkar toggle state.
-    final offset = json['hijriOffset']; // Expected int Hijri day offset (-2..+2).
-    final rawSound = json['prayerSoundName']; // Optional String for backward compatibility.
+    final lastDate = json['lastScheduledDate'];
+    final lat = json['latitude'];
+    final lng = json['longitude'];
+    final method = json['effectiveMethodName'];
+    final tz = json['timezone'];
+    final prayers = json['prayersEnabled'];
+    final azkar = json['azkarEnabled'];
+    final offset = json['hijriOffset'];
+    // LEGACY MIGRATION: Pre-v2.4 fingerprints used `prayerSoundName` without `adhanReciterName`.
+    // Requiring both new keys returns `null` for legacy payloads so the scheduler rebuilds alarms
+    // onto the new per-reciter channels automatically.
+    final rawBehaviour = json['notificationBehaviourName'];
+    final rawReciter = json['adhanReciterName'];
 
-    // Reject the payload cleanly if any expected field is missing or has the wrong type.
     if (lastDate is! String ||
         lat is! num ||
         lng is! num ||
@@ -92,11 +94,11 @@ class ScheduleFingerprint extends Equatable {
         prayers is! bool ||
         azkar is! bool ||
         offset is! int ||
-        (rawSound != null && rawSound is! String)) {
+        rawBehaviour is! String ||
+        rawReciter is! String) {
       return null;
     }
 
-    // Build the validated fingerprint with normalized double coordinates.
     return ScheduleFingerprint(
       lastScheduledDate: lastDate,
       latitude: lat.toDouble(),
@@ -106,37 +108,43 @@ class ScheduleFingerprint extends Equatable {
       prayersEnabled: prayers,
       azkarEnabled: azkar,
       hijriOffset: offset,
-      prayerSoundName: (rawSound as String?) ?? PrayerNotificationSound.systemDefault.name,
+      notificationBehaviourName: rawBehaviour,
+      adhanReciterName: rawReciter,
     );
   }
 
-  /// Returns `true` when the existing OS schedule still matches the current
-  /// location, method, timezone, toggles, Hijri offset, and has 3..7 calendar days remaining.
+  /// Returns `true` when the saved batch still matches all current parameters
+  /// and has 3..7 calendar days remaining.
   bool isStillValid({
     required DateTime now,
     required String effectiveMethodName,
     required String timezone,
     required bool prayersEnabled,
     required bool azkarEnabled,
-    required double distanceMeters, // Precomputed distance in meters between scheduled and current coordinates.
-    int hijriOffset = 0, // Current Hijri day offset (-2..+2) to compare against cache.
-    String prayerSoundName = 'systemDefault', // Current prayer notification sound enum name.
+    required double distanceMeters,
+    int hijriOffset = 0,
+    String notificationBehaviourName = 'systemDefault',
+    String adhanReciterName = 'naserAlQattamy',
   }) {
-    // Invalidate immediately if location drifted >= 20 km or any schedule setting changed.
     if (distanceMeters >= 20000) return false;
     if (this.effectiveMethodName != effectiveMethodName) return false;
     if (this.timezone != timezone) return false;
     if (this.prayersEnabled != prayersEnabled) return false;
     if (this.azkarEnabled != azkarEnabled) return false;
     if (this.hijriOffset != hijriOffset) return false;
-    // Prayer notification sound only affects prayer alarms; Azkar alarms always use systemDefault.
-    if (prayersEnabled && this.prayerSoundName != prayerSoundName) return false;
+    if (prayersEnabled && this.notificationBehaviourName != notificationBehaviourName) {
+      return false;
+    }
+    if (prayersEnabled &&
+        notificationBehaviourName != NotificationBehaviour.systemDefault.name &&
+        this.adhanReciterName != adhanReciterName) {
+      return false;
+    }
 
-    // Parse the saved calendar date string; bail out if unparseable.
-    final parsedLastDate = DateTime.tryParse(lastScheduledDate); // Local midnight of the last scheduled day.
+    final parsedLastDate = DateTime.tryParse(lastScheduledDate);
     if (parsedLastDate == null) return false;
 
-    // Normalize both dates to UTC midnight so 23h/25h DST days never skew the day difference.
+    // Normalize to UTC midnight so DST 23h/25h days do not skew the day count.
     final lastUtc = DateTime.utc(parsedLastDate.year, parsedLastDate.month, parsedLastDate.day);
     final todayUtc = DateTime.utc(now.year, now.month, now.day);
     final daysLeft = lastUtc.difference(todayUtc).inDays;
@@ -154,6 +162,7 @@ class ScheduleFingerprint extends Equatable {
     prayersEnabled,
     azkarEnabled,
     hijriOffset,
-    prayerSoundName,
+    notificationBehaviourName,
+    adhanReciterName,
   ];
 }

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 
+import '../utils/app_sounds.dart';
+
 /// Reusable app-wide audio player wrapper around [AudioPlayer] (`just_audio`).
 ///
 /// Designed for both in-app sound previews and future Azkar single-play / autoplay:
@@ -75,38 +77,41 @@ class AudioService {
         state.processingState != ProcessingState.completed;
   }
 
-  /// Loads a Flutter asset at [assetPath] (e.g., from `AppSounds`) and starts playing immediately.
+  /// Stops any active playback, runs [loadSource], applies [speed], and starts playing.
   ///
-  /// Safely stops any currently playing audio first, resets [speed] to a clean value
-  /// (default `1.0`), and guards against overlapping loads. Returns `true` if playback
-  /// started, or `false` if cancelled/failed.
-  Future<bool> playAsset(String assetPath, {double speed = 1.0}) async {
+  /// Uses [_requestId] to abort stale loads if a newer play or [stop] call arrives mid-load.
+  /// Returns `true` if playback started, or `false` if cancelled/failed.
+  Future<bool> _playSource(
+    Future<void> Function() loadSource, {
+    required String sourceLabel,
+    double speed = 1.0,
+  }) async {
     if (_isDisposed) return false;
     final requestId = ++_requestId;
     _isTransitioning = true;
-    _log('playAsset(req=$requestId, asset=$assetPath, speed=$speed)');
+    _log('play(req=$requestId, source=$sourceLabel, speed=$speed)');
 
     try {
       await _player.stop();
       if (_isDisposed || requestId != _requestId) {
-        _log('playAsset(req=$requestId) cancelled after stop (latest=$_requestId)');
+        _log('play(req=$requestId) cancelled after stop (latest=$_requestId)');
         return false;
       }
 
-      await _player.setAsset(assetPath);
+      await loadSource();
       if (_isDisposed || requestId != _requestId) {
-        _log('playAsset(req=$requestId) cancelled after setAsset (latest=$_requestId)');
+        _log('play(req=$requestId) cancelled after load (latest=$_requestId)');
         return false;
       }
 
       await _player.setSpeed(speed);
       if (_isDisposed || requestId != _requestId) {
-        _log('playAsset(req=$requestId) cancelled after setSpeed (latest=$_requestId)');
+        _log('play(req=$requestId) cancelled after setSpeed (latest=$_requestId)');
         return false;
       }
 
       _isTransitioning = false;
-      _log('playAsset(req=$requestId) starting playback');
+      _log('play(req=$requestId) starting playback');
       // Do not await `_player.play()` because its Future only completes once playback ends/stops.
       unawaited(
         _player.play().catchError((Object e) {
@@ -115,7 +120,7 @@ class AudioService {
       );
       return true;
     } catch (e) {
-      _log('playAsset(req=$requestId) failed: $e');
+      _log('play(req=$requestId) failed: $e');
       return false;
     } finally {
       if (requestId == _requestId) {
@@ -123,6 +128,20 @@ class AudioService {
       }
     }
   }
+
+  /// Plays a Flutter asset at [assetPath] with optional playback [speed].
+  Future<bool> playAsset(String assetPath, {double speed = 1.0}) => _playSource(
+    () => _player.setAsset(assetPath),
+    sourceLabel: 'asset:$assetPath',
+    speed: speed,
+  );
+
+  /// Plays an Android `res/raw/` audio clip identified by [resourceName] (no extension).
+  Future<bool> playRawResource(String resourceName, {double speed = 1.0}) => _playSource(
+    () => _player.setAudioSource(AudioSource.uri(AppSounds.rawResourceUri(resourceName))),
+    sourceLabel: 'raw:$resourceName',
+    speed: speed,
+  );
 
   /// Starts or resumes playback (rewinding to zero first if the loaded track already completed,
   /// enabling instant counted repeats without reloading the asset).

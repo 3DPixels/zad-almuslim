@@ -37,9 +37,13 @@ class NotificationService {
     }
   }
 
-  /// Initializes the timezone database, sets [tz.local], and initializes [FlutterLocalNotificationsPlugin].
-  ///
-  /// Called once from `main()` before `runApp()`.
+  /// LEGACY CLEANUP: Pre-v2.4 Android channels that pointed to deleted `adhan` / `adhan_short` files.
+  static const List<String> _legacyChannelIds = [
+    'prayer_channel_adhan_short',
+    'prayer_channel_adhan_full',
+  ];
+
+  /// Initializes timezones, notification plugin, and removes legacy Android channels.
   Future<void> init() async {
     tz.initializeTimeZones();
     await refreshLocalTimezone();
@@ -50,6 +54,20 @@ class NotificationService {
     const InitializationSettings settings = InitializationSettings(android: androidSettings);
 
     await _plugin.initialize(settings: settings);
+    await _deleteLegacyNotificationChannels();
+  }
+
+  /// LEGACY CLEANUP: Deletes deprecated pre-v2.4 notification channels on Android 8+.
+  Future<void> _deleteLegacyNotificationChannels() async {
+    try {
+      final androidImplementation = _plugin
+          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      if (androidImplementation == null) return;
+
+      for (final channelId in _legacyChannelIds) {
+        await androidImplementation.deleteNotificationChannel(channelId: channelId);
+      }
+    } catch (_) {}
   }
 
   /// Quietly checks if BOTH notification (`POST_NOTIFICATIONS` / OS toggle) and exact-alarm
@@ -120,27 +138,26 @@ class NotificationService {
     await _plugin.cancelAllPendingNotifications();
   }
 
-  /// Maps [PrayerNotificationSound] to its dedicated Android notification channel and raw audio resource
-  /// (`null` uses the system default notification sound).
-  ///
-  /// Called internally by [scheduleZoned].
-  NotificationDetails _buildNotificationDetails({PrayerNotificationSound? sound}) {
-    final effectiveSound = sound ?? PrayerNotificationSound.systemDefault;
-    final (channelId, channelName, rawResource) = switch (effectiveSound) {
-      PrayerNotificationSound.systemDefault => (
+  /// Builds Android [NotificationDetails] for the channel matching [notificationBehaviour] and [reciter].
+  NotificationDetails _buildNotificationDetails({
+    NotificationBehaviour? notificationBehaviour,
+    AdhanReciter reciter = AdhanReciter.naserAlQattamy,
+  }) {
+    final effectiveBehaviour = notificationBehaviour ?? NotificationBehaviour.systemDefault;
+    final rawResource = reciter.rawResourceFor(effectiveBehaviour);
+
+    final (channelId, channelName) = switch (effectiveBehaviour) {
+      NotificationBehaviour.systemDefault => (
         'prayer_channel',
         'مواقيت الصلاة و اذكار يومية',
-        null,
       ),
-      PrayerNotificationSound.shortTakbeer => (
-        'prayer_channel_adhan_short',
-        'مواقيت الصلاة (تكبير قصير)',
-        'adhan_short',
+      NotificationBehaviour.shortTakbeer => (
+        'prayer_channel_short_${reciter.channelKey}',
+        'مواقيت الصلاة — تكبير قصير (${reciter.label})',
       ),
-      PrayerNotificationSound.fullAdhan => (
-        'prayer_channel_adhan_full',
-        'مواقيت الصلاة (أذان كامل)',
-        'adhan',
+      NotificationBehaviour.fullAdhan => (
+        'prayer_channel_full_${reciter.channelKey}',
+        'مواقيت الصلاة — أذان كامل (${reciter.label})',
       ),
     };
 
@@ -157,24 +174,24 @@ class NotificationService {
     );
   }
 
-  /// Schedules a single notification for future local [time] under [id] using `exactAllowWhileIdle`,
-  /// falling back to `inexactAllowWhileIdle` if `exact_alarms_not_permitted` is thrown.
-  ///
-  /// Defaults to [PrayerNotificationSound.systemDefault] when [sound] is omitted or `null`.
-  /// Called by [NotificationScheduler.sync] for the 7-day prayer/Azkar batch and by
-  /// [SettingsCubit.scheduleTestNotification] for the 5-second test alert (`id: 9999`).
+  /// Schedules a single notification at future local [time] under [id], falling back to
+  /// inexact scheduling if exact alarms are not permitted.
   Future<void> scheduleZoned({
     String? title,
     String? body,
     required int id,
     required DateTime time,
-    PrayerNotificationSound? sound,
+    NotificationBehaviour? notificationBehaviour,
+    AdhanReciter reciter = AdhanReciter.naserAlQattamy,
   }) async {
     // Guard against scheduling timestamps already in the past.
     if (time.isBefore(DateTime.now())) return;
 
     final tzTime = tz.TZDateTime.from(time, tz.local);
-    final details = _buildNotificationDetails(sound: sound);
+    final details = _buildNotificationDetails(
+      notificationBehaviour: notificationBehaviour,
+      reciter: reciter,
+    );
 
     try {
       await _plugin.zonedSchedule(

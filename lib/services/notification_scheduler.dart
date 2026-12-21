@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:adhan/adhan.dart';
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../data/models/schedule_fingerprint.dart';
@@ -65,21 +66,20 @@ class NotificationScheduler {
     await CacheService.clearScheduleFingerprint();
   });
 
-  /// Synchronizes the 7-day notification schedule (<=56 notifications) with
-  /// the current [location], [selectedMethod], [hijriOffset], timezone, sound, and toggles.
+  /// Synchronizes the 7-day notification schedule (<=56 notifications), skipping when `!force`
+  /// and the cached [ScheduleFingerprint] is still valid.
   ///
-  /// Skips OS rescheduling if `!force` and `ScheduleFingerprint.isStillValid()` holds.
-  /// Called by [SettingsCubit.scheduleNotifications] (on cold start, location settle/refresh,
-  /// app resume, and method/offset/sound updates) and [SettingsCubit._handleNotificationToggle] (`force: true`).
+  /// Invokes [onWillReschedule] right before cancelling/writing alarms when a reschedule runs.
   Future<void> sync({
     required UserLocation? location,
     required CalculationMethod? selectedMethod,
     required bool enablePrayers,
     required bool enableAzkar,
     int hijriOffset = 0,
-    PrayerNotificationSound prayerSound = PrayerNotificationSound.systemDefault,
-    bool force =
-        false, // When true, bypasses the ScheduleFingerprint validity check and reschedules immediately.
+    NotificationBehaviour notificationBehaviour = NotificationBehaviour.systemDefault,
+    AdhanReciter adhanReciter = AdhanReciter.naserAlQattamy,
+    bool force = false,
+    VoidCallback? onWillReschedule,
   }) {
     return _enqueue(() async {
       // 1. Exit and clear everything if no usable location exists or both toggles are OFF.
@@ -112,11 +112,14 @@ class NotificationScheduler {
           azkarEnabled: enableAzkar,
           distanceMeters: distance,
           hijriOffset: hijriOffset,
-          prayerSoundName: prayerSound.name,
+          notificationBehaviourName: notificationBehaviour.name,
+          adhanReciterName: adhanReciter.name,
         )) {
           return;
         }
       }
+
+      onWillReschedule?.call();
 
       // 4. Clear pending alarms AND existing fingerprint before writing the new 7-day batch so
       // no stale alarms survive and a mid-batch scheduling error never leaves a valid fingerprint.
@@ -157,7 +160,10 @@ class NotificationScheduler {
               title: name,
               body: 'حان الآن موعد $name | ${time.format12Hour()}',
               time: time,
-              sound: isSunrise ? PrayerNotificationSound.systemDefault : prayerSound,
+              notificationBehaviour: isSunrise
+                  ? NotificationBehaviour.systemDefault
+                  : notificationBehaviour,
+              reciter: adhanReciter,
             );
           }
         }
@@ -200,7 +206,8 @@ class NotificationScheduler {
           prayersEnabled: enablePrayers,
           azkarEnabled: enableAzkar,
           hijriOffset: hijriOffset,
-          prayerSoundName: prayerSound.name,
+          notificationBehaviourName: notificationBehaviour.name,
+          adhanReciterName: adhanReciter.name,
         ),
       );
     });
