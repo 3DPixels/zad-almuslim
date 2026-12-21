@@ -12,12 +12,7 @@ class ChangelogItem {
 }
 
 final List<ChangelogItem> currentRelease = [
-  ChangelogItem(
-    type: ChangeType.tweak,
-    text: 'إضافة دول و مدن جديدة لتحديد موقعك بدقة أكبر في حالة عدم توفر خدمة تحديد الموقع.',
-  ),
-
-  ChangelogItem(type: ChangeType.fix, text: 'اصلاح بعض المشاكل المتعلقة بالاشعارات لأجهوزة معينه.'),
+  ChangelogItem(type: ChangeType.newFeature, text: 'إضافة اصوات اشعارات أخرى'),
 ];
 
 final List<ChangelogItem> upcomingFeatures = [
