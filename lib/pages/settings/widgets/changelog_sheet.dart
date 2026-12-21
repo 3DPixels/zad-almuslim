@@ -13,6 +13,7 @@ class ChangelogItem {
 
 final List<ChangelogItem> currentRelease = [
   ChangelogItem(type: ChangeType.newFeature, text: 'إضافة اصوات اشعارات أخرى'),
+  ChangelogItem(type: ChangeType.tweak, text: 'إضافة عبادات أخرى (العيد، الجمعة، الخسوف)'),
 ];
 
 final List<ChangelogItem> upcomingFeatures = [
