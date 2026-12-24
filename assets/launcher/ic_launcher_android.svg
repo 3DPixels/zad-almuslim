@@ -1,0 +1,568 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="51 51 330 330">
+  <defs>
+    <clipPath id="clip-squircle">
+      <path d="M 216 72 C 326 72 360 106 360 216 C 360 326 326 360 216 360 C 106 360 72 326 72 216 C 72 106 106 72 216 72 Z"/>
+    </clipPath>
+    <filter id="icon-shadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#000000" flood-opacity="0.28"/>
+    </filter>
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="0" y2="432" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#226422"/>
+      <stop offset="12.5%" stop-color="#226422"/>
+      <stop offset="25%" stop-color="#205A21"/>
+      <stop offset="37.5%" stop-color="#1E4C20"/>
+      <stop offset="50%" stop-color="#1C3D1E"/>
+      <stop offset="62.5%" stop-color="#1A2F1E"/>
+      <stop offset="75%" stop-color="#18211C"/>
+      <stop offset="87.5%" stop-color="#17181C"/>
+      <stop offset="100%" stop-color="#17181C"/>
+    </linearGradient>
+    <clipPath id="clip-dal">
+      <path d="M 129.38 233.14 C 130.46 236.95 131.21 241.35 133.75 244.57 C 142.61 255.81 165.52 252.33 177.26 248.35 C 185.60 245.51 197.23 239.58 198.26 229.58 C 199.78 214.97 179.53 208.86 168.35 211.44 C 158.71 213.67 154.50 220.33 150.20 228.35 C 147.91 225.65 145.61 223.31 144.30 219.94 C 138.94 206.09 151.45 193.87 163.61 189.84 C 190.42 180.97 222.20 202.11 218.57 231.43 C 214.93 260.92 177.21 275.92 151.01 275.08 C 123.51 274.18 114.74 255.90 129.38 233.14 Z" />
+    </clipPath>
+    <clipPath id="clip-alif">
+      <path d="M 267.32 117.28 C 262.86 121.93 258.16 126.48 255.11 132.24 C 243.24 154.63 256.15 184.64 258.43 208.15 C 261.02 234.94 255.25 261.47 234.26 279.88 C 226.74 286.48 218.23 291.62 208.94 295.32 C 197.32 299.95 185.15 301.83 172.69 301.79 C 156.83 301.73 142.78 297.32 128.74 290.19 C 140.27 289.86 152.22 291.56 163.91 290.32 C 192.94 287.25 226.78 270.14 234.69 239.91 C 244.81 201.23 206.73 151.23 250.06 123.63 C 255.51 120.16 261.01 118.24 267.32 117.28 Z" />
+    </clipPath>
+    <clipPath id="clip-zaa">
+      <path d="M 299.93 191.61 C 307.06 212.24 311.59 234.16 305.17 255.60 C 293.37 294.96 255.50 317.00 215.72 314.66 C 206.80 314.13 199.20 313.30 191.60 311.15 C 223.80 304.60 265.68 289.62 281.11 258.23 C 285.90 248.47 287.56 237.23 286.47 226.45 C 284.65 208.58 278.62 200.19 299.93 191.61 Z" />
+    </clipPath>
+
+    <!-- DOT gradient -->
+    <linearGradient id="grad-dot" x1="302.5" y1="153.0" x2="280.5" y2="176.0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D4FF6E"/>
+      <stop offset="42%" stop-color="#A8FF6E"/>
+      <stop offset="100%" stop-color="#2DF588"/>
+    </linearGradient>
+
+    <!-- ZAA gradients -->
+    <linearGradient id="grad-zaa-left" x1="295" y1="194" x2="205" y2="314" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#90BA42"/>
+      <stop offset="50%" stop-color="#8DBE42"/>
+      <stop offset="78%" stop-color="#74A242"/>
+      <stop offset="100%" stop-color="#58703A"/>
+    </linearGradient>
+    <linearGradient id="grad-zaa-right" x1="301" y1="194" x2="210" y2="315" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7B8A44"/>
+      <stop offset="48%" stop-color="#748442"/>
+      <stop offset="78%" stop-color="#64753E"/>
+      <stop offset="100%" stop-color="#586E3B"/>
+    </linearGradient>
+
+    <!-- ALIF gradients -->
+    <linearGradient id="grad-alif-main" x1="252" y1="120" x2="148" y2="298" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8BF04B"/>
+      <stop offset="28%" stop-color="#62E050"/>
+      <stop offset="54%" stop-color="#33CB5A"/>
+      <stop offset="78%" stop-color="#24C260"/>
+      <stop offset="100%" stop-color="#17B866"/>
+    </linearGradient>
+    <linearGradient id="grad-alif-highlight" x1="260" y1="122" x2="220" y2="286" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B8FB58"/>
+      <stop offset="28%" stop-color="#A5FB4A"/>
+      <stop offset="56%" stop-color="#7CEB4E"/>
+      <stop offset="80%" stop-color="#4AD158"/>
+      <stop offset="100%" stop-color="#24C260" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- DAL gradients: completely seamless top arch blending smoothly into bright outer-right lime rim -->
+    <linearGradient id="grad-dal-outer" x1="217" y1="214" x2="146" y2="232" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#80EC4F"/>
+      <stop offset="28%" stop-color="#74E752"/>
+      <stop offset="62%" stop-color="#52D657"/>
+      <stop offset="100%" stop-color="#1EC062"/>
+    </linearGradient>
+    <linearGradient id="grad-dal-inner-plane" x1="174" y1="186" x2="152" y2="274" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#57D956"/>
+      <stop offset="20%" stop-color="#47D358"/>
+      <stop offset="52%" stop-color="#34CB5D"/>
+      <stop offset="80%" stop-color="#1CC063"/>
+      <stop offset="100%" stop-color="#17BE64"/>
+    </linearGradient>
+    <linearGradient id="grad-dal-crease" x1="212" y1="234" x2="188" y2="222" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#18AF56" stop-opacity="0.90"/>
+      <stop offset="45%" stop-color="#22BC5B" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#35CB5C" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="grad-dal-curl" x1="142" y1="212" x2="164" y2="200" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#23BA59" stop-opacity="0.70"/>
+      <stop offset="100%" stop-color="#48D459" stop-opacity="0"/>
+    </linearGradient>
+
+    <g id="logo-silhouette" fill="#000000">
+      <path d="M 129.38 233.14 C 130.46 236.95 131.21 241.35 133.75 244.57 C 142.61 255.81 165.52 252.33 177.26 248.35 C 185.60 245.51 197.23 239.58 198.26 229.58 C 199.78 214.97 179.53 208.86 168.35 211.44 C 158.71 213.67 154.50 220.33 150.20 228.35 C 147.91 225.65 145.61 223.31 144.30 219.94 C 138.94 206.09 151.45 193.87 163.61 189.84 C 190.42 180.97 222.20 202.11 218.57 231.43 C 214.93 260.92 177.21 275.92 151.01 275.08 C 123.51 274.18 114.74 255.90 129.38 233.14 Z" />
+      <path d="M 267.32 117.28 C 262.86 121.93 258.16 126.48 255.11 132.24 C 243.24 154.63 256.15 184.64 258.43 208.15 C 261.02 234.94 255.25 261.47 234.26 279.88 C 226.74 286.48 218.23 291.62 208.94 295.32 C 197.32 299.95 185.15 301.83 172.69 301.79 C 156.83 301.73 142.78 297.32 128.74 290.19 C 140.27 289.86 152.22 291.56 163.91 290.32 C 192.94 287.25 226.78 270.14 234.69 239.91 C 244.81 201.23 206.73 151.23 250.06 123.63 C 255.51 120.16 261.01 118.24 267.32 117.28 Z" />
+      <path d="M 299.93 191.61 C 307.06 212.24 311.59 234.16 305.17 255.60 C 293.37 294.96 255.50 317.00 215.72 314.66 C 206.80 314.13 199.20 313.30 191.60 311.15 C 223.80 304.60 265.68 289.62 281.11 258.23 C 285.90 248.47 287.56 237.23 286.47 226.45 C 284.65 208.58 278.62 200.19 299.93 191.61 Z" />
+      <circle cx="291.56" cy="164.4" r="14.91" />
+    </g>
+    <filter id="drop-shadow" x="-15%" y="-15%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="3.2" stdDeviation="3.0" flood-color="#000000" flood-opacity="0.34"/>
+    </filter>
+    <linearGradient id="long-shadow-fade" x1="190" y1="190" x2="360" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.125"/>
+      <stop offset="65%" stop-color="#FFFFFF" stop-opacity="0.065"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.025"/>
+    </linearGradient>
+    <mask id="long-shadow-mask">
+      <rect width="432" height="432" fill="url(#long-shadow-fade)"/>
+    </mask>
+  </defs>
+  <g filter="url(#icon-shadow)">
+    <g clip-path="url(#clip-squircle)">
+      <rect width="432" height="432" fill="url(#bg-grad)"/>
+      <g mask="url(#long-shadow-mask)">
+        <use href="#logo-silhouette" transform="translate(0.60,0.60)"/>
+      <use href="#logo-silhouette" transform="translate(1.20,1.20)"/>
+      <use href="#logo-silhouette" transform="translate(1.80,1.80)"/>
+      <use href="#logo-silhouette" transform="translate(2.40,2.40)"/>
+      <use href="#logo-silhouette" transform="translate(3.00,3.00)"/>
+      <use href="#logo-silhouette" transform="translate(3.60,3.60)"/>
+      <use href="#logo-silhouette" transform="translate(4.20,4.20)"/>
+      <use href="#logo-silhouette" transform="translate(4.80,4.80)"/>
+      <use href="#logo-silhouette" transform="translate(5.40,5.40)"/>
+      <use href="#logo-silhouette" transform="translate(6.00,6.00)"/>
+      <use href="#logo-silhouette" transform="translate(6.60,6.60)"/>
+      <use href="#logo-silhouette" transform="translate(7.20,7.20)"/>
+      <use href="#logo-silhouette" transform="translate(7.80,7.80)"/>
+      <use href="#logo-silhouette" transform="translate(8.40,8.40)"/>
+      <use href="#logo-silhouette" transform="translate(9.00,9.00)"/>
+      <use href="#logo-silhouette" transform="translate(9.60,9.60)"/>
+      <use href="#logo-silhouette" transform="translate(10.20,10.20)"/>
+      <use href="#logo-silhouette" transform="translate(10.80,10.80)"/>
+      <use href="#logo-silhouette" transform="translate(11.40,11.40)"/>
+      <use href="#logo-silhouette" transform="translate(12.00,12.00)"/>
+      <use href="#logo-silhouette" transform="translate(12.60,12.60)"/>
+      <use href="#logo-silhouette" transform="translate(13.20,13.20)"/>
+      <use href="#logo-silhouette" transform="translate(13.80,13.80)"/>
+      <use href="#logo-silhouette" transform="translate(14.40,14.40)"/>
+      <use href="#logo-silhouette" transform="translate(15.00,15.00)"/>
+      <use href="#logo-silhouette" transform="translate(15.60,15.60)"/>
+      <use href="#logo-silhouette" transform="translate(16.20,16.20)"/>
+      <use href="#logo-silhouette" transform="translate(16.80,16.80)"/>
+      <use href="#logo-silhouette" transform="translate(17.40,17.40)"/>
+      <use href="#logo-silhouette" transform="translate(18.00,18.00)"/>
+      <use href="#logo-silhouette" transform="translate(18.60,18.60)"/>
+      <use href="#logo-silhouette" transform="translate(19.20,19.20)"/>
+      <use href="#logo-silhouette" transform="translate(19.80,19.80)"/>
+      <use href="#logo-silhouette" transform="translate(20.40,20.40)"/>
+      <use href="#logo-silhouette" transform="translate(21.00,21.00)"/>
+      <use href="#logo-silhouette" transform="translate(21.60,21.60)"/>
+      <use href="#logo-silhouette" transform="translate(22.20,22.20)"/>
+      <use href="#logo-silhouette" transform="translate(22.80,22.80)"/>
+      <use href="#logo-silhouette" transform="translate(23.40,23.40)"/>
+      <use href="#logo-silhouette" transform="translate(24.00,24.00)"/>
+      <use href="#logo-silhouette" transform="translate(24.60,24.60)"/>
+      <use href="#logo-silhouette" transform="translate(25.20,25.20)"/>
+      <use href="#logo-silhouette" transform="translate(25.80,25.80)"/>
+      <use href="#logo-silhouette" transform="translate(26.40,26.40)"/>
+      <use href="#logo-silhouette" transform="translate(27.00,27.00)"/>
+      <use href="#logo-silhouette" transform="translate(27.60,27.60)"/>
+      <use href="#logo-silhouette" transform="translate(28.20,28.20)"/>
+      <use href="#logo-silhouette" transform="translate(28.80,28.80)"/>
+      <use href="#logo-silhouette" transform="translate(29.40,29.40)"/>
+      <use href="#logo-silhouette" transform="translate(30.00,30.00)"/>
+      <use href="#logo-silhouette" transform="translate(30.60,30.60)"/>
+      <use href="#logo-silhouette" transform="translate(31.20,31.20)"/>
+      <use href="#logo-silhouette" transform="translate(31.80,31.80)"/>
+      <use href="#logo-silhouette" transform="translate(32.40,32.40)"/>
+      <use href="#logo-silhouette" transform="translate(33.00,33.00)"/>
+      <use href="#logo-silhouette" transform="translate(33.60,33.60)"/>
+      <use href="#logo-silhouette" transform="translate(34.20,34.20)"/>
+      <use href="#logo-silhouette" transform="translate(34.80,34.80)"/>
+      <use href="#logo-silhouette" transform="translate(35.40,35.40)"/>
+      <use href="#logo-silhouette" transform="translate(36.00,36.00)"/>
+      <use href="#logo-silhouette" transform="translate(36.60,36.60)"/>
+      <use href="#logo-silhouette" transform="translate(37.20,37.20)"/>
+      <use href="#logo-silhouette" transform="translate(37.80,37.80)"/>
+      <use href="#logo-silhouette" transform="translate(38.40,38.40)"/>
+      <use href="#logo-silhouette" transform="translate(39.00,39.00)"/>
+      <use href="#logo-silhouette" transform="translate(39.60,39.60)"/>
+      <use href="#logo-silhouette" transform="translate(40.20,40.20)"/>
+      <use href="#logo-silhouette" transform="translate(40.80,40.80)"/>
+      <use href="#logo-silhouette" transform="translate(41.40,41.40)"/>
+      <use href="#logo-silhouette" transform="translate(42.00,42.00)"/>
+      <use href="#logo-silhouette" transform="translate(42.60,42.60)"/>
+      <use href="#logo-silhouette" transform="translate(43.20,43.20)"/>
+      <use href="#logo-silhouette" transform="translate(43.80,43.80)"/>
+      <use href="#logo-silhouette" transform="translate(44.40,44.40)"/>
+      <use href="#logo-silhouette" transform="translate(45.00,45.00)"/>
+      <use href="#logo-silhouette" transform="translate(45.60,45.60)"/>
+      <use href="#logo-silhouette" transform="translate(46.20,46.20)"/>
+      <use href="#logo-silhouette" transform="translate(46.80,46.80)"/>
+      <use href="#logo-silhouette" transform="translate(47.40,47.40)"/>
+      <use href="#logo-silhouette" transform="translate(48.00,48.00)"/>
+      <use href="#logo-silhouette" transform="translate(48.60,48.60)"/>
+      <use href="#logo-silhouette" transform="translate(49.20,49.20)"/>
+      <use href="#logo-silhouette" transform="translate(49.80,49.80)"/>
+      <use href="#logo-silhouette" transform="translate(50.40,50.40)"/>
+      <use href="#logo-silhouette" transform="translate(51.00,51.00)"/>
+      <use href="#logo-silhouette" transform="translate(51.60,51.60)"/>
+      <use href="#logo-silhouette" transform="translate(52.20,52.20)"/>
+      <use href="#logo-silhouette" transform="translate(52.80,52.80)"/>
+      <use href="#logo-silhouette" transform="translate(53.40,53.40)"/>
+      <use href="#logo-silhouette" transform="translate(54.00,54.00)"/>
+      <use href="#logo-silhouette" transform="translate(54.60,54.60)"/>
+      <use href="#logo-silhouette" transform="translate(55.20,55.20)"/>
+      <use href="#logo-silhouette" transform="translate(55.80,55.80)"/>
+      <use href="#logo-silhouette" transform="translate(56.40,56.40)"/>
+      <use href="#logo-silhouette" transform="translate(57.00,57.00)"/>
+      <use href="#logo-silhouette" transform="translate(57.60,57.60)"/>
+      <use href="#logo-silhouette" transform="translate(58.20,58.20)"/>
+      <use href="#logo-silhouette" transform="translate(58.80,58.80)"/>
+      <use href="#logo-silhouette" transform="translate(59.40,59.40)"/>
+      <use href="#logo-silhouette" transform="translate(60.00,60.00)"/>
+      <use href="#logo-silhouette" transform="translate(60.60,60.60)"/>
+      <use href="#logo-silhouette" transform="translate(61.20,61.20)"/>
+      <use href="#logo-silhouette" transform="translate(61.80,61.80)"/>
+      <use href="#logo-silhouette" transform="translate(62.40,62.40)"/>
+      <use href="#logo-silhouette" transform="translate(63.00,63.00)"/>
+      <use href="#logo-silhouette" transform="translate(63.60,63.60)"/>
+      <use href="#logo-silhouette" transform="translate(64.20,64.20)"/>
+      <use href="#logo-silhouette" transform="translate(64.80,64.80)"/>
+      <use href="#logo-silhouette" transform="translate(65.40,65.40)"/>
+      <use href="#logo-silhouette" transform="translate(66.00,66.00)"/>
+      <use href="#logo-silhouette" transform="translate(66.60,66.60)"/>
+      <use href="#logo-silhouette" transform="translate(67.20,67.20)"/>
+      <use href="#logo-silhouette" transform="translate(67.80,67.80)"/>
+      <use href="#logo-silhouette" transform="translate(68.40,68.40)"/>
+      <use href="#logo-silhouette" transform="translate(69.00,69.00)"/>
+      <use href="#logo-silhouette" transform="translate(69.60,69.60)"/>
+      <use href="#logo-silhouette" transform="translate(70.20,70.20)"/>
+      <use href="#logo-silhouette" transform="translate(70.80,70.80)"/>
+      <use href="#logo-silhouette" transform="translate(71.40,71.40)"/>
+      <use href="#logo-silhouette" transform="translate(72.00,72.00)"/>
+      <use href="#logo-silhouette" transform="translate(72.60,72.60)"/>
+      <use href="#logo-silhouette" transform="translate(73.20,73.20)"/>
+      <use href="#logo-silhouette" transform="translate(73.80,73.80)"/>
+      <use href="#logo-silhouette" transform="translate(74.40,74.40)"/>
+      <use href="#logo-silhouette" transform="translate(75.00,75.00)"/>
+      <use href="#logo-silhouette" transform="translate(75.60,75.60)"/>
+      <use href="#logo-silhouette" transform="translate(76.20,76.20)"/>
+      <use href="#logo-silhouette" transform="translate(76.80,76.80)"/>
+      <use href="#logo-silhouette" transform="translate(77.40,77.40)"/>
+      <use href="#logo-silhouette" transform="translate(78.00,78.00)"/>
+      <use href="#logo-silhouette" transform="translate(78.60,78.60)"/>
+      <use href="#logo-silhouette" transform="translate(79.20,79.20)"/>
+      <use href="#logo-silhouette" transform="translate(79.80,79.80)"/>
+      <use href="#logo-silhouette" transform="translate(80.40,80.40)"/>
+      <use href="#logo-silhouette" transform="translate(81.00,81.00)"/>
+      <use href="#logo-silhouette" transform="translate(81.60,81.60)"/>
+      <use href="#logo-silhouette" transform="translate(82.20,82.20)"/>
+      <use href="#logo-silhouette" transform="translate(82.80,82.80)"/>
+      <use href="#logo-silhouette" transform="translate(83.40,83.40)"/>
+      <use href="#logo-silhouette" transform="translate(84.00,84.00)"/>
+      <use href="#logo-silhouette" transform="translate(84.60,84.60)"/>
+      <use href="#logo-silhouette" transform="translate(85.20,85.20)"/>
+      <use href="#logo-silhouette" transform="translate(85.80,85.80)"/>
+      <use href="#logo-silhouette" transform="translate(86.40,86.40)"/>
+      <use href="#logo-silhouette" transform="translate(87.00,87.00)"/>
+      <use href="#logo-silhouette" transform="translate(87.60,87.60)"/>
+      <use href="#logo-silhouette" transform="translate(88.20,88.20)"/>
+      <use href="#logo-silhouette" transform="translate(88.80,88.80)"/>
+      <use href="#logo-silhouette" transform="translate(89.40,89.40)"/>
+      <use href="#logo-silhouette" transform="translate(90.00,90.00)"/>
+      <use href="#logo-silhouette" transform="translate(90.60,90.60)"/>
+      <use href="#logo-silhouette" transform="translate(91.20,91.20)"/>
+      <use href="#logo-silhouette" transform="translate(91.80,91.80)"/>
+      <use href="#logo-silhouette" transform="translate(92.40,92.40)"/>
+      <use href="#logo-silhouette" transform="translate(93.00,93.00)"/>
+      <use href="#logo-silhouette" transform="translate(93.60,93.60)"/>
+      <use href="#logo-silhouette" transform="translate(94.20,94.20)"/>
+      <use href="#logo-silhouette" transform="translate(94.80,94.80)"/>
+      <use href="#logo-silhouette" transform="translate(95.40,95.40)"/>
+      <use href="#logo-silhouette" transform="translate(96.00,96.00)"/>
+      <use href="#logo-silhouette" transform="translate(96.60,96.60)"/>
+      <use href="#logo-silhouette" transform="translate(97.20,97.20)"/>
+      <use href="#logo-silhouette" transform="translate(97.80,97.80)"/>
+      <use href="#logo-silhouette" transform="translate(98.40,98.40)"/>
+      <use href="#logo-silhouette" transform="translate(99.00,99.00)"/>
+      <use href="#logo-silhouette" transform="translate(99.60,99.60)"/>
+      <use href="#logo-silhouette" transform="translate(100.20,100.20)"/>
+      <use href="#logo-silhouette" transform="translate(100.80,100.80)"/>
+      <use href="#logo-silhouette" transform="translate(101.40,101.40)"/>
+      <use href="#logo-silhouette" transform="translate(102.00,102.00)"/>
+      <use href="#logo-silhouette" transform="translate(102.60,102.60)"/>
+      <use href="#logo-silhouette" transform="translate(103.20,103.20)"/>
+      <use href="#logo-silhouette" transform="translate(103.80,103.80)"/>
+      <use href="#logo-silhouette" transform="translate(104.40,104.40)"/>
+      <use href="#logo-silhouette" transform="translate(105.00,105.00)"/>
+      <use href="#logo-silhouette" transform="translate(105.60,105.60)"/>
+      <use href="#logo-silhouette" transform="translate(106.20,106.20)"/>
+      <use href="#logo-silhouette" transform="translate(106.80,106.80)"/>
+      <use href="#logo-silhouette" transform="translate(107.40,107.40)"/>
+      <use href="#logo-silhouette" transform="translate(108.00,108.00)"/>
+      <use href="#logo-silhouette" transform="translate(108.60,108.60)"/>
+      <use href="#logo-silhouette" transform="translate(109.20,109.20)"/>
+      <use href="#logo-silhouette" transform="translate(109.80,109.80)"/>
+      <use href="#logo-silhouette" transform="translate(110.40,110.40)"/>
+      <use href="#logo-silhouette" transform="translate(111.00,111.00)"/>
+      <use href="#logo-silhouette" transform="translate(111.60,111.60)"/>
+      <use href="#logo-silhouette" transform="translate(112.20,112.20)"/>
+      <use href="#logo-silhouette" transform="translate(112.80,112.80)"/>
+      <use href="#logo-silhouette" transform="translate(113.40,113.40)"/>
+      <use href="#logo-silhouette" transform="translate(114.00,114.00)"/>
+      <use href="#logo-silhouette" transform="translate(114.60,114.60)"/>
+      <use href="#logo-silhouette" transform="translate(115.20,115.20)"/>
+      <use href="#logo-silhouette" transform="translate(115.80,115.80)"/>
+      <use href="#logo-silhouette" transform="translate(116.40,116.40)"/>
+      <use href="#logo-silhouette" transform="translate(117.00,117.00)"/>
+      <use href="#logo-silhouette" transform="translate(117.60,117.60)"/>
+      <use href="#logo-silhouette" transform="translate(118.20,118.20)"/>
+      <use href="#logo-silhouette" transform="translate(118.80,118.80)"/>
+      <use href="#logo-silhouette" transform="translate(119.40,119.40)"/>
+      <use href="#logo-silhouette" transform="translate(120.00,120.00)"/>
+      <use href="#logo-silhouette" transform="translate(120.60,120.60)"/>
+      <use href="#logo-silhouette" transform="translate(121.20,121.20)"/>
+      <use href="#logo-silhouette" transform="translate(121.80,121.80)"/>
+      <use href="#logo-silhouette" transform="translate(122.40,122.40)"/>
+      <use href="#logo-silhouette" transform="translate(123.00,123.00)"/>
+      <use href="#logo-silhouette" transform="translate(123.60,123.60)"/>
+      <use href="#logo-silhouette" transform="translate(124.20,124.20)"/>
+      <use href="#logo-silhouette" transform="translate(124.80,124.80)"/>
+      <use href="#logo-silhouette" transform="translate(125.40,125.40)"/>
+      <use href="#logo-silhouette" transform="translate(126.00,126.00)"/>
+      <use href="#logo-silhouette" transform="translate(126.60,126.60)"/>
+      <use href="#logo-silhouette" transform="translate(127.20,127.20)"/>
+      <use href="#logo-silhouette" transform="translate(127.80,127.80)"/>
+      <use href="#logo-silhouette" transform="translate(128.40,128.40)"/>
+      <use href="#logo-silhouette" transform="translate(129.00,129.00)"/>
+      <use href="#logo-silhouette" transform="translate(129.60,129.60)"/>
+      <use href="#logo-silhouette" transform="translate(130.20,130.20)"/>
+      <use href="#logo-silhouette" transform="translate(130.80,130.80)"/>
+      <use href="#logo-silhouette" transform="translate(131.40,131.40)"/>
+      <use href="#logo-silhouette" transform="translate(132.00,132.00)"/>
+      <use href="#logo-silhouette" transform="translate(132.60,132.60)"/>
+      <use href="#logo-silhouette" transform="translate(133.20,133.20)"/>
+      <use href="#logo-silhouette" transform="translate(133.80,133.80)"/>
+      <use href="#logo-silhouette" transform="translate(134.40,134.40)"/>
+      <use href="#logo-silhouette" transform="translate(135.00,135.00)"/>
+      <use href="#logo-silhouette" transform="translate(135.60,135.60)"/>
+      <use href="#logo-silhouette" transform="translate(136.20,136.20)"/>
+      <use href="#logo-silhouette" transform="translate(136.80,136.80)"/>
+      <use href="#logo-silhouette" transform="translate(137.40,137.40)"/>
+      <use href="#logo-silhouette" transform="translate(138.00,138.00)"/>
+      <use href="#logo-silhouette" transform="translate(138.60,138.60)"/>
+      <use href="#logo-silhouette" transform="translate(139.20,139.20)"/>
+      <use href="#logo-silhouette" transform="translate(139.80,139.80)"/>
+      <use href="#logo-silhouette" transform="translate(140.40,140.40)"/>
+      <use href="#logo-silhouette" transform="translate(141.00,141.00)"/>
+      <use href="#logo-silhouette" transform="translate(141.60,141.60)"/>
+      <use href="#logo-silhouette" transform="translate(142.20,142.20)"/>
+      <use href="#logo-silhouette" transform="translate(142.80,142.80)"/>
+      <use href="#logo-silhouette" transform="translate(143.40,143.40)"/>
+      <use href="#logo-silhouette" transform="translate(144.00,144.00)"/>
+      <use href="#logo-silhouette" transform="translate(144.60,144.60)"/>
+      <use href="#logo-silhouette" transform="translate(145.20,145.20)"/>
+      <use href="#logo-silhouette" transform="translate(145.80,145.80)"/>
+      <use href="#logo-silhouette" transform="translate(146.40,146.40)"/>
+      <use href="#logo-silhouette" transform="translate(147.00,147.00)"/>
+      <use href="#logo-silhouette" transform="translate(147.60,147.60)"/>
+      <use href="#logo-silhouette" transform="translate(148.20,148.20)"/>
+      <use href="#logo-silhouette" transform="translate(148.80,148.80)"/>
+      <use href="#logo-silhouette" transform="translate(149.40,149.40)"/>
+      <use href="#logo-silhouette" transform="translate(150.00,150.00)"/>
+      <use href="#logo-silhouette" transform="translate(150.60,150.60)"/>
+      <use href="#logo-silhouette" transform="translate(151.20,151.20)"/>
+      <use href="#logo-silhouette" transform="translate(151.80,151.80)"/>
+      <use href="#logo-silhouette" transform="translate(152.40,152.40)"/>
+      <use href="#logo-silhouette" transform="translate(153.00,153.00)"/>
+      <use href="#logo-silhouette" transform="translate(153.60,153.60)"/>
+      <use href="#logo-silhouette" transform="translate(154.20,154.20)"/>
+      <use href="#logo-silhouette" transform="translate(154.80,154.80)"/>
+      <use href="#logo-silhouette" transform="translate(155.40,155.40)"/>
+      <use href="#logo-silhouette" transform="translate(156.00,156.00)"/>
+      <use href="#logo-silhouette" transform="translate(156.60,156.60)"/>
+      <use href="#logo-silhouette" transform="translate(157.20,157.20)"/>
+      <use href="#logo-silhouette" transform="translate(157.80,157.80)"/>
+      <use href="#logo-silhouette" transform="translate(158.40,158.40)"/>
+      <use href="#logo-silhouette" transform="translate(159.00,159.00)"/>
+      <use href="#logo-silhouette" transform="translate(159.60,159.60)"/>
+      <use href="#logo-silhouette" transform="translate(160.20,160.20)"/>
+      <use href="#logo-silhouette" transform="translate(160.80,160.80)"/>
+      <use href="#logo-silhouette" transform="translate(161.40,161.40)"/>
+      <use href="#logo-silhouette" transform="translate(162.00,162.00)"/>
+      <use href="#logo-silhouette" transform="translate(162.60,162.60)"/>
+      <use href="#logo-silhouette" transform="translate(163.20,163.20)"/>
+      <use href="#logo-silhouette" transform="translate(163.80,163.80)"/>
+      <use href="#logo-silhouette" transform="translate(164.40,164.40)"/>
+      <use href="#logo-silhouette" transform="translate(165.00,165.00)"/>
+      <use href="#logo-silhouette" transform="translate(165.60,165.60)"/>
+      <use href="#logo-silhouette" transform="translate(166.20,166.20)"/>
+      <use href="#logo-silhouette" transform="translate(166.80,166.80)"/>
+      <use href="#logo-silhouette" transform="translate(167.40,167.40)"/>
+      <use href="#logo-silhouette" transform="translate(168.00,168.00)"/>
+      <use href="#logo-silhouette" transform="translate(168.60,168.60)"/>
+      <use href="#logo-silhouette" transform="translate(169.20,169.20)"/>
+      <use href="#logo-silhouette" transform="translate(169.80,169.80)"/>
+      <use href="#logo-silhouette" transform="translate(170.40,170.40)"/>
+      <use href="#logo-silhouette" transform="translate(171.00,171.00)"/>
+      <use href="#logo-silhouette" transform="translate(171.60,171.60)"/>
+      <use href="#logo-silhouette" transform="translate(172.20,172.20)"/>
+      <use href="#logo-silhouette" transform="translate(172.80,172.80)"/>
+      <use href="#logo-silhouette" transform="translate(173.40,173.40)"/>
+      <use href="#logo-silhouette" transform="translate(174.00,174.00)"/>
+      <use href="#logo-silhouette" transform="translate(174.60,174.60)"/>
+      <use href="#logo-silhouette" transform="translate(175.20,175.20)"/>
+      <use href="#logo-silhouette" transform="translate(175.80,175.80)"/>
+      <use href="#logo-silhouette" transform="translate(176.40,176.40)"/>
+      <use href="#logo-silhouette" transform="translate(177.00,177.00)"/>
+      <use href="#logo-silhouette" transform="translate(177.60,177.60)"/>
+      <use href="#logo-silhouette" transform="translate(178.20,178.20)"/>
+      <use href="#logo-silhouette" transform="translate(178.80,178.80)"/>
+      <use href="#logo-silhouette" transform="translate(179.40,179.40)"/>
+      <use href="#logo-silhouette" transform="translate(180.00,180.00)"/>
+      <use href="#logo-silhouette" transform="translate(180.60,180.60)"/>
+      <use href="#logo-silhouette" transform="translate(181.20,181.20)"/>
+      <use href="#logo-silhouette" transform="translate(181.80,181.80)"/>
+      <use href="#logo-silhouette" transform="translate(182.40,182.40)"/>
+      <use href="#logo-silhouette" transform="translate(183.00,183.00)"/>
+      <use href="#logo-silhouette" transform="translate(183.60,183.60)"/>
+      <use href="#logo-silhouette" transform="translate(184.20,184.20)"/>
+      <use href="#logo-silhouette" transform="translate(184.80,184.80)"/>
+      <use href="#logo-silhouette" transform="translate(185.40,185.40)"/>
+      <use href="#logo-silhouette" transform="translate(186.00,186.00)"/>
+      <use href="#logo-silhouette" transform="translate(186.60,186.60)"/>
+      <use href="#logo-silhouette" transform="translate(187.20,187.20)"/>
+      <use href="#logo-silhouette" transform="translate(187.80,187.80)"/>
+      <use href="#logo-silhouette" transform="translate(188.40,188.40)"/>
+      <use href="#logo-silhouette" transform="translate(189.00,189.00)"/>
+      <use href="#logo-silhouette" transform="translate(189.60,189.60)"/>
+      <use href="#logo-silhouette" transform="translate(190.20,190.20)"/>
+      <use href="#logo-silhouette" transform="translate(190.80,190.80)"/>
+      <use href="#logo-silhouette" transform="translate(191.40,191.40)"/>
+      <use href="#logo-silhouette" transform="translate(192.00,192.00)"/>
+      <use href="#logo-silhouette" transform="translate(192.60,192.60)"/>
+      <use href="#logo-silhouette" transform="translate(193.20,193.20)"/>
+      <use href="#logo-silhouette" transform="translate(193.80,193.80)"/>
+      <use href="#logo-silhouette" transform="translate(194.40,194.40)"/>
+      <use href="#logo-silhouette" transform="translate(195.00,195.00)"/>
+      <use href="#logo-silhouette" transform="translate(195.60,195.60)"/>
+      <use href="#logo-silhouette" transform="translate(196.20,196.20)"/>
+      <use href="#logo-silhouette" transform="translate(196.80,196.80)"/>
+      <use href="#logo-silhouette" transform="translate(197.40,197.40)"/>
+      <use href="#logo-silhouette" transform="translate(198.00,198.00)"/>
+      <use href="#logo-silhouette" transform="translate(198.60,198.60)"/>
+      <use href="#logo-silhouette" transform="translate(199.20,199.20)"/>
+      <use href="#logo-silhouette" transform="translate(199.80,199.80)"/>
+      <use href="#logo-silhouette" transform="translate(200.40,200.40)"/>
+      <use href="#logo-silhouette" transform="translate(201.00,201.00)"/>
+      <use href="#logo-silhouette" transform="translate(201.60,201.60)"/>
+      <use href="#logo-silhouette" transform="translate(202.20,202.20)"/>
+      <use href="#logo-silhouette" transform="translate(202.80,202.80)"/>
+      <use href="#logo-silhouette" transform="translate(203.40,203.40)"/>
+      <use href="#logo-silhouette" transform="translate(204.00,204.00)"/>
+      <use href="#logo-silhouette" transform="translate(204.60,204.60)"/>
+      <use href="#logo-silhouette" transform="translate(205.20,205.20)"/>
+      <use href="#logo-silhouette" transform="translate(205.80,205.80)"/>
+      <use href="#logo-silhouette" transform="translate(206.40,206.40)"/>
+      <use href="#logo-silhouette" transform="translate(207.00,207.00)"/>
+      <use href="#logo-silhouette" transform="translate(207.60,207.60)"/>
+      <use href="#logo-silhouette" transform="translate(208.20,208.20)"/>
+      <use href="#logo-silhouette" transform="translate(208.80,208.80)"/>
+      <use href="#logo-silhouette" transform="translate(209.40,209.40)"/>
+      <use href="#logo-silhouette" transform="translate(210.00,210.00)"/>
+      <use href="#logo-silhouette" transform="translate(210.60,210.60)"/>
+      <use href="#logo-silhouette" transform="translate(211.20,211.20)"/>
+      <use href="#logo-silhouette" transform="translate(211.80,211.80)"/>
+      <use href="#logo-silhouette" transform="translate(212.40,212.40)"/>
+      <use href="#logo-silhouette" transform="translate(213.00,213.00)"/>
+      <use href="#logo-silhouette" transform="translate(213.60,213.60)"/>
+      <use href="#logo-silhouette" transform="translate(214.20,214.20)"/>
+      <use href="#logo-silhouette" transform="translate(214.80,214.80)"/>
+      <use href="#logo-silhouette" transform="translate(215.40,215.40)"/>
+      <use href="#logo-silhouette" transform="translate(216.00,216.00)"/>
+      <use href="#logo-silhouette" transform="translate(216.60,216.60)"/>
+      <use href="#logo-silhouette" transform="translate(217.20,217.20)"/>
+      <use href="#logo-silhouette" transform="translate(217.80,217.80)"/>
+      <use href="#logo-silhouette" transform="translate(218.40,218.40)"/>
+      <use href="#logo-silhouette" transform="translate(219.00,219.00)"/>
+      <use href="#logo-silhouette" transform="translate(219.60,219.60)"/>
+      <use href="#logo-silhouette" transform="translate(220.20,220.20)"/>
+      <use href="#logo-silhouette" transform="translate(220.80,220.80)"/>
+      <use href="#logo-silhouette" transform="translate(221.40,221.40)"/>
+      <use href="#logo-silhouette" transform="translate(222.00,222.00)"/>
+      <use href="#logo-silhouette" transform="translate(222.60,222.60)"/>
+      <use href="#logo-silhouette" transform="translate(223.20,223.20)"/>
+      <use href="#logo-silhouette" transform="translate(223.80,223.80)"/>
+      <use href="#logo-silhouette" transform="translate(224.40,224.40)"/>
+      <use href="#logo-silhouette" transform="translate(225.00,225.00)"/>
+      <use href="#logo-silhouette" transform="translate(225.60,225.60)"/>
+      <use href="#logo-silhouette" transform="translate(226.20,226.20)"/>
+      <use href="#logo-silhouette" transform="translate(226.80,226.80)"/>
+      <use href="#logo-silhouette" transform="translate(227.40,227.40)"/>
+      <use href="#logo-silhouette" transform="translate(228.00,228.00)"/>
+      <use href="#logo-silhouette" transform="translate(228.60,228.60)"/>
+      <use href="#logo-silhouette" transform="translate(229.20,229.20)"/>
+      <use href="#logo-silhouette" transform="translate(229.80,229.80)"/>
+      <use href="#logo-silhouette" transform="translate(230.40,230.40)"/>
+      <use href="#logo-silhouette" transform="translate(231.00,231.00)"/>
+      <use href="#logo-silhouette" transform="translate(231.60,231.60)"/>
+      <use href="#logo-silhouette" transform="translate(232.20,232.20)"/>
+      <use href="#logo-silhouette" transform="translate(232.80,232.80)"/>
+      <use href="#logo-silhouette" transform="translate(233.40,233.40)"/>
+      <use href="#logo-silhouette" transform="translate(234.00,234.00)"/>
+      <use href="#logo-silhouette" transform="translate(234.60,234.60)"/>
+      <use href="#logo-silhouette" transform="translate(235.20,235.20)"/>
+      <use href="#logo-silhouette" transform="translate(235.80,235.80)"/>
+      <use href="#logo-silhouette" transform="translate(236.40,236.40)"/>
+      <use href="#logo-silhouette" transform="translate(237.00,237.00)"/>
+      <use href="#logo-silhouette" transform="translate(237.60,237.60)"/>
+      <use href="#logo-silhouette" transform="translate(238.20,238.20)"/>
+      <use href="#logo-silhouette" transform="translate(238.80,238.80)"/>
+      <use href="#logo-silhouette" transform="translate(239.40,239.40)"/>
+      <use href="#logo-silhouette" transform="translate(240.00,240.00)"/>
+      <use href="#logo-silhouette" transform="translate(240.60,240.60)"/>
+      <use href="#logo-silhouette" transform="translate(241.20,241.20)"/>
+      <use href="#logo-silhouette" transform="translate(241.80,241.80)"/>
+      <use href="#logo-silhouette" transform="translate(242.40,242.40)"/>
+      <use href="#logo-silhouette" transform="translate(243.00,243.00)"/>
+      <use href="#logo-silhouette" transform="translate(243.60,243.60)"/>
+      <use href="#logo-silhouette" transform="translate(244.20,244.20)"/>
+      <use href="#logo-silhouette" transform="translate(244.80,244.80)"/>
+      <use href="#logo-silhouette" transform="translate(245.40,245.40)"/>
+      <use href="#logo-silhouette" transform="translate(246.00,246.00)"/>
+      <use href="#logo-silhouette" transform="translate(246.60,246.60)"/>
+      <use href="#logo-silhouette" transform="translate(247.20,247.20)"/>
+      <use href="#logo-silhouette" transform="translate(247.80,247.80)"/>
+      <use href="#logo-silhouette" transform="translate(248.40,248.40)"/>
+      <use href="#logo-silhouette" transform="translate(249.00,249.00)"/>
+      <use href="#logo-silhouette" transform="translate(249.60,249.60)"/>
+      <use href="#logo-silhouette" transform="translate(250.20,250.20)"/>
+      <use href="#logo-silhouette" transform="translate(250.80,250.80)"/>
+      <use href="#logo-silhouette" transform="translate(251.40,251.40)"/>
+      <use href="#logo-silhouette" transform="translate(252.00,252.00)"/>
+      </g>
+      <g filter="url(#drop-shadow)">
+        
+  <!-- 1. DAL (left) -->
+  <g clip-path="url(#clip-dal)">
+    <path d="M 129.38 233.14 C 130.46 236.95 131.21 241.35 133.75 244.57 C 142.61 255.81 165.52 252.33 177.26 248.35 C 185.60 245.51 197.23 239.58 198.26 229.58 C 199.78 214.97 179.53 208.86 168.35 211.44 C 158.71 213.67 154.50 220.33 150.20 228.35 C 147.91 225.65 145.61 223.31 144.30 219.94 C 138.94 206.09 151.45 193.87 163.61 189.84 C 190.42 180.97 222.20 202.11 218.57 231.43 C 214.93 260.92 177.21 275.92 151.01 275.08 C 123.51 274.18 114.74 255.90 129.38 233.14 Z" fill="url(#grad-dal-outer)" />
+    <!-- Inner ribbon plane seamlessly matching top arch and revealing crisp lime outer-right rim -->
+    <path d="M 132 184 C 156 184 176 188 192 198 C 206 208 213 220 213 235 C 213 248 205 260 189 269 L 120 278 L 118 200 Z" fill="url(#grad-dal-inner-plane)" />
+    <!-- Soft 3D crease shadow along the inner side of the bright outer-right rim -->
+    <path d="M 184 198 C 200 205 213 216 213 234 C 213 248 204 260 185 269 L 175 262 C 193 254 203 244 203 232 C 203 218 194 209 179 204 Z" fill="url(#grad-dal-crease)" />
+    <!-- Subtle darker emerald shading on tucked inner-left curl -->
+    <path d="M 138 204 C 145 200 156 198 164 204 L 154 232 L 136 226 Z" fill="url(#grad-dal-curl)" />
+  </g>
+
+  <!-- 2. ALIF (center) -->
+  <g clip-path="url(#clip-alif)">
+    <path d="M 267.32 117.28 C 262.86 121.93 258.16 126.48 255.11 132.24 C 243.24 154.63 256.15 184.64 258.43 208.15 C 261.02 234.94 255.25 261.47 234.26 279.88 C 226.74 286.48 218.23 291.62 208.94 295.32 C 197.32 299.95 185.15 301.83 172.69 301.79 C 156.83 301.73 142.78 297.32 128.74 290.19 C 140.27 289.86 152.22 291.56 163.91 290.32 C 192.94 287.25 226.78 270.14 234.69 239.91 C 244.81 201.23 206.73 151.23 250.06 123.63 C 255.51 120.16 261.01 118.24 267.32 117.28 Z" fill="url(#grad-alif-main)" />
+    <!-- Bright yellow-lime highlight ribbon along right side of Alif -->
+    <path d="M 267.5 117.0 C 258 122 247 132 242 146 C 237 161 241 180 245 201 C 249 221 249 239 242 255 C 235 270 222 282 200 293 L 236 286 C 258 266 264 236 261 206 C 258 180 247 154 257 132 C 260 125 264 120 267.5 117.0 Z" fill="url(#grad-alif-highlight)" />
+  </g>
+
+  <!-- 3. ZAA (right) -->
+  <g clip-path="url(#clip-zaa)">
+    <path d="M 299.93 191.61 C 307.06 212.24 311.59 234.16 305.17 255.60 C 293.37 294.96 255.50 317.00 215.72 314.66 C 206.80 314.13 199.20 313.30 191.60 311.15 C 223.80 304.60 265.68 289.62 281.11 258.23 C 285.90 248.47 287.56 237.23 286.47 226.45 C 284.65 208.58 278.62 200.19 299.93 191.61 Z" fill="url(#grad-zaa-left)" />
+    <!-- Darker olive right facet split along exact ridge -->
+    <path d="M 300.0 191.5 C 296 198 294 206 295 218 C 297 232 297 244 293 258 C 287 274 274 290 256 300 C 242 308 224 313 196 314.5 L 258 318 C 292 306 312 276 313 240 C 313 218 308 202 300.0 191.5 Z" fill="url(#grad-zaa-right)" />
+  </g>
+
+  <!-- 4. DOT (top-right) -->
+  <circle cx="291.56" cy="164.4" r="14.91" fill="url(#grad-dot)" />
+
+      </g>
+    </g>
+  </g>
+</svg>

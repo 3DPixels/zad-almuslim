@@ -1,0 +1,25 @@
+# Run `dart run flutter_launcher_icons` to regenerate Android & iOS launcher icons from the
+# 1024x1024 master PNGs in assets/launcher/ (which are NOT bundled in the release APK/AAB).
+# Note: flutter_launcher_icons only accepts raster PNGs (not SVGs), and does not generate
+# Android notification icons (drawable-*/ic_notification.png) or splash XML vectors.
+flutter_launcher_icons:
+  android: true
+  ios: true
+
+  # Legacy Android icon (API < 26, written to mipmap-*/ic_launcher.png) — pre-masked squircle
+  image_path_android: "assets/launcher/ic_launcher_android.png"
+
+  # iOS AppIcon (written to ios/Runner/Assets.xcassets/AppIcon.appiconset/) — full-bleed opaque square
+  image_path_ios: "assets/launcher/ic_launcher_ios.png"
+  remove_alpha_ios: true
+  background_color_ios: "#1C3D1E"
+
+  min_sdk_android: 24
+
+  # Android 8.0+ (API 26+) Adaptive Icon layers (written to drawable-*/ic_launcher_*.png + mipmap-anydpi-v26/ic_launcher.xml)
+  adaptive_icon_background: "assets/launcher/ic_launcher_background.png"
+  adaptive_icon_foreground: "assets/launcher/ic_launcher_foreground.png"
+  # 0% inset because ic_launcher_foreground.png and ic_launcher_monochrome.png already have exact 108dp safe-zone padding
+  adaptive_icon_foreground_inset: 0
+  # Android 13+ (API 33+) Material You themed monochrome silhouette
+  adaptive_icon_monochrome: "assets/launcher/ic_launcher_monochrome.png"

@@ -1,23 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Theme applied to the Android Window while the process is starting when the OS's Dark Mode
-    setting is on -->
+    <!-- Android 7-11 (API 24-30) LaunchTheme (Dark Mode).
+         Uses the exact same @drawable/launch_background (#0E2314 + centered 288dp vector logo).
+         Overridden on API 31+ by values-night-v31/styles.xml. -->
     <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
-        <!-- Show a splash screen on the activity. Automatically removed when
-             the Flutter engine draws its first frame -->
-        <!-- Android 12+ system splash screen background & foreground-only icon -->
-        <item name="android:windowSplashScreenBackground">@color/splash_color</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
-
-        <!-- Window background gradient + foreground icon rendered as soon as Activity starts -->
-        <!-- <item name="android:windowBackground">@drawable/launch_background</item> -->
+        <item name="android:windowBackground">@drawable/launch_background</item>
     </style>
-    <!-- Theme applied to the Android Window as soon as the process has started.
-         This theme determines the color of the Android Window while your
-         Flutter UI initializes, as well as behind your Flutter UI while its
-         running.
 
-         This Theme is only used starting with V2 of Flutter's Android embedding. -->
+    <!-- Applied once the Flutter engine draws its first frame (Dark Mode). -->
     <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
         <item name="android:windowBackground">?android:colorBackground</item>
     </style>

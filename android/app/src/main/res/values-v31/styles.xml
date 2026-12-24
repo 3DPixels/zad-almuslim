@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+ (API 31+) LaunchTheme (Light Mode).
+         Uses the native Android 12+ SplashScreen API with solid #0E2314 + crisp 288dp vector logo.
+         NormalTheme is inherited automatically from values/styles.xml. -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowSplashScreenBackground">@color/splash_color</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+        <!-- Solid color fallback for any single handoff frame before Flutter paints (prevents white flash) -->
+        <item name="android:windowBackground">@color/splash_color</item>
+    </style>
+</resources>

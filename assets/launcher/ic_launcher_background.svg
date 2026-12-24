@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 432 432">
+  <defs>
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="0" y2="432" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#226422"/>
+      <stop offset="12.5%" stop-color="#226422"/>
+      <stop offset="25%" stop-color="#205A21"/>
+      <stop offset="37.5%" stop-color="#1E4C20"/>
+      <stop offset="50%" stop-color="#1C3D1E"/>
+      <stop offset="62.5%" stop-color="#1A2F1E"/>
+      <stop offset="75%" stop-color="#18211C"/>
+      <stop offset="87.5%" stop-color="#17181C"/>
+      <stop offset="100%" stop-color="#17181C"/>
+    </linearGradient>
+  </defs>
+  <rect width="432" height="432" fill="url(#bg-grad)"/>
+</svg>

@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="108 108 216 216">
+  <defs>
+    <clipPath id="clip-dal">
+      <path d="M 129.38 233.14 C 130.46 236.95 131.21 241.35 133.75 244.57 C 142.61 255.81 165.52 252.33 177.26 248.35 C 185.60 245.51 197.23 239.58 198.26 229.58 C 199.78 214.97 179.53 208.86 168.35 211.44 C 158.71 213.67 154.50 220.33 150.20 228.35 C 147.91 225.65 145.61 223.31 144.30 219.94 C 138.94 206.09 151.45 193.87 163.61 189.84 C 190.42 180.97 222.20 202.11 218.57 231.43 C 214.93 260.92 177.21 275.92 151.01 275.08 C 123.51 274.18 114.74 255.90 129.38 233.14 Z" />
+    </clipPath>
+    <clipPath id="clip-alif">
+      <path d="M 267.32 117.28 C 262.86 121.93 258.16 126.48 255.11 132.24 C 243.24 154.63 256.15 184.64 258.43 208.15 C 261.02 234.94 255.25 261.47 234.26 279.88 C 226.74 286.48 218.23 291.62 208.94 295.32 C 197.32 299.95 185.15 301.83 172.69 301.79 C 156.83 301.73 142.78 297.32 128.74 290.19 C 140.27 289.86 152.22 291.56 163.91 290.32 C 192.94 287.25 226.78 270.14 234.69 239.91 C 244.81 201.23 206.73 151.23 250.06 123.63 C 255.51 120.16 261.01 118.24 267.32 117.28 Z" />
+    </clipPath>
+    <clipPath id="clip-zaa">
+      <path d="M 299.93 191.61 C 307.06 212.24 311.59 234.16 305.17 255.60 C 293.37 294.96 255.50 317.00 215.72 314.66 C 206.80 314.13 199.20 313.30 191.60 311.15 C 223.80 304.60 265.68 289.62 281.11 258.23 C 285.90 248.47 287.56 237.23 286.47 226.45 C 284.65 208.58 278.62 200.19 299.93 191.61 Z" />
+    </clipPath>
+
+    <!-- DOT gradient -->
+    <linearGradient id="grad-dot" x1="302.5" y1="153.0" x2="280.5" y2="176.0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D4FF6E"/>
+      <stop offset="42%" stop-color="#A8FF6E"/>
+      <stop offset="100%" stop-color="#2DF588"/>
+    </linearGradient>
+
+    <!-- ZAA gradients -->
+    <linearGradient id="grad-zaa-left" x1="295" y1="194" x2="205" y2="314" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#90BA42"/>
+      <stop offset="50%" stop-color="#8DBE42"/>
+      <stop offset="78%" stop-color="#74A242"/>
+      <stop offset="100%" stop-color="#58703A"/>
+    </linearGradient>
+    <linearGradient id="grad-zaa-right" x1="301" y1="194" x2="210" y2="315" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7B8A44"/>
+      <stop offset="48%" stop-color="#748442"/>
+      <stop offset="78%" stop-color="#64753E"/>
+      <stop offset="100%" stop-color="#586E3B"/>
+    </linearGradient>
+
+    <!-- ALIF gradients -->
+    <linearGradient id="grad-alif-main" x1="252" y1="120" x2="148" y2="298" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8BF04B"/>
+      <stop offset="28%" stop-color="#62E050"/>
+      <stop offset="54%" stop-color="#33CB5A"/>
+      <stop offset="78%" stop-color="#24C260"/>
+      <stop offset="100%" stop-color="#17B866"/>
+    </linearGradient>
+    <linearGradient id="grad-alif-highlight" x1="260" y1="122" x2="220" y2="286" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B8FB58"/>
+      <stop offset="28%" stop-color="#A5FB4A"/>
+      <stop offset="56%" stop-color="#7CEB4E"/>
+      <stop offset="80%" stop-color="#4AD158"/>
+      <stop offset="100%" stop-color="#24C260" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- DAL gradients: completely seamless top arch blending smoothly into bright outer-right lime rim -->
+    <linearGradient id="grad-dal-outer" x1="217" y1="214" x2="146" y2="232" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#80EC4F"/>
+      <stop offset="28%" stop-color="#74E752"/>
+      <stop offset="62%" stop-color="#52D657"/>
+      <stop offset="100%" stop-color="#1EC062"/>
+    </linearGradient>
+    <linearGradient id="grad-dal-inner-plane" x1="174" y1="186" x2="152" y2="274" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#57D956"/>
+      <stop offset="20%" stop-color="#47D358"/>
+      <stop offset="52%" stop-color="#34CB5D"/>
+      <stop offset="80%" stop-color="#1CC063"/>
+      <stop offset="100%" stop-color="#17BE64"/>
+    </linearGradient>
+    <linearGradient id="grad-dal-crease" x1="212" y1="234" x2="188" y2="222" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#18AF56" stop-opacity="0.90"/>
+      <stop offset="45%" stop-color="#22BC5B" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#35CB5C" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="grad-dal-curl" x1="142" y1="212" x2="164" y2="200" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#23BA59" stop-opacity="0.70"/>
+      <stop offset="100%" stop-color="#48D459" stop-opacity="0"/>
+    </linearGradient>
+
+  </defs>
+  
+  <!-- 1. DAL (left) -->
+  <g clip-path="url(#clip-dal)">
+    <path d="M 129.38 233.14 C 130.46 236.95 131.21 241.35 133.75 244.57 C 142.61 255.81 165.52 252.33 177.26 248.35 C 185.60 245.51 197.23 239.58 198.26 229.58 C 199.78 214.97 179.53 208.86 168.35 211.44 C 158.71 213.67 154.50 220.33 150.20 228.35 C 147.91 225.65 145.61 223.31 144.30 219.94 C 138.94 206.09 151.45 193.87 163.61 189.84 C 190.42 180.97 222.20 202.11 218.57 231.43 C 214.93 260.92 177.21 275.92 151.01 275.08 C 123.51 274.18 114.74 255.90 129.38 233.14 Z" fill="url(#grad-dal-outer)" />
+    <!-- Inner ribbon plane seamlessly matching top arch and revealing crisp lime outer-right rim -->
+    <path d="M 132 184 C 156 184 176 188 192 198 C 206 208 213 220 213 235 C 213 248 205 260 189 269 L 120 278 L 118 200 Z" fill="url(#grad-dal-inner-plane)" />
+    <!-- Soft 3D crease shadow along the inner side of the bright outer-right rim -->
+    <path d="M 184 198 C 200 205 213 216 213 234 C 213 248 204 260 185 269 L 175 262 C 193 254 203 244 203 232 C 203 218 194 209 179 204 Z" fill="url(#grad-dal-crease)" />
+    <!-- Subtle darker emerald shading on tucked inner-left curl -->
+    <path d="M 138 204 C 145 200 156 198 164 204 L 154 232 L 136 226 Z" fill="url(#grad-dal-curl)" />
+  </g>
+
+  <!-- 2. ALIF (center) -->
+  <g clip-path="url(#clip-alif)">
+    <path d="M 267.32 117.28 C 262.86 121.93 258.16 126.48 255.11 132.24 C 243.24 154.63 256.15 184.64 258.43 208.15 C 261.02 234.94 255.25 261.47 234.26 279.88 C 226.74 286.48 218.23 291.62 208.94 295.32 C 197.32 299.95 185.15 301.83 172.69 301.79 C 156.83 301.73 142.78 297.32 128.74 290.19 C 140.27 289.86 152.22 291.56 163.91 290.32 C 192.94 287.25 226.78 270.14 234.69 239.91 C 244.81 201.23 206.73 151.23 250.06 123.63 C 255.51 120.16 261.01 118.24 267.32 117.28 Z" fill="url(#grad-alif-main)" />
+    <!-- Bright yellow-lime highlight ribbon along right side of Alif -->
+    <path d="M 267.5 117.0 C 258 122 247 132 242 146 C 237 161 241 180 245 201 C 249 221 249 239 242 255 C 235 270 222 282 200 293 L 236 286 C 258 266 264 236 261 206 C 258 180 247 154 257 132 C 260 125 264 120 267.5 117.0 Z" fill="url(#grad-alif-highlight)" />
+  </g>
+
+  <!-- 3. ZAA (right) -->
+  <g clip-path="url(#clip-zaa)">
+    <path d="M 299.93 191.61 C 307.06 212.24 311.59 234.16 305.17 255.60 C 293.37 294.96 255.50 317.00 215.72 314.66 C 206.80 314.13 199.20 313.30 191.60 311.15 C 223.80 304.60 265.68 289.62 281.11 258.23 C 285.90 248.47 287.56 237.23 286.47 226.45 C 284.65 208.58 278.62 200.19 299.93 191.61 Z" fill="url(#grad-zaa-left)" />
+    <!-- Darker olive right facet split along exact ridge -->
+    <path d="M 300.0 191.5 C 296 198 294 206 295 218 C 297 232 297 244 293 258 C 287 274 274 290 256 300 C 242 308 224 313 196 314.5 L 258 318 C 292 306 312 276 313 240 C 313 218 308 202 300.0 191.5 Z" fill="url(#grad-zaa-right)" />
+  </g>
+
+  <!-- 4. DOT (top-right) -->
+  <circle cx="291.56" cy="164.4" r="14.91" fill="url(#grad-dot)" />
+
+</svg>
