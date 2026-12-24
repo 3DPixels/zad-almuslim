@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:project_azkar/pages/main_page.dart';
+import 'package:project_azkar/pages/splash/splash_page.dart';
 import 'package:project_azkar/services/cache_service.dart';
 import 'package:project_azkar/utils/dark_theme.dart';
 
@@ -85,7 +85,7 @@ class MyApp extends StatelessWidget {
               ),
             );
           },
-          home: const MainPage(),
+          home: const SplashPage(),
         ),
       ),
     );

@@ -35,7 +35,7 @@
         android:scaleX="1.0"
         android:scaleY="1.0">
 
-        <!-- 1. Letter Dal (?) � clipped to outer silhouette so internal shading stays razor-sharp -->
+        <!-- 1. Letter Dal - clipped to outer silhouette so internal shading stays razor-sharp -->
         <group>
             <clip-path android:pathData="M 85.23,155.74 C 85.97,158.35 86.48,161.35 88.22,163.55 C 94.27,171.23 109.92,168.85 117.94,166.14 C 123.64,164.20 131.59,160.14 132.29,153.31 C 133.33,143.33 119.49,139.16 111.86,140.92 C 105.27,142.44 102.39,146.99 99.46,152.47 C 97.89,150.63 96.32,149.03 95.42,146.73 C 91.76,137.26 100.31,128.91 108.62,126.16 C 126.93,120.10 148.65,134.54 146.17,154.58 C 143.68,174.72 117.91,184.97 100.01,184.40 C 81.22,183.78 75.23,171.29 85.23,155.74 Z" />
 
@@ -102,7 +102,7 @@
             </path>
         </group>
 
-        <!-- 2. Letter Alif (?) � emerald body + bright lime highlight ridge -->
+        <!-- 2. Letter Alif - emerald body + bright lime highlight ridge -->
         <group>
             <clip-path android:pathData="M 179.47,76.59 C 176.42,79.77 173.21,82.87 171.13,86.81 C 163.02,102.11 171.84,122.61 173.40,138.67 C 175.17,156.97 171.23,175.10 156.89,187.68 C 151.75,192.19 145.93,195.70 139.59,198.23 C 131.65,201.39 123.33,202.67 114.82,202.65 C 103.98,202.60 94.39,199.59 84.79,194.72 C 92.67,194.50 100.84,195.66 108.82,194.81 C 128.66,192.71 151.77,181.02 157.18,160.37 C 164.09,133.94 138.08,99.78 167.68,80.93 C 171.40,78.56 175.16,77.24 179.47,76.59 Z" />
 
@@ -141,7 +141,7 @@
             </path>
         </group>
 
-        <!-- 3. Letter Zaa (?) � lighter olive-green left facet + darker olive right facet -->
+        <!-- 3. Letter Zaa - lighter olive-green left facet + darker olive right facet -->
         <group>
             <clip-path android:pathData="M 201.75,127.37 C 206.62,141.47 209.72,156.44 205.33,171.09 C 197.27,197.98 171.40,213.04 144.22,211.44 C 138.12,211.08 132.93,210.51 127.74,209.04 C 149.74,204.57 178.35,194.33 188.89,172.89 C 192.17,166.22 193.30,158.54 192.56,151.17 C 191.31,138.96 187.19,133.23 201.75,127.37 Z" />
 
@@ -178,7 +178,7 @@
             </path>
         </group>
 
-        <!-- 4. Dot above Zaa (????) � glowing lime-to-mint circular gradient -->
+        <!-- 4. Dot above Zaa - glowing lime-to-mint circular gradient -->
         <path android:pathData="M 185.85,108.78 A 10.19,10.19 0 1,0 206.22,108.78 A 10.19,10.19 0 1,0 185.85,108.78 Z">
             <aapt:attr name="android:fillColor">
                 <gradient
